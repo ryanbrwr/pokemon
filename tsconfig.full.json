@@ -1,0 +1,4 @@
+{
+  "extends": "./.full-upstream/tsconfig.json",
+  "include": ["full-match/**/*", "*.ts", ".upstream/app/**/*", ".full-upstream/app/**/*"]
+}

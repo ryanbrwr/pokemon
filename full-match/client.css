@@ -1,0 +1,70 @@
+.training-start {
+  max-width: 600px;
+  margin: min(15vh, 140px) auto 0;
+  padding: 30px;
+  border: 1px solid #48685e;
+  border-radius: 16px;
+  background: #182c28;
+  color: #f3faf4;
+  display: grid;
+  gap: 18px;
+}
+.training-start h1, .training-start p { margin: 0; }
+.training-start button, .training-controls button, .training-advice button {
+  color: #fff;
+  background: #23433a;
+  border: 1px solid #608879;
+  padding: 5px 9px;
+  border-radius: 4px;
+  text-shadow: none;
+  cursor: pointer;
+}
+.training-start button { justify-self: start; padding: 10px 16px; }
+.training-overlay {
+  position: fixed;
+  z-index: 999;
+  top: 8px;
+  left: 62px;
+  color: #e7f6ee;
+  text-shadow: none;
+  font: 13px system-ui, sans-serif;
+  max-width: calc(100vw - 70px);
+}
+.training-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px;
+  flex-wrap: wrap;
+  border: 1px solid #517565;
+  border-radius: 6px;
+  background: #172c26;
+}
+.training-controls label { white-space: nowrap; }
+.training-controls strong { font-size: 10px; letter-spacing: .08em; color: #cbee98; }
+.training-controls select { color: #fff; background: #203d35; font: inherit; }
+.training-status { display: block; padding: 3px 7px; background: #172c26; width: max-content; }
+.training-advice {
+  position: absolute;
+  top: calc(100% + 8px);
+  width: min(455px, calc(100vw - 80px));
+  background: #172c26;
+  border: 1px solid #517565;
+  padding: 13px;
+  border-radius: 8px;
+}
+.training-advice p { margin: 6px 0 0; }
+.training-advice .training-close { float: right; padding: 0 6px; }
+.training-error { text-align: center; }
+.training-status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; max-width: 100%; }
+.training-status strong { color: #d2efaa; }
+.training-correction { border-color: #caad69; }
+.training-block, .training-review { display: grid; gap: 10px; }
+.training-block { border-block: 1px solid #48685e; padding: 15px 0; }
+.training-block header { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.training-block header strong { color: #d2efaa; }
+.training-block progress { width: 100%; height: 10px; accent-color: #a3cc7d; }
+.training-block details, .training-review { padding: 9px; border: 1px solid #48685e; border-radius: 5px; }
+.training-block ul, .training-review ul { margin-block: 5px; padding-left: 20px; }
+.training-review h2 { margin: 0; }
+.training-import { display: grid; gap: 5px; }

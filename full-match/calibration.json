@@ -1,0 +1,546 @@
+{
+  "target": 1150,
+  "benchmark": "Combat score versus the same eight human ladder boards from one held-out replay",
+  "interpretation": "These replay fights yield a board-strength estimate. Repeated fights against the same boards are correlated. None of the reference players were near 1150.",
+  "baseline": {
+    "expectedAtTarget": 0.7722416433915212,
+    "target": 1150,
+    "referenceSet": "holdout",
+    "policy": "codex",
+    "policyCalls": [
+      {
+        "seed": 500,
+        "codexStages": [
+          1,
+          5,
+          10,
+          15,
+          20
+        ],
+        "fallbackStages": []
+      },
+      {
+        "seed": 501,
+        "codexStages": [
+          1,
+          5,
+          10,
+          15,
+          20
+        ],
+        "fallbackStages": []
+      }
+    ],
+    "benchmarkEstimate": 888,
+    "score": 0.42954545454545456,
+    "samples": 220,
+    "reference": "Human ladder boards from local replays",
+    "referenceElo": 936.3,
+    "referenceRange": [
+      908,
+      983
+    ],
+    "byStage": [
+      {
+        "stage": 6,
+        "samples": 56,
+        "score": 0.5625,
+        "referenceElo": 945.5
+      },
+      {
+        "stage": 10,
+        "samples": 56,
+        "score": 0.49107142857142855,
+        "referenceElo": 920.5
+      },
+      {
+        "stage": 15,
+        "samples": 56,
+        "score": 0.3482142857142857,
+        "referenceElo": 945.5
+      },
+      {
+        "stage": 20,
+        "samples": 52,
+        "score": 0.3076923076923077,
+        "referenceElo": 933.5
+      }
+    ]
+  },
+  "tuned": {
+    "target": 1150,
+    "referenceSet": "holdout",
+    "policy": "codex",
+    "policyCalls": [
+      {
+        "seed": 500,
+        "codexStages": [
+          1,
+          5,
+          10,
+          15,
+          20
+        ],
+        "fallbackStages": []
+      },
+      {
+        "seed": 501,
+        "codexStages": [
+          1,
+          5,
+          10,
+          15,
+          20
+        ],
+        "fallbackStages": []
+      }
+    ],
+    "benchmarkEstimate": 906,
+    "score": 0.45535714285714285,
+    "samples": 224,
+    "reference": "Human ladder boards from local replays",
+    "referenceElo": 936.25,
+    "referenceRange": [
+      908,
+      983
+    ],
+    "byStage": [
+      {
+        "stage": 6,
+        "samples": 56,
+        "score": 0.33035714285714285,
+        "referenceElo": 945.5
+      },
+      {
+        "stage": 10,
+        "samples": 56,
+        "score": 0.6785714285714286,
+        "referenceElo": 920.5
+      },
+      {
+        "stage": 15,
+        "samples": 56,
+        "score": 0.41964285714285715,
+        "referenceElo": 945.5
+      },
+      {
+        "stage": 20,
+        "samples": 56,
+        "score": 0.39285714285714285,
+        "referenceElo": 933.5
+      }
+    ]
+  },
+  "fullMatchPolicyComparison": {
+    "mode": "Four full games, four tuned and four baseline seats per game, Codex disabled to isolate the local action policy",
+    "tunedPlacementPairsWon": 38,
+    "placementPairs": 64,
+    "lobbies": [
+      {
+        "seed": 810,
+        "tuned": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "baseline": [
+          3,
+          5,
+          7,
+          8
+        ],
+        "ahead": 13
+      },
+      {
+        "seed": 811,
+        "tuned": [
+          2,
+          4,
+          6,
+          8
+        ],
+        "baseline": [
+          1,
+          3,
+          5,
+          7
+        ],
+        "ahead": 6
+      },
+      {
+        "seed": 812,
+        "tuned": [
+          1,
+          2,
+          3,
+          6
+        ],
+        "baseline": [
+          4,
+          5,
+          7,
+          8
+        ],
+        "ahead": 14
+      },
+      {
+        "seed": 813,
+        "tuned": [
+          3,
+          4,
+          6,
+          8
+        ],
+        "baseline": [
+          1,
+          2,
+          5,
+          7
+        ],
+        "ahead": 5
+      }
+    ]
+  },
+  "carouselMovementCheck": {
+    "seed": 2001,
+    "measure": "Largest number of original agents with a claimed item or portal during each carousel",
+    "before": {
+      "0": 2,
+      "4": 1,
+      "10": 2,
+      "12": 2,
+      "17": 1,
+      "20": 2
+    },
+    "after": {
+      "0": 7,
+      "4": 7,
+      "10": 7,
+      "12": 7,
+      "17": 7,
+      "20": 6
+    },
+    "headlessPlayerActionVerified": true
+  },
+  "carouselMovementReplayComparison": {
+    "mode": "Local policy only, before and after the targeting fix",
+    "before": {
+      "expectedAtTarget": 0.7722620082556021,
+      "target": 1150,
+      "referenceSet": "holdout",
+      "humanBoards": 8,
+      "policy": "local",
+      "policyCalls": [
+        {
+          "seed": 500,
+          "codexStages": [],
+          "fallbackStages": []
+        },
+        {
+          "seed": 501,
+          "codexStages": [],
+          "fallbackStages": []
+        },
+        {
+          "seed": 502,
+          "codexStages": [],
+          "fallbackStages": []
+        }
+      ],
+      "benchmarkEstimate": 854,
+      "score": 0.3825301204819277,
+      "samples": 332,
+      "reference": "Human ladder boards from local replays",
+      "referenceElo": 936.2831325301205,
+      "referenceRange": [
+        908,
+        983
+      ],
+      "byStage": [
+        {
+          "stage": 6,
+          "samples": 84,
+          "score": 0.25595238095238093,
+          "referenceElo": 945.5
+        },
+        {
+          "stage": 10,
+          "samples": 84,
+          "score": 0.6130952380952381,
+          "referenceElo": 920.5
+        },
+        {
+          "stage": 15,
+          "samples": 84,
+          "score": 0.27380952380952384,
+          "referenceElo": 945.5
+        },
+        {
+          "stage": 20,
+          "samples": 80,
+          "score": 0.3875,
+          "referenceElo": 933.5
+        }
+      ]
+    },
+    "after": {
+      "expectedAtTarget": 0.7722210301754412,
+      "target": 1150,
+      "referenceSet": "holdout",
+      "humanBoards": 8,
+      "policy": "local",
+      "policyCalls": [
+        {
+          "seed": 500,
+          "codexStages": [],
+          "fallbackStages": []
+        },
+        {
+          "seed": 501,
+          "codexStages": [],
+          "fallbackStages": []
+        },
+        {
+          "seed": 502,
+          "codexStages": [],
+          "fallbackStages": []
+        }
+      ],
+      "benchmarkEstimate": 817,
+      "score": 0.3323170731707317,
+      "samples": 328,
+      "reference": "Human ladder boards from local replays",
+      "referenceElo": 936.3170731707318,
+      "referenceRange": [
+        908,
+        983
+      ],
+      "byStage": [
+        {
+          "stage": 6,
+          "samples": 84,
+          "score": 0.20238095238095238,
+          "referenceElo": 945.5
+        },
+        {
+          "stage": 10,
+          "samples": 84,
+          "score": 0.44642857142857145,
+          "referenceElo": 920.5
+        },
+        {
+          "stage": 15,
+          "samples": 84,
+          "score": 0.31547619047619047,
+          "referenceElo": 945.5
+        },
+        {
+          "stage": 20,
+          "samples": 76,
+          "score": 0.3684210526315789,
+          "referenceElo": 933.5
+        }
+      ]
+    }
+  },
+  "rankedFinishesComparison": {
+    "mode": "Codex-enabled agents at Stage 24 versus anonymized public ranked finish lineups",
+    "interpretation": "Forms and held items are real. Positioning is reconstructed and the source has no round snapshots or elimination times. This is an endgame stress test, not a ladder rating.",
+    "before": {
+      "expectedAtTarget": 0.50382172770174,
+      "target": 1150,
+      "referenceSet": "finish-history",
+      "humanBoards": 20,
+      "policy": "codex",
+      "policyCalls": [
+        {
+          "seed": 700,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20
+          ],
+          "fallbackStages": []
+        },
+        {
+          "seed": 701,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20
+          ],
+          "fallbackStages": []
+        }
+      ],
+      "benchmarkEstimate": 607,
+      "score": 0.030357142857142857,
+      "samples": 280,
+      "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+      "referenceElo": 1147.3,
+      "referenceRange": [
+        1100,
+        1195
+      ],
+      "byStage": [
+        {
+          "stage": 24,
+          "samples": 280,
+          "score": 0.030357142857142857,
+          "referenceElo": 1147.3
+        }
+      ]
+    },
+    "testedAlternatives": {
+      "earlyEconomyAndSimulationSearch": {
+        "expectedAtTarget": 0.5038217277017388,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "codex",
+        "policyCalls": [
+          {
+            "seed": 700,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": []
+          },
+          {
+            "seed": 701,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": []
+          }
+        ],
+        "benchmarkEstimate": 624,
+        "score": 0.0375,
+        "samples": 360,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 24,
+            "samples": 360,
+            "score": 0.0375,
+            "referenceElo": 1147.3
+          }
+        ]
+      },
+      "earlyEconomySimulationSearchAndItemCrafting": {
+        "expectedAtTarget": 0.5038217277017387,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "codex",
+        "policyCalls": [
+          {
+            "seed": 700,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": []
+          },
+          {
+            "seed": 701,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": []
+          }
+        ],
+        "benchmarkEstimate": 648,
+        "score": 0.044444444444444446,
+        "samples": 360,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 24,
+            "samples": 360,
+            "score": 0.044444444444444446,
+            "referenceElo": 1147.3
+          }
+        ]
+      }
+    },
+    "after": {
+      "expectedAtTarget": 0.5038217277017387,
+      "target": 1150,
+      "referenceSet": "finish-history",
+      "humanBoards": 20,
+      "policy": "codex",
+      "policyCalls": [
+        {
+          "seed": 700,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20
+          ],
+          "fallbackStages": []
+        },
+        {
+          "seed": 701,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20
+          ],
+          "fallbackStages": []
+        }
+      ],
+      "benchmarkEstimate": 648,
+      "score": 0.044444444444444446,
+      "samples": 360,
+      "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+      "referenceElo": 1147.3,
+      "referenceRange": [
+        1100,
+        1195
+      ],
+      "byStage": [
+        {
+          "stage": 24,
+          "samples": 360,
+          "score": 0.044444444444444446,
+          "referenceElo": 1147.3
+        }
+      ]
+    },
+    "status": "Below target"
+  }
+}

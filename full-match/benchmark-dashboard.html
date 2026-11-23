@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RL engine benchmarks</title>
+<style>
+:root{color-scheme:dark;--background:#0d1117;--text:#e7edf4;--muted:#9eacba;--grid:#303943;--series:#68d4ab;font-family:system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--text)}
+main{max-width:940px;margin:auto;padding:28px 20px 48px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+h1{font-size:24px;margin:0}
+p{font-size:13px;color:var(--muted);margin:8px 0}
+figure{margin:18px 0 26px}
+figcaption{font-size:14px;font-weight:600;margin-bottom:6px}
+#chart{display:block;width:100%;height:235px;overflow:visible}
+#chart text{fill:var(--muted);font-size:11px}
+#chart line.grid{stroke:var(--grid)}
+#chart polyline,#chart line.series{fill:none;stroke:var(--series);stroke-width:2;pointer-events:none}
+#chart circle{fill:var(--series);cursor:pointer;stroke:transparent;stroke-width:12px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+th,td{text-align:left;padding:10px 7px;border-bottom:1px solid var(--grid);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+th:first-child,td:first-child{padding-left:0;width:17%}
+th:last-child,td:last-child{padding-right:0;width:35%}
+td{font-variant-numeric:tabular-nums}
+.sub{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+.wave-link{background:none;border:0;padding:0;color:var(--text);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+dialog{width:min(970px,calc(100% - 24px));max-height:calc(100% - 24px);padding:18px;border:1px solid var(--grid);border-radius:10px;background:var(--background);color:var(--text)}
+dialog::backdrop{background:#03070bc9}
+dialog h2{font-size:20px;margin:0}
+.board-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(365px,100%),1fr));gap:12px}
+.board-card{margin:0;padding:10px;border:1px solid var(--grid);border-radius:8px;background:#141c25}
+.board-card figcaption{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.board-card figcaption span{color:var(--muted);font-weight:400;font-size:12px}
+.board-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}
+.board-square{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;background:#223941;border-radius:3px}
+.board-square:nth-child(odd){background:#1b323b}
+.board-grid.bench .board-square{background:#1d2633}
+.board-sprite,.board-portrait{display:block;width:100%;height:34px;image-rendering:pixelated}
+.board-sprite svg{overflow:hidden}
+.board-portrait{object-fit:contain}
+.board-stars{height:10px;line-height:10px;font-size:9px;color:#ffde80}
+.board-items{display:flex;align-items:center;justify-content:center;gap:1px;min-height:12px;max-width:100%}
+.board-items img{width:12px;height:12px;max-width:30%;object-fit:contain;image-rendering:pixelated}
+.board-items.unused{justify-content:flex-start;flex-wrap:wrap;gap:4px}
+.board-items.unused img{width:18px;height:18px}
+.board-label{margin:5px 0 3px;font-size:11px}
+@media(max-width:470px){main{padding:20px 12px}#chart{height:200px}th,td{padding-inline:4px}dialog{padding:10px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>RL engine benchmarks</h1><p id="status" role="status">Connecting…</p></header>
+<figure>
+  <figcaption>Win rate against 256 recorded ranked winners</figcaption>
+  <svg id="chart" role="img" aria-label="Observed win rate by training wave"></svg>
+  <p>Measured on held-out first-place boards from 1350–1507 Elo.</p>
+</figure>
+<table aria-label="Training waves and head-to-head results">
+<thead><tr><th scope="col">Wave</th><th scope="col">Training games</th><th scope="col">Winner win rate</th><th scope="col">Vs previous run</th></tr></thead>
+<tbody id="results"></tbody>
+</table>
+</main>
+<dialog id="board-dialog" aria-labelledby="board-title">
+  <header><h2 id="board-title">Final boards</h2><form method="dialog"><button type="submit" autofocus>Close</button></form></header>
+  <p id="board-status" role="status"></p>
+  <div id="board-gallery" class="board-gallery"></div>
+</dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const percent = p => (p * 100).toFixed(2) + "%";
+const number = n => Number.isFinite(n) ? n.toLocaleString() : "—";
+function node(name, text, cls) {
+  const result = document.createElement(name);
+  if (text != null) result.textContent = text;
+  if (cls) result.className = cls;
+  return result;
+}
+const svgNamespace = "http://www.w3.org/2000/svg";
+const displayName = value => value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase());
+function itemIcons(items, className = "board-items") {
+  const row = node("div", null, className);
+  for (const item of items) {
+    const icon = node("img");
+    icon.src = "/board-art/item/" + encodeURIComponent(item) + ".png";
+    icon.alt = displayName(item);
+    icon.title = icon.alt;
+    row.append(icon);
+  }
+  return row;
+}
+function portrait(unit) {
+  const image = node("img", null, "board-portrait");
+  image.src = unit.portrait;
+  image.alt = displayName(unit.name);
+  return image;
+}
+function unitArt(unit) {
+  if (!unit.sprite) return portrait(unit);
+  const {src, sheet, frame} = unit.sprite;
+  const sprite = document.createElementNS(svgNamespace, "svg");
+  sprite.setAttribute("class", "board-sprite");
+  const viewBox = [frame.x, frame.y, frame.w, frame.h].join(" ");
+  sprite.setAttribute("viewBox", viewBox);
+  sprite.setAttribute("role", "img");
+  sprite.setAttribute("aria-label", displayName(unit.name));
+  const image = document.createElementNS(svgNamespace, "image");
+  image.setAttribute("href", src);
+  image.setAttribute("width", sheet.w);
+  image.setAttribute("height", sheet.h);
+  image.addEventListener("error", () => sprite.replaceWith(portrait(unit)));
+  const crop = document.createElementNS(svgNamespace, "svg");
+  crop.setAttribute("viewBox", viewBox);
+  crop.setAttribute("x", frame.x);
+  crop.setAttribute("y", frame.y);
+  crop.setAttribute("width", frame.w);
+  crop.setAttribute("height", frame.h);
+  crop.append(image);
+  sprite.append(crop);
+  return sprite;
+}
+function formation(units, rows, label, className = "board-grid") {
+  const grid = node("div", null, className);
+  grid.setAttribute("role", "group");
+  grid.setAttribute("aria-label", label);
+  const positions = new Map(units.map(unit => [unit.x + "," + unit.y, unit]));
+  for (const y of rows) {
+    for (let x = 0; x < 8; x++) {
+      const square = node("div", null, "board-square");
+      const unit = positions.get(x + "," + y);
+      if (unit) {
+        square.title = [displayName(unit.name) + " (" + unit.stars + "★)", ...unit.items.map(displayName)].join(" · ");
+        const stars = node("span", "★".repeat(unit.stars), "board-stars");
+        stars.setAttribute("aria-label", unit.stars + " stars");
+        square.append(unitArt(unit), stars, itemIcons(unit.items));
+      }
+      grid.append(square);
+    }
+  }
+  return grid;
+}
+function boardCard(board) {
+  const card = node("figure", null, "board-card");
+  const ordinal = [null, "1st", "2nd", "3rd"][board.place] ?? board.place + "th";
+  const caption = node("figcaption", ordinal + " place");
+  caption.append(node("span", "Stage " + board.stage + " · Level " + board.level));
+  caption.append(node("span", "Seed " + board.seed));
+  card.append(caption, formation(board.units, [3, 2, 1], "Battlefield"));
+  card.append(node("p", "Bench", "board-label"), formation(board.units, [0], "Bench", "board-grid bench"));
+  if (board.items.length) {
+    card.append(node("p", "Unused items", "board-label"), itemIcons(board.items, "board-items unused"));
+  }
+  return card;
+}
+let boardRequest = 0, selectedWave;
+const boardDialog = $("board-dialog");
+boardDialog.addEventListener("click", event => {
+  if (event.target === boardDialog) boardDialog.close();
+});
+boardDialog.addEventListener("close", () => {
+  ++boardRequest;
+  document.querySelector('.wave-link[data-wave="' + selectedWave + '"]')?.focus();
+});
+async function showBoards(run) {
+  const request = ++boardRequest;
+  selectedWave = run.wave;
+  $("board-title").textContent = "Wave " + run.wave + " · Training boards";
+  $("board-status").textContent = "Loading boards…";
+  $("board-gallery").replaceChildren();
+  if (!boardDialog.open) boardDialog.showModal();
+  try {
+    const response = await fetch("/api/benchmark/boards/wave-" + run.wave, {signal:AbortSignal.timeout(8000)});
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (request !== boardRequest) return;
+    const status = data.boards.length ?
+      "Best learner board per " + (data.replayed ? "replayed " : "") + "training game." :
+      "No training boards have been saved for this wave yet.";
+    $("board-status").textContent = status;
+    $("board-gallery").replaceChildren(...data.boards.map(boardCard));
+  } catch {
+    if (request === boardRequest) $("board-status").textContent = "Couldn’t load final boards. Reopen this wave to retry.";
+  }
+}
+function drawChart(runs) {
+  const svg = $("chart");
+  svg.replaceChildren();
+  const width = svg.clientWidth, height = svg.clientHeight;
+  if (!width || !height || !runs.length) return;
+  const graphic = (name, attrs, text) => {
+    const item = document.createElementNS(svgNamespace, name);
+    for (const [key, value] of Object.entries(attrs)) item.setAttribute(key, value);
+    if (text != null) item.textContent = text;
+    svg.append(item);
+    return item;
+  };
+  svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+  const left = 46, right = width - 18, bottom = height - 30, top = 13;
+  const scored = runs.filter(run => Number.isFinite(run.winners?.score));
+  const largest = Math.max(0, ...scored.map(run => run.winners.high ?? run.winners.score));
+  const tick = largest > .2 ? .1 : largest > .05 ? .025 : largest > .01 ? .01 : .0025;
+  const maximum = Math.max(tick * 4, Math.ceil(largest / tick) * tick);
+  const x = index => runs.length > 1 ? left + (right - left) * index / (runs.length - 1) : (left + right) / 2;
+  const y = value => bottom - (bottom - top) * value / maximum;
+  for (let mark = 0; mark <= Math.round(maximum / tick); mark++) {
+    const value = mark * tick;
+    graphic("line", {x1:left,x2:right,y1:y(value),y2:y(value),class:"grid"});
+    graphic("text", {x:left-6,y:y(value)+4,"text-anchor":"end"}, percent(value));
+  }
+  const stride = Math.max(1, Math.ceil(runs.length / Math.max(1, Math.floor((right-left)/45))));
+  let previous = null;
+  for (const [index, run] of runs.entries()) {
+    if (index % stride === 0 || index === runs.length - 1) {
+      graphic("text", {x:x(index),y:bottom+21,"text-anchor":"middle"}, "W" + run.wave);
+    }
+    if (!Number.isFinite(run.winners?.score)) {
+      previous = null;
+      continue;
+    }
+    const point = [x(index), y(run.winners.score)];
+    if (Number.isFinite(run.winners.low) && Number.isFinite(run.winners.high) && run.winners.high > run.winners.low) {
+      graphic("line", {x1:point[0],x2:point[0],y1:y(run.winners.low),y2:y(run.winners.high),class:"series",opacity:.45});
+    }
+    if (previous) graphic("polyline", {points:previous.join(",")+" "+point.join(","),class:"series"});
+    const dot = graphic("circle", {cx:point[0],cy:point[1],r:4});
+    const title = document.createElementNS(svgNamespace, "title");
+    title.textContent = "Wave " + run.wave + " · " + percent(run.winners.score) + " · View training boards";
+    dot.append(title);
+    dot.addEventListener("click", () => showBoards(run));
+    previous = point;
+  }
+  if (!scored.length) graphic("text", {x:(left+right)/2,y:(top+bottom)/2,"text-anchor":"middle"}, "No completed winner tests");
+}
+function render(runs, incumbentWave) {
+  drawChart([...runs].reverse());
+  const focusedWave = document.activeElement.dataset.wave;
+  const rows = runs.map(run => {
+    const row = node("tr");
+    const training = run.training ?? {};
+    const total = number(training.games) + (Number.isFinite(training.plannedGames) ? " / " + number(training.plannedGames) : "");
+    const winners = run.winners;
+    const prior = run.priorControl;
+    const winner = node("td", Number.isFinite(winners?.score) ? percent(winners.score) :
+      training.checkpoint ? "Pending" : "—");
+    if (Number.isFinite(winners?.score)) winner.append(node("span", number(winners.bouts) + " bouts", "sub"));
+    const comparison = node("td", Number.isFinite(prior?.score) ? percent(prior.score) + " vs " + prior.label :
+      prior?.label ? prior.label + " · pending" : "—");
+    if (Number.isFinite(prior?.score)) {
+      const decoding = prior.bestWithinKind && prior.controlBestWithinKind ? " · ranked targets" : "";
+      comparison.append(node("span", number(prior.games) + " mirrored games" + decoding, "sub"));
+    }
+    const wave = node("td");
+    const button = node("button", "Wave " + run.wave, "wave-link");
+    button.type = "button";
+    button.dataset.wave = run.wave;
+    button.setAttribute("aria-haspopup", "dialog");
+    button.addEventListener("click", () => showBoards(run));
+    wave.append(button);
+    if (run.wave === incumbentWave) wave.append(node("span", "Protected incumbent", "sub"));
+    row.append(wave, node("td", total), winner, comparison);
+    return row;
+  });
+  $("results").replaceChildren(...rows);
+  if (focusedWave) document.querySelector('.wave-link[data-wave="' + focusedWave + '"]')?.focus();
+}
+let fetching = false, runs = [];
+async function refresh() {
+  if (fetching) return;
+  fetching = true;
+  try {
+    const response = await fetch("/api/benchmark", {cache:"no-store", signal:AbortSignal.timeout(5000)});
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    runs = data.comparisonRuns ?? [];
+    render(runs, data.incumbentWave);
+    $("status").textContent = "Live";
+  } catch {
+    $("status").textContent = "Reconnecting…";
+  } finally {
+    fetching = false;
+  }
+}
+new ResizeObserver(() => drawChart([...runs].reverse())).observe($("chart"));
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

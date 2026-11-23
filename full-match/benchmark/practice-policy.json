@@ -1,0 +1,21 @@
+{
+  "freeSpendUntil": 7,
+  "earlyReserve": 3,
+  "healthyReserve": 38,
+  "lateReserve": 0,
+  "healthToRollDown": 36,
+  "midRolls": 9,
+  "lateRolls": 26,
+  "levelPace": -2,
+  "levelNineStage": 24,
+  "xpReserve": 11,
+  "pairValue": 6,
+  "traitValue": 11,
+  "carryItems": 0,
+  "componentHoldUntil": 7,
+  "searchDepth": 0,
+  "carouselPreference": 0,
+  "saveForNine": 0,
+  "economySearch": 0,
+  "craftPlanner": 1
+}

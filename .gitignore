@@ -1,0 +1,8 @@
+.upstream/
+.full-upstream/
+.full-build/
+inputs/
+.env*
+node_modules/
+__pycache__/
+*.log
