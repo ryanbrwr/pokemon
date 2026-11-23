@@ -135,4 +135,3 @@ const weights = Object.fromEntries(names.map((name, index) => [name, fitAll[inde
 const target = counterfactual ? "Change in HP swing after a legal empty-item bench swap." : "Winner of a native combat matchup."
 writeFileSync(output, JSON.stringify({ method: "Leave one capture lobby seed out. No 1450+ benchmark lineups are used.", target,
   rows: rows.length, folds, weights }, null, 2) + "\n")
-

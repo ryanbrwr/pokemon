@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Auto Chess Practice Lab</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="header">
+    <div><p class="wordmark">AUTO CHESS</p><h1>Practice Lab</h1></div>
+    <label class="import">Import replay<input id="file" type="file" accept=".colreplay"></label>
+  </header>
+  <main>
+    <section class="controls" aria-label="Practice setup">
+      <label>Round<select id="round"></select></label>
+      <label>Opponent<select id="opponent"></select></label>
+      <label>Shop seed<input id="seed" type="number" min="0" step="1" value="2026"></label>
+      <button id="new-seed" class="secondary" title="Reset and get a different sequence of shops">New seed</button>
+    </section>
+    <p id="status" class="status" role="status"></p>
+    <div id="workspace" hidden>
+      <section class="board-layout" aria-label="Battle setup">
+        <article class="panel">
+          <header class="panel-header"><div><h2>Your board</h2><p id="round-meta"></p></div><button id="reset" class="secondary">Reset</button></header>
+          <div class="row-label">Frontline</div><div class="board" id="player-board"></div>
+          <div class="row-label bench-label">Bench <button id="sell" hidden class="link-button">Sell selected</button></div><div class="board bench" id="bench"></div>
+          <p class="hint">Select a Pokémon, then choose a highlighted square to move or swap.</p>
+        </article>
+        <article class="panel">
+          <header class="panel-header"><div><h2 id="enemy-heading">Opponent board</h2><p id="enemy-meta"></p></div></header>
+          <div class="row-label">Frontline</div><div class="board enemy" id="enemy-board"></div>
+          <div id="original-info" class="original"></div>
+        </article>
+      </section>
+      <section class="panel shop-panel" aria-label="Shop">
+        <div class="panel-header shop-heading"><div><h2>Shop</h2><p id="economy"></p></div><div class="actions"><button id="reroll" class="secondary">Reroll</button><button id="xp" class="secondary">Buy XP · 4g</button></div></div>
+        <div class="shop" id="shop"></div>
+      </section>
+      <section class="panel compare-panel">
+        <header class="panel-header">
+          <div><h2>Compare against your original board</h2><p>Both boards face the same opponent and combat seeds.</p></div>
+          <div class="actions"><label class="trial-label">Trials<select id="trials"><option>1</option><option selected>5</option><option>12</option></select></label><button id="fight" class="primary">Run comparison</button></div>
+        </header>
+        <div id="results" aria-live="polite" hidden></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -25,4 +25,3 @@ export function humanFinals(file: string, min: number, max: number) {
       return { place: record.place, side: { name: "Public final " + index, elo: record.elo, units, level: units.length, items: [] } }
     })
 }
-
