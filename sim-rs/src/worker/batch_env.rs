@@ -636,11 +636,11 @@ impl EnvSlot {
         }
         out.entity_count = ent_idx as i32;
 
-        // 3. Legal actions: kind + pointer indices + 40 continuous features.
+        // 3. Legal actions: kind + pointer indices + 40 continuous features (with effects=true for move/advance/lock deltas).
         let opts = if self.pending_actions.is_empty() {
             Vec::new()
         } else {
-            action_features(&self.g, self.seat, &self.pending_actions, true, false, false, false)?
+            action_features(&self.g, self.seat, &self.pending_actions, true, true, false, false)?
         };
         let n_actions = self.pending_actions.len().min(MAX_ACTIONS);
         out.action_count = n_actions as i32;
