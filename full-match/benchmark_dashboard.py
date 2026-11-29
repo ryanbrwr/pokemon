@@ -64,6 +64,11 @@ class Dashboard(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    import os
+    from native_fleet import dispatch_research
+    os.environ["PAC_FLEET_ROOT"] = str(ROOT)
+    dispatch_research("benchmark-dashboard")
+
     parser = argparse.ArgumentParser(description="Live local engine benchmark")
     parser.add_argument("--port", type=int, default=47835)
     parser.add_argument("--open", action="store_true")

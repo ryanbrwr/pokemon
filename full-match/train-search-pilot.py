@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Improve a checkpoint from matched full-game continuations in native self-play."""
 
+if __name__ == "__main__":
+    from native_fleet import dispatch_controller
+    dispatch_controller("train-search-pilot")
+
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
@@ -24,7 +28,8 @@ data=$1
 mode=$2
 preferences=$3
 out="$data/result-$4"
-shift 4
+futures=$5
+shift 5
 (cd "$data" && sha256sum -c weights.sha256 >/dev/null)
 if [ "$mode" = train ]; then
   set -- --search-training-example --search-futures=6 "$@"
@@ -32,7 +37,7 @@ if [ "$mode" = train ]; then
 else
   if [ ! -s "$data/native-overlay.cjs" ]; then pac_compile_overlay "$data"; fi
   export PAC_NATIVE_BUNDLE="$PWD/$data/native-overlay.cjs"
-  set -- --search-diagnostic="$mode" --search-ranked-targets --search-futures=12 "$@"
+  set -- --search-diagnostic="$mode" --search-ranked-targets --search-futures="$futures" "$@"
   result=rl-search.json
   if [ "$preferences" = true ]; then
     set -- --search-preference-example "$@"
@@ -60,15 +65,39 @@ def main():
                         help="Audit decisions against three frozen neural and four scripted seats.")
     parser.add_argument("--paired-preference", action="store_true",
                         help="Train the actor on a separate collection of paired final-placement outcomes.")
+    parser.add_argument("--field-on-advance", action="store_true",
+                        help="Test one extra legal bench-to-field move when the actor chooses to end preparation.")
+    parser.add_argument("--field-stage", action="append", type=int,
+                        help="Choose preparation stages for the field-on-advance audit.")
+    parser.add_argument("--scripted-opening", action="store_true",
+                        help="Audit Stage 17 and 20 decisions after a scripted opening from a fresh game.")
+    parser.add_argument("--preparation-plans", type=int, choices=range(2, 9),
+                        help="Compare full preparation sequences sampled from the policy.")
+    parser.add_argument("--preparation-models", type=Path, nargs="+",
+                        help="Use one learned checkpoint per alternative preparation sequence.")
+    parser.add_argument("--futures", type=int, default=12)
     args = parser.parse_args()
+    if args.field_on_advance and (not args.diagnostics_only or not args.mixed_opponents):
+        parser.error("The field-on-advance audit needs held-out diagnostics and a mixed lobby.")
+    if args.field_stage and (not args.field_on_advance or any(not 1 <= stage <= 60 for stage in args.field_stage)):
+        parser.error("Field stages must be between 1 and 60 and require --field-on-advance.")
+    if args.scripted_opening and (not args.diagnostics_only or not args.mixed_opponents or args.field_on_advance):
+        parser.error("The scripted opening needs mixed, held-out economy, item and fielding diagnostics.")
+    if args.preparation_plans and not args.scripted_opening:
+        parser.error("Preparation-plan audits require a matched opening.")
+    if args.preparation_models and len(args.preparation_models) != (args.preparation_plans or 0) - 1:
+        parser.error("Supply one checkpoint per alternative preparation plan.")
+    if not 2 <= args.futures <= 64:
+        parser.error("Use two to 64 futures per action.")
     categorized = args.diagnostics_only or args.paired_preference
     pool = json.loads(args.pool.read_text())
     machines = list(dict.fromkeys(pool["workers"].values()))
     if not 1 <= args.roots <= len(machines):
         parser.error("Assign one retained Boat VM to each search root.")
-    if categorized and (args.focus_decisions or args.roots % 3 or args.diagnostics_only and args.paired_preference):
+    if categorized and (args.focus_decisions or args.roots % 3 and not args.field_on_advance or
+                        args.diagnostics_only and args.paired_preference):
         parser.error("Decision diagnostics require three evenly sized groups.")
-    if args.mixed_opponents and (not categorized or args.roots % 6):
+    if args.mixed_opponents and (not categorized or args.roots % 6 and not args.field_on_advance):
         parser.error("Mixed diagnostics require equal coverage of adding and replacing units.")
 
     output = args.output.resolve()
@@ -83,6 +112,21 @@ def main():
     if args.mixed_opponents:
         training_plan["mixedOpponentSha256"] = [sha256(model.read_bytes()).hexdigest()
                                                for model in args.mixed_opponents]
+    if args.field_on_advance:
+        training_plan["fieldOnAdvance"] = True
+    if args.field_stage:
+        training_plan["fieldStages"] = args.field_stage
+    if args.scripted_opening:
+        training_plan["scriptedOpening"] = True
+    if args.preparation_plans:
+        training_plan["preparationPlans"] = args.preparation_plans
+    if args.preparation_models:
+        hashes = [sha256(path.read_bytes()).hexdigest() for path in args.preparation_models]
+        if len(set(hashes + [training_plan["checkpointSha256"]])) != len(hashes) + 1:
+            parser.error("Preparation plans need distinct checkpoints.")
+        training_plan["preparationModelHashes"] = hashes
+    if args.futures != 12:
+        training_plan["futuresPerAction"] = args.futures
     plan_path = output / "collection-plan.json"
     if plan_path.is_file() and json.loads(plan_path.read_text()) != training_plan:
         parser.error("The output directory belongs to a different search collection.")
@@ -104,11 +148,24 @@ def main():
                        f"--search-prioritize={priority}"]
         if categorized:
             stages = (5, 9, 13, 17)
+        if args.scripted_opening:
+            stages = (17, 20)
+            focused += ["--search-scripted-opening", "--search-phase-aligned-futures"]
+        if args.preparation_plans:
+            diagnostic = "plans"
+            focused.append(f"--search-preparation-plans={args.preparation_plans}")
+        if args.preparation_models:
+            alternatives = ",".join(f"{data.name}/proposer-{index}.json"
+                                    for index in range(len(args.preparation_models)))
+            focused.append(f"--search-preparation-models={alternatives}")
+        if args.field_on_advance:
+            diagnostic, stages = "field", args.field_stage or (5, 7, 10, 13)
+            focused += ["--search-audit-field-on-advance", "--search-phase-aligned-futures"]
         fielding_target = None
         if args.mixed_opponents:
             focused += [f"--search-frozen={data.name}/frozen.json", f"--search-scripted={data.name}/scripted.json"]
             if diagnostic == "field":
-                fielding_target = "field" if (index // 3) % 2 == 0 else "replace"
+                fielding_target = "field" if args.field_on_advance or (index // 3) % 2 == 0 else "replace"
                 focused.append(f"--search-fielding-target={fielding_target}")
         sample_path = output / f"root-{index:03}.json"
         if sample_path.is_file():
@@ -120,6 +177,8 @@ def main():
             for attempt, seed in enumerate(seeds):
                 stage = stages[(index + attempt) % len(stages)] if args.focus_decisions or categorized else (
                     STAGES[index % len(STAGES)] if attempt == 0 else STAGES[index % 3])
+                if args.field_on_advance:
+                    stage = stages[index % len(stages)]
                 seat = (index + attempt) % 8
                 message = {}
                 for retry in range(3):
@@ -127,7 +186,7 @@ def main():
                         result = subprocess.run([
                             str(BOAT), "exec", "--no-update", "--timeout", "220", "--cwd", workspace, machine,
                             "--", "sh", "-c", REMOTE, "search", data.name, diagnostic,
-                            "true" if args.paired_preference else "false", f"{seed}-{retry}",
+                            "true" if args.paired_preference else "false", f"{seed}-{retry}", str(args.futures),
                             f"--seed={seed}", f"--search-stage={stage}", f"--search-seat={seat}", *focused,
                         ], cwd=ROOT, env=env, capture_output=True, text=True, timeout=235)
                         message = json.loads(result.stdout)
@@ -145,7 +204,7 @@ def main():
                 if message.get("success") is True:
                     example = json.loads(message["stdout"])
                     valid = (example.get("diagnostic") == diagnostic and example.get("seed") == seed
-                             and len(example.get("futureSeeds", [])) == 12) if args.diagnostics_only else (
+                             and len(example.get("futureSeeds", [])) == args.futures) if args.diagnostics_only else (
                                  len(example.get("options", [])) >= 2)
                     if example.get("stage") != stage or not valid:
                         raise ValueError(f"Unexpected search sample for seed {seed}")
@@ -155,6 +214,11 @@ def main():
                     if args.mixed_opponents and args.diagnostics_only and (example.get("mixedOpponents") is not True or
                                                  example.get("fieldingTarget") != fielding_target):
                         raise ValueError(f"Unexpected diagnostic lobby or target for seed {seed}")
+                    if args.scripted_opening and (example.get("scriptedOpening") is not True
+                                                  or example.get("phaseAlignedFutures") is not True):
+                        raise ValueError(f"Unexpected opening or continuation for seed {seed}.")
+                    if args.preparation_models and example.get("preparationModelHashes") != hashes:
+                        raise ValueError(f"Unexpected preparation checkpoints for seed {seed}.")
                     pending = sample_path.with_suffix(".pending")
                     pending.write_text(json.dumps(example) + "\n")
                     pending.replace(sample_path)
@@ -166,6 +230,8 @@ def main():
     with TemporaryDirectory(prefix="pac-search-") as temp, ThreadPoolExecutor(max_workers=args.roots) as executor:
         data = Path(temp)
         shutil.copyfile(model, data / "checkpoint.json")
+        for index, proposer in enumerate(args.preparation_models or []):
+            shutil.copyfile(proposer, data / f"proposer-{index}.json")
         if args.mixed_opponents:
             for opponent, filename in zip(args.mixed_opponents, ("frozen.json", "scripted.json")):
                 shutil.copyfile(opponent, data / filename)
@@ -176,7 +242,10 @@ def main():
         jobs = [executor.submit(sample, index, machines[index], data) for index in range(args.roots)]
         samples = [job.result() for job in jobs]
     if args.diagnostics_only:
-        summarize_diagnostics(samples, output)
+        if args.preparation_plans:
+            summarize_preparation_plans(samples, output)
+        else:
+            (summarize_field_on_advance if args.field_on_advance else summarize_diagnostics)(samples, output)
         return
     subprocess.run([
         "sh", "full-match/run-native.sh", f"--rl-train-search={model}",
@@ -184,6 +253,63 @@ def main():
         *(["--search-paired-preferences"] if args.paired_preference else []),
         "--rl-target-kl=.01", f"--output={output}",
     ], cwd=ROOT, env=env, check=True)
+
+
+
+def summarize_field_on_advance(samples, output):
+    roots = []
+    seeds = set()
+    for sample in samples:
+        report = json.loads(sample.read_text())
+        policies = [report["best"], *report["alternatives"]]
+        ordinary = next(arm for arm in policies if arm["kind"] == "advance")
+        intervention = next(arm for arm in policies if arm.get("boardChange") == "field")
+        count = len(report["futureSeeds"])
+        if (len(policies) != 2 or count < 2 or report["seed"] in seeds or not report["commitFieldAudit"] or
+                report["policyIndex"] != ordinary["index"] or
+                any(len(arm["nextCombat"]) != count or len(arm["placements"]) != count for arm in policies)):
+            raise ValueError(f"{sample} lacks paired field-on-advance outcomes.")
+        if any(b["fielded"] != a["fielded"] + 1
+               for a, b in zip(ordinary["nextCombat"], intervention["nextCombat"])):
+            raise ValueError(f"{sample} did not field exactly one extra unit before combat.")
+        seeds.add(report["seed"])
+        roots.append({
+            "seed": report["seed"], "stage": report["stage"], "rootHash": report["rootHash"],
+            "actions": [ordinary["label"], intervention["label"]], "futures": count,
+            "winGain": mean((b["result"] == "WIN") - (a["result"] == "WIN")
+                            for a, b in zip(ordinary["nextCombat"], intervention["nextCombat"])),
+            "lifeGain": mean(b["life"] - a["life"] for a, b in zip(ordinary["nextCombat"], intervention["nextCombat"])),
+            "placementGain": mean(a - b for a, b in zip(ordinary["placements"], intervention["placements"])),
+        })
+    rng = Random(30257)
+    results = {}
+    for metric in ("winGain", "lifeGain", "placementGain"):
+        observations = [root[metric] for root in roots]
+        draws = sorted(mean(rng.choices(observations, k=len(observations))) for _ in range(4000))
+        results[metric] = {"mean": mean(observations), "interval95": [draws[100], draws[3899]]}
+    result = {"rootCount": len(roots), "pairedFutures": sum(root["futures"] for root in roots),
+              "results": results, "roots": roots}
+    pending = output / "report.pending"
+    pending.write_text(json.dumps(result, indent=2) + "\n")
+    pending.replace(output / "report.json")
+    print(json.dumps({"rootCount": len(roots), "results": results}), flush=True)
+
+
+def summarize_preparation_plans(samples, output):
+    roots = [json.loads(path.read_text()) for path in samples]
+    if len({root["rootHash"] for root in roots}) != len(roots):
+        raise ValueError("Preparation-plan audit contains duplicate decision states.")
+    gains = [root["holdoutPlacementGain"] for root in roots]
+    rng = Random(34465)
+    draws = sorted(mean(rng.choices(gains, k=len(gains))) for _ in range(4000))
+    result = {"roots": len(roots), "plansPerRoot": len(roots[0]["placements"]),
+              "futuresPerPlan": roots[0]["futuresPerAction"],
+              "meanPlacementGain": mean(gains), "interval95": [draws[100], draws[3900]],
+              "selectedAlternative": sum(root["selected"] != 0 for root in roots)}
+    pending = output / "report.pending"
+    pending.write_text(json.dumps(result, indent=2) + "\n")
+    pending.replace(output / "report.json")
+    print(json.dumps(result), flush=True)
 
 
 def summarize_diagnostics(samples, output):
@@ -205,11 +331,12 @@ def summarize_diagnostics(samples, output):
         actions = [report["best"], *report["alternatives"]]
         policy = next(action for action in actions if action["index"] == report["policyIndex"])
         ranked = max(actions, key=lambda action: action["prior"])
-        # First six seeds choose a candidate. The remaining six score the same candidates on independent futures.
-        candidate = min(actions, key=lambda action: mean(action["placements"][:6]))
-        critic = min(actions, key=lambda action: mean(action["successorPlaces"][:6]))
+        # Select candidates on the first half and score them on the remaining futures.
+        split = len(report["futureSeeds"]) // 2
+        candidate = min(actions, key=lambda action: mean(action["placements"][:split]))
+        critic = min(actions, key=lambda action: mean(action["successorPlaces"][:split]))
         def paired_mean(left, right):
-            return mean(a - b for a, b in zip(left["placements"][6:], right["placements"][6:]))
+            return mean(a - b for a, b in zip(left["placements"][split:], right["placements"][split:]))
         kind = report["diagnostic"]
         targeted = {}
         def best_target(category):

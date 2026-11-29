@@ -1,0 +1,18 @@
+{
+ "purpose": "Frozen benchmark only. Keep out of training and model selection.",
+ "fetchedAtUtc": "2026-11-26T02:43:42.716514+00:00",
+ "publicSource": "https://www.pokemon-auto-chess.com",
+ "leaderboards": [
+  "/leaderboards/elo",
+  "/leaderboards/level"
+ ],
+ "history": "/game-history/{publicLeaderboardAccountId}?gameMode=RANKED&page={page}",
+ "queryAccounts": 182,
+ "maximumPagesPerAccount": 40,
+ "days": 365,
+ "historyRecordsScanned": 13943,
+ "minimumRecordedRating": 1450,
+ "boards": 398,
+ "fixtureSha256": "b827ace38fdf0e112298e092c8b65efa24c3ac8342103d4c27384db82e3bff76",
+ "limitations": "Positions and elimination stage are absent. No account identifiers, names or avatars are kept."
+}

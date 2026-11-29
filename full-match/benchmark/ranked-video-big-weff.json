@@ -1,0 +1,83 @@
+[
+  {
+    "id": "weff-level-six",
+    "source": "0KfGIUefJaE",
+    "seconds": 709,
+    "player": "big weff",
+    "patch": "2025 historical",
+    "kind": "economy",
+    "state": {
+      "stage": 10,
+      "player": {"hp":72,"gold":60,"level":5,"xp":20,"xpNeeded":22,"active":5,"capacity":5,"traits":{"WATER":5,"AQUATIC":2,"FIGHTING":1},"benchKnown":["RELICANTH"],"recent":"Early loss streak"},
+      "projectedInterestCap":5
+    },
+    "options": [
+      {"kind":"hold","move":"Hold your gold this round."},
+      {"kind":"roll","move":"Reroll for an upgrade."},
+      {"kind":"level","move":"Spend 4g to reach level 6 and field Relicanth.","evidence":{"unit":"RELICANTH","cost":4,"goldAfter":56,"activatedTraits":["WATER"]}}
+    ],
+    "actual": 2,
+    "observed": "Stage 10. Relicanth is on the bench at 11:49, and is fielded with level 6 and Water 6 by the next fight."
+  },
+  {
+    "id": "weff-soul-dew",
+    "source": "0KfGIUefJaE",
+    "seconds": 745,
+    "player": "big weff",
+    "patch": "2025 historical",
+    "kind": "item",
+    "state": {
+      "stage":11,
+      "player":{"hp":72,"level":6,"active":6,"capacity":6,"traits":{"WATER":6,"AQUATIC":2,"FIGHTING":2},"knownBoard":[{"name":"WARTORTLE","role":"backline caster"},{"name":"RELICANTH","role":"frontline tank","items":["ASSAULT_VEST"]}],"items":["SOUL_DEW"]},
+      "itemEffect":"Soul Dew grants Ability Power and PP over time during combat."
+    },
+    "options": [
+      {"kind":"hold","move":"Hold Soul Dew in the inventory."},
+      {"kind":"equip","move":"Put Soul Dew on Relicanth.","evidence":{"item":"SOUL_DEW","unit":"RELICANTH"}},
+      {"kind":"equip","move":"Put Soul Dew on Wartortle.","evidence":{"item":"SOUL_DEW","unit":"WARTORTLE"}}
+    ],
+    "actual": 2,
+    "observed": "The player explicitly names Wartortle as the recipient. The clip shows the completed Soul Dew. The item target comparison contains the two identified roles."
+  },
+  {
+    "id": "weff-clawitzer-roll",
+    "source": "0KfGIUefJaE",
+    "seconds": 902,
+    "player": "big weff",
+    "patch": "2025 historical",
+    "kind": "economy",
+    "state": {
+      "stage":15,
+      "player":{"hp":53,"gold":61,"level":7,"xp":26,"xpNeeded":52,"active":7,"capacity":7,"traits":{"WATER":6,"SOUND":2,"AQUATIC":2,"FIGHTING":2},"knownBoard":[{"name":"CLAUNCHER","role":"itemized backline carry","items":["AQUA_EGG","SOUL_DEW","XRAY_VISION"]},{"name":"RELICANTH","role":"tank","items":["ASSAULT_VEST"]}]},
+      "projectedInterestCap":5
+    },
+    "options": [
+      {"kind":"hold","move":"Hold your gold this round."},
+      {"kind":"level","move":"Spend 28g to reach level 8.","evidence":{"cost":28,"goldAfter":33}},
+      {"kind":"roll","move":"Make a short roll-down for Clauncher copies.","evidence":{"targets":["CLAUNCHER"],"goldAbove50":11}}
+    ],
+    "actual": 2,
+    "observed": "The player spends gold rolling for the itemized carry and evolves Clawitzer. The recording does not establish a predetermined budget or the exact pair count."
+  },
+  {
+    "id": "weff-keldeo",
+    "source": "0KfGIUefJaE",
+    "seconds":1174,
+    "player":"big weff",
+    "patch":"2025 historical",
+    "kind":"legendary",
+    "partialOptions":true,
+    "state":{
+      "stage":20,
+      "player":{"hp":53,"gold":50,"level":8,"xp":12,"xpNeeded":72,"active":8,"capacity":8,"traits":{"WATER":6,"SOUND":3,"AQUATIC":2,"FIGHTING":2,"FOSSIL":2},"knownBoard":[{"name":"CLAWITZER","role":"established backline carry","items":["SOUL_DEW","AQUA_EGG","XRAY_VISION"]},{"name":"RELICANTH","role":"frontline tank"}]}
+    },
+    "options":[
+      {"kind":"draft","move":"Pick Mewtwo.","evidence":{"pokemon":"MEWTWO"}},
+      {"kind":"draft","move":"Pick Pheromosa.","evidence":{"pokemon":"PHEROMOSA"}},
+      {"kind":"draft","move":"Pick Zekrom.","evidence":{"pokemon":"ZEKROM"}},
+      {"kind":"draft","move":"Pick Keldeo.","evidence":{"pokemon":"KELDEO","traits":["WATER","FIGHTING"],"range":1}}
+    ],
+    "actual":3,
+    "observed":"The menu is visible at 19:34 and Keldeo is fielded immediately afterward. Four of the six menu portraits were transcribed, so this case is excluded from complete-menu accuracy."
+  }
+]

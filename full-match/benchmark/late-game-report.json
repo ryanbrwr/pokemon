@@ -1,0 +1,1909 @@
+{
+  "startingCheckpoint": "trained-policy.json",
+  "humanLineupsUsedInTraining": false,
+  "diagnosticGames": {
+    "candidate": {
+      "id": "challenger",
+      "policy": {
+        "carouselPreference": 0,
+        "saveForNine": 0,
+        "economySearch": 0,
+        "freeSpendUntil": 7,
+        "earlyReserve": 3,
+        "healthyReserve": 38,
+        "lateReserve": 0,
+        "healthToRollDown": 36,
+        "midRolls": 9,
+        "lateRolls": 26,
+        "levelPace": -2,
+        "levelNineStage": 24,
+        "xpReserve": 11,
+        "pairValue": 6,
+        "traitValue": 11,
+        "carryItems": 0,
+        "componentHoldUntil": 7,
+        "searchDepth": 0
+      }
+    },
+    "games": 20,
+    "placementScore": 0.5,
+    "stages": {
+      "16": {
+        "incumbent": {
+          "survivors": 80,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.013,
+            "gold": 25.512,
+            "xp": 4.25,
+            "life": 60.438,
+            "field": 7.013,
+            "stars": 12.775,
+            "legendary": 0,
+            "completedItems": 4.8,
+            "unequipped": 0.787,
+            "bench": 5.15,
+            "tiers": 5.487
+          }
+        },
+        "challenger": {
+          "survivors": 80,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.013,
+            "gold": 25.512,
+            "xp": 4.25,
+            "life": 60.438,
+            "field": 7.013,
+            "stars": 12.775,
+            "legendary": 0,
+            "completedItems": 4.8,
+            "unequipped": 0.787,
+            "bench": 5.15,
+            "tiers": 5.487
+          }
+        }
+      },
+      "20": {
+        "incumbent": {
+          "survivors": 76,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.618,
+            "gold": 6.763,
+            "xp": 6.316,
+            "life": 43.5,
+            "field": 7.618,
+            "stars": 15.816,
+            "legendary": 0.974,
+            "completedItems": 6.316,
+            "unequipped": 1.105,
+            "bench": 5.974,
+            "tiers": 6.408
+          }
+        },
+        "challenger": {
+          "survivors": 76,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.618,
+            "gold": 6.763,
+            "xp": 6.316,
+            "life": 43.5,
+            "field": 7.618,
+            "stars": 15.816,
+            "legendary": 0.974,
+            "completedItems": 6.316,
+            "unequipped": 1.105,
+            "bench": 5.974,
+            "tiers": 6.408
+          }
+        }
+      },
+      "24": {
+        "incumbent": {
+          "survivors": 47,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.872,
+            "gold": 5.787,
+            "xp": 12.681,
+            "life": 35.489,
+            "field": 7.915,
+            "stars": 16.617,
+            "legendary": 1,
+            "completedItems": 7.383,
+            "unequipped": 1.043,
+            "bench": 5.979,
+            "tiers": 7.106
+          }
+        },
+        "challenger": {
+          "survivors": 47,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.872,
+            "gold": 5.787,
+            "xp": 12.681,
+            "life": 35.489,
+            "field": 7.915,
+            "stars": 16.617,
+            "legendary": 1,
+            "completedItems": 7.383,
+            "unequipped": 1.043,
+            "bench": 5.979,
+            "tiers": 7.106
+          }
+        }
+      },
+      "28": {
+        "incumbent": {
+          "survivors": 22,
+          "levelNine": 0,
+          "avg": {
+            "level": 8,
+            "gold": 6.545,
+            "xp": 20,
+            "life": 34.5,
+            "field": 8,
+            "stars": 17.455,
+            "legendary": 1,
+            "completedItems": 9.364,
+            "unequipped": 1.091,
+            "bench": 6.273,
+            "tiers": 7.364
+          }
+        },
+        "challenger": {
+          "survivors": 22,
+          "levelNine": 0,
+          "avg": {
+            "level": 8,
+            "gold": 6.545,
+            "xp": 20,
+            "life": 34.5,
+            "field": 8,
+            "stars": 17.455,
+            "legendary": 1,
+            "completedItems": 9.364,
+            "unequipped": 1.091,
+            "bench": 6.273,
+            "tiers": 7.364
+          }
+        }
+      }
+    }
+  },
+  "bankingAblation": {
+    "candidate": {
+      "id": "challenger",
+      "policy": {
+        "carouselPreference": 0,
+        "saveForNine": 0,
+        "economySearch": 0,
+        "lateBank": 2,
+        "lateMarket": 0,
+        "lateCraft": 0,
+        "lateDraft": 0,
+        "freeSpendUntil": 7,
+        "earlyReserve": 3,
+        "healthyReserve": 38,
+        "lateReserve": 0,
+        "healthToRollDown": 36,
+        "midRolls": 9,
+        "lateRolls": 26,
+        "levelPace": -2,
+        "levelNineStage": 24,
+        "xpReserve": 11,
+        "pairValue": 6,
+        "traitValue": 11,
+        "carryItems": 0,
+        "componentHoldUntil": 7,
+        "searchDepth": 0
+      }
+    },
+    "games": 36,
+    "placementScore": 0.5138888888888888,
+    "stages": {
+      "16": {
+        "challenger": {
+          "survivors": 144,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.028,
+            "gold": 25.153,
+            "xp": 4.083,
+            "life": 60.875,
+            "field": 7.028,
+            "stars": 12.681,
+            "legendary": 0,
+            "completedItems": 4.674,
+            "unequipped": 0.729,
+            "bench": 5.132,
+            "tiers": 5.431
+          }
+        },
+        "incumbent": {
+          "survivors": 144,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.028,
+            "gold": 25.153,
+            "xp": 4.083,
+            "life": 60.875,
+            "field": 7.028,
+            "stars": 12.681,
+            "legendary": 0,
+            "completedItems": 4.674,
+            "unequipped": 0.729,
+            "bench": 5.132,
+            "tiers": 5.431
+          }
+        }
+      },
+      "20": {
+        "challenger": {
+          "survivors": 140,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.636,
+            "gold": 13.95,
+            "xp": 6.629,
+            "life": 43.4,
+            "field": 7.643,
+            "stars": 15.614,
+            "legendary": 0.993,
+            "completedItems": 6.029,
+            "unequipped": 0.779,
+            "bench": 5.721,
+            "tiers": 6.179
+          }
+        },
+        "incumbent": {
+          "survivors": 140,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.636,
+            "gold": 6.771,
+            "xp": 6.629,
+            "life": 43.486,
+            "field": 7.65,
+            "stars": 15.621,
+            "legendary": 0.971,
+            "completedItems": 6.043,
+            "unequipped": 0.793,
+            "bench": 5.993,
+            "tiers": 6.421
+          }
+        }
+      },
+      "24": {
+        "challenger": {
+          "survivors": 83,
+          "levelNine": 21,
+          "avg": {
+            "level": 8.096,
+            "gold": 8.578,
+            "xp": 27.542,
+            "life": 36.06,
+            "field": 8.133,
+            "stars": 16.735,
+            "legendary": 1,
+            "completedItems": 7.072,
+            "unequipped": 0.904,
+            "bench": 5.759,
+            "tiers": 6.964
+          }
+        },
+        "incumbent": {
+          "survivors": 83,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.831,
+            "gold": 6.205,
+            "xp": 13.446,
+            "life": 35.084,
+            "field": 7.867,
+            "stars": 16.458,
+            "legendary": 1,
+            "completedItems": 6.964,
+            "unequipped": 0.952,
+            "bench": 6.072,
+            "tiers": 7.06
+          }
+        }
+      },
+      "28": {
+        "challenger": {
+          "survivors": 50,
+          "levelNine": 22,
+          "avg": {
+            "level": 8.34,
+            "gold": 5,
+            "xp": 42.12,
+            "life": 26.6,
+            "field": 8.38,
+            "stars": 17.34,
+            "legendary": 0.98,
+            "completedItems": 8.98,
+            "unequipped": 1.08,
+            "bench": 5.82,
+            "tiers": 7.4
+          }
+        },
+        "incumbent": {
+          "survivors": 40,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.925,
+            "gold": 7.95,
+            "xp": 20.6,
+            "life": 35.45,
+            "field": 8.025,
+            "stars": 17.175,
+            "legendary": 1,
+            "completedItems": 8.825,
+            "unequipped": 0.95,
+            "bench": 6.3,
+            "tiers": 7.425
+          }
+        }
+      }
+    }
+  },
+  "lateScoutingAblation": {
+    "candidate": {
+      "id": "challenger",
+      "policy": {
+        "carouselPreference": 0,
+        "saveForNine": 0,
+        "economySearch": 0,
+        "lateBank": 0,
+        "lateMarket": 0,
+        "lateCraft": 0,
+        "lateDraft": 1,
+        "freeSpendUntil": 7,
+        "earlyReserve": 3,
+        "healthyReserve": 38,
+        "lateReserve": 0,
+        "healthToRollDown": 36,
+        "midRolls": 9,
+        "lateRolls": 26,
+        "levelPace": -2,
+        "levelNineStage": 24,
+        "xpReserve": 11,
+        "pairValue": 6,
+        "traitValue": 11,
+        "carryItems": 0,
+        "componentHoldUntil": 7,
+        "searchDepth": 3
+      }
+    },
+    "games": 32,
+    "placementScore": 0.5,
+    "stages": {
+      "16": {
+        "incumbent": {
+          "survivors": 128,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.078,
+            "gold": 24.312,
+            "xp": 4.211,
+            "life": 60.289,
+            "field": 7.078,
+            "stars": 12.82,
+            "legendary": 0,
+            "completedItems": 4.625,
+            "unequipped": 1.195,
+            "bench": 5.445,
+            "tiers": 5.57
+          }
+        },
+        "challenger": {
+          "survivors": 128,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.07,
+            "gold": 24.711,
+            "xp": 4.289,
+            "life": 60.43,
+            "field": 7.07,
+            "stars": 12.742,
+            "legendary": 0,
+            "completedItems": 4.656,
+            "unequipped": 1.172,
+            "bench": 5.422,
+            "tiers": 5.492
+          }
+        }
+      },
+      "20": {
+        "incumbent": {
+          "survivors": 123,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.618,
+            "gold": 7.39,
+            "xp": 7.293,
+            "life": 44.415,
+            "field": 7.634,
+            "stars": 15.797,
+            "legendary": 0.959,
+            "completedItems": 6.024,
+            "unequipped": 1.423,
+            "bench": 6.016,
+            "tiers": 6.382
+          }
+        },
+        "challenger": {
+          "survivors": 119,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.664,
+            "gold": 7.824,
+            "xp": 6.824,
+            "life": 44.218,
+            "field": 7.664,
+            "stars": 15.756,
+            "legendary": 0.933,
+            "completedItems": 5.992,
+            "unequipped": 1.387,
+            "bench": 6.042,
+            "tiers": 6.462
+          }
+        }
+      },
+      "24": {
+        "challenger": {
+          "survivors": 68,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.882,
+            "gold": 7.603,
+            "xp": 13.471,
+            "life": 42.25,
+            "field": 7.882,
+            "stars": 16.779,
+            "legendary": 0.956,
+            "completedItems": 7.088,
+            "unequipped": 1.618,
+            "bench": 6.162,
+            "tiers": 7.176
+          }
+        },
+        "incumbent": {
+          "survivors": 67,
+          "levelNine": 3,
+          "avg": {
+            "level": 7.985,
+            "gold": 9.015,
+            "xp": 15.343,
+            "life": 42.403,
+            "field": 8.06,
+            "stars": 16.881,
+            "legendary": 0.955,
+            "completedItems": 7.045,
+            "unequipped": 1.463,
+            "bench": 6.03,
+            "tiers": 7.328
+          }
+        }
+      },
+      "28": {
+        "challenger": {
+          "survivors": 37,
+          "levelNine": 1,
+          "avg": {
+            "level": 7.973,
+            "gold": 8.73,
+            "xp": 22.541,
+            "life": 39.838,
+            "field": 7.973,
+            "stars": 17.649,
+            "legendary": 0.946,
+            "completedItems": 8.892,
+            "unequipped": 1.595,
+            "bench": 6.081,
+            "tiers": 7.216
+          }
+        },
+        "incumbent": {
+          "survivors": 37,
+          "levelNine": 1,
+          "avg": {
+            "level": 8,
+            "gold": 7.838,
+            "xp": 22.27,
+            "life": 30.865,
+            "field": 8.135,
+            "stars": 17.73,
+            "legendary": 0.973,
+            "completedItems": 8.946,
+            "unequipped": 1.595,
+            "bench": 6.216,
+            "tiers": 7.703
+          }
+        }
+      }
+    }
+  },
+  "combinedAblation": {
+    "candidate": {
+      "id": "challenger",
+      "policy": {
+        "carouselPreference": 0,
+        "saveForNine": 0,
+        "economySearch": 0,
+        "lateBank": 2,
+        "lateMarket": 0,
+        "lateCraft": 1,
+        "lateDraft": 1,
+        "freeSpendUntil": 7,
+        "earlyReserve": 3,
+        "healthyReserve": 38,
+        "lateReserve": 0,
+        "healthToRollDown": 36,
+        "midRolls": 9,
+        "lateRolls": 26,
+        "levelPace": -2,
+        "levelNineStage": 24,
+        "xpReserve": 11,
+        "pairValue": 6,
+        "traitValue": 11,
+        "carryItems": 0,
+        "componentHoldUntil": 7,
+        "searchDepth": 0
+      }
+    },
+    "games": 48,
+    "placementScore": 0.4596354166666667,
+    "stages": {
+      "16": {
+        "challenger": {
+          "survivors": 192,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.036,
+            "gold": 24.25,
+            "xp": 4.052,
+            "life": 60.844,
+            "field": 7.036,
+            "stars": 12.714,
+            "legendary": 0,
+            "completedItems": 4.818,
+            "unequipped": 0.901,
+            "bench": 5.286,
+            "tiers": 5.49
+          }
+        },
+        "incumbent": {
+          "survivors": 192,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.036,
+            "gold": 24.25,
+            "xp": 4.052,
+            "life": 60.844,
+            "field": 7.036,
+            "stars": 12.714,
+            "legendary": 0,
+            "completedItems": 4.818,
+            "unequipped": 0.901,
+            "bench": 5.286,
+            "tiers": 5.49
+          }
+        }
+      },
+      "20": {
+        "challenger": {
+          "survivors": 182,
+          "levelNine": 3,
+          "avg": {
+            "level": 7.687,
+            "gold": 14.516,
+            "xp": 7.363,
+            "life": 45.198,
+            "field": 7.692,
+            "stars": 15.643,
+            "legendary": 0.984,
+            "completedItems": 6.17,
+            "unequipped": 1.143,
+            "bench": 5.742,
+            "tiers": 6.495
+          }
+        },
+        "incumbent": {
+          "survivors": 184,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.674,
+            "gold": 6.886,
+            "xp": 6.391,
+            "life": 44.478,
+            "field": 7.701,
+            "stars": 15.739,
+            "legendary": 0.984,
+            "completedItems": 6.147,
+            "unequipped": 1.223,
+            "bench": 5.946,
+            "tiers": 6.359
+          }
+        }
+      },
+      "24": {
+        "challenger": {
+          "survivors": 112,
+          "levelNine": 34,
+          "avg": {
+            "level": 8.179,
+            "gold": 9.527,
+            "xp": 29.482,
+            "life": 32.304,
+            "field": 8.196,
+            "stars": 16.795,
+            "legendary": 1,
+            "completedItems": 7.241,
+            "unequipped": 1.143,
+            "bench": 5.786,
+            "tiers": 7.304
+          }
+        },
+        "incumbent": {
+          "survivors": 120,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.867,
+            "gold": 7.017,
+            "xp": 12.967,
+            "life": 39.45,
+            "field": 7.933,
+            "stars": 16.825,
+            "legendary": 0.992,
+            "completedItems": 7.15,
+            "unequipped": 1.317,
+            "bench": 6.033,
+            "tiers": 7.142
+          }
+        }
+      },
+      "28": {
+        "challenger": {
+          "survivors": 56,
+          "levelNine": 35,
+          "avg": {
+            "level": 8.536,
+            "gold": 5.643,
+            "xp": 50.714,
+            "life": 28.946,
+            "field": 8.607,
+            "stars": 17.625,
+            "legendary": 1,
+            "completedItems": 9.268,
+            "unequipped": 1.268,
+            "bench": 6.036,
+            "tiers": 8.036
+          }
+        },
+        "incumbent": {
+          "survivors": 68,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.941,
+            "gold": 7.456,
+            "xp": 20.882,
+            "life": 35.588,
+            "field": 8.044,
+            "stars": 17.662,
+            "legendary": 1,
+            "completedItems": 9.059,
+            "unequipped": 1.574,
+            "bench": 6.162,
+            "tiers": 7.471
+          }
+        }
+      }
+    }
+  },
+  "lateCarouselAblation": {
+    "candidate": {
+      "id": "challenger",
+      "policy": {
+        "carouselPreference": 0,
+        "saveForNine": 0,
+        "economySearch": 0,
+        "lateBank": 0,
+        "lateMarket": 0,
+        "lateCraft": 0,
+        "lateDraft": 0,
+        "lateCarousel": 3,
+        "freeSpendUntil": 7,
+        "earlyReserve": 3,
+        "healthyReserve": 38,
+        "lateReserve": 0,
+        "healthToRollDown": 36,
+        "midRolls": 9,
+        "lateRolls": 26,
+        "levelPace": -2,
+        "levelNineStage": 24,
+        "xpReserve": 11,
+        "pairValue": 6,
+        "traitValue": 11,
+        "carryItems": 0,
+        "componentHoldUntil": 7,
+        "searchDepth": 0
+      }
+    },
+    "games": 40,
+    "placementScore": 0.5015625,
+    "stages": {
+      "16": {
+        "challenger": {
+          "survivors": 160,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.025,
+            "gold": 25.581,
+            "xp": 4.438,
+            "life": 60.806,
+            "field": 7.025,
+            "stars": 12.806,
+            "legendary": 0,
+            "completedItems": 4.75,
+            "unequipped": 0.938,
+            "bench": 5.406,
+            "tiers": 5.325
+          }
+        },
+        "incumbent": {
+          "survivors": 160,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.025,
+            "gold": 25.581,
+            "xp": 4.438,
+            "life": 60.806,
+            "field": 7.025,
+            "stars": 12.806,
+            "legendary": 0,
+            "completedItems": 4.75,
+            "unequipped": 0.938,
+            "bench": 5.406,
+            "tiers": 5.325
+          }
+        }
+      },
+      "20": {
+        "challenger": {
+          "survivors": 152,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.697,
+            "gold": 6.941,
+            "xp": 6.303,
+            "life": 44.855,
+            "field": 7.724,
+            "stars": 15.842,
+            "legendary": 0.974,
+            "completedItems": 6.079,
+            "unequipped": 1.013,
+            "bench": 5.961,
+            "tiers": 6.382
+          }
+        },
+        "incumbent": {
+          "survivors": 152,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.678,
+            "gold": 6.914,
+            "xp": 6.434,
+            "life": 44.77,
+            "field": 7.704,
+            "stars": 15.743,
+            "legendary": 0.98,
+            "completedItems": 6.099,
+            "unequipped": 1.086,
+            "bench": 6.033,
+            "tiers": 6.289
+          }
+        }
+      },
+      "24": {
+        "challenger": {
+          "survivors": 90,
+          "levelNine": 1,
+          "avg": {
+            "level": 7.967,
+            "gold": 6.111,
+            "xp": 13.244,
+            "life": 38.933,
+            "field": 8.022,
+            "stars": 16.744,
+            "legendary": 0.989,
+            "completedItems": 7.178,
+            "unequipped": 1.122,
+            "bench": 6,
+            "tiers": 7.211
+          }
+        },
+        "incumbent": {
+          "survivors": 83,
+          "levelNine": 0,
+          "avg": {
+            "level": 7.904,
+            "gold": 7.542,
+            "xp": 13.012,
+            "life": 44.205,
+            "field": 7.988,
+            "stars": 16.711,
+            "legendary": 1,
+            "completedItems": 7.072,
+            "unequipped": 1.193,
+            "bench": 6.145,
+            "tiers": 6.964
+          }
+        }
+      },
+      "28": {
+        "challenger": {
+          "survivors": 47,
+          "levelNine": 0,
+          "avg": {
+            "level": 8,
+            "gold": 8.234,
+            "xp": 20.936,
+            "life": 41.298,
+            "field": 8.064,
+            "stars": 17.553,
+            "legendary": 1,
+            "completedItems": 9.085,
+            "unequipped": 1.191,
+            "bench": 6.149,
+            "tiers": 7.638
+          }
+        },
+        "incumbent": {
+          "survivors": 51,
+          "levelNine": 1,
+          "avg": {
+            "level": 8,
+            "gold": 10.588,
+            "xp": 21.569,
+            "life": 40.627,
+            "field": 8.098,
+            "stars": 17.49,
+            "legendary": 1,
+            "completedItems": 9.059,
+            "unequipped": 1.255,
+            "bench": 6.275,
+            "tiers": 7.373
+          }
+        }
+      }
+    }
+  },
+  "league": {
+    "generations": 4,
+    "games": 80,
+    "finalGeneration": [
+      {
+        "id": "g2-m0",
+        "policy": {
+          "carouselPreference": 0,
+          "saveForNine": 0,
+          "economySearch": 0,
+          "lateBank": 0,
+          "lateMarket": 0,
+          "lateCraft": 2,
+          "lateDraft": 0,
+          "freeSpendUntil": 8,
+          "earlyReserve": 3,
+          "healthyReserve": 38,
+          "lateReserve": 0,
+          "healthToRollDown": 36,
+          "midRolls": 9,
+          "lateRolls": 26,
+          "levelPace": -1,
+          "levelNineStage": 24,
+          "xpReserve": 11,
+          "pairValue": 6,
+          "traitValue": 11,
+          "carryItems": 1,
+          "componentHoldUntil": 7,
+          "searchDepth": 0
+        },
+        "matches": 20,
+        "meanPlace": 3.55,
+        "wins": 4,
+        "topFour": 13
+      },
+      {
+        "id": "parent",
+        "policy": {
+          "carouselPreference": 0,
+          "saveForNine": 0,
+          "economySearch": 0,
+          "lateBank": 0,
+          "lateMarket": 0,
+          "lateCraft": 0,
+          "lateDraft": 0,
+          "freeSpendUntil": 7,
+          "earlyReserve": 3,
+          "healthyReserve": 38,
+          "lateReserve": 0,
+          "healthToRollDown": 36,
+          "midRolls": 9,
+          "lateRolls": 26,
+          "levelPace": -2,
+          "levelNineStage": 24,
+          "xpReserve": 11,
+          "pairValue": 6,
+          "traitValue": 11,
+          "carryItems": 0,
+          "componentHoldUntil": 7,
+          "searchDepth": 0
+        },
+        "matches": 20,
+        "meanPlace": 4.05,
+        "wins": 4,
+        "topFour": 12
+      },
+      {
+        "id": "g3-m0",
+        "policy": {
+          "carouselPreference": 0,
+          "saveForNine": 0,
+          "economySearch": 0,
+          "lateBank": 1,
+          "lateMarket": 0,
+          "lateCraft": 2,
+          "lateDraft": 1,
+          "freeSpendUntil": 8,
+          "earlyReserve": 3,
+          "healthyReserve": 38,
+          "lateReserve": 0,
+          "healthToRollDown": 36,
+          "midRolls": 9,
+          "lateRolls": 27,
+          "levelPace": -1,
+          "levelNineStage": 24,
+          "xpReserve": 5,
+          "pairValue": 6,
+          "traitValue": 11,
+          "carryItems": 1,
+          "componentHoldUntil": 7,
+          "searchDepth": 0
+        },
+        "matches": 20,
+        "meanPlace": 4.3,
+        "wins": 3,
+        "topFour": 11
+      },
+      {
+        "id": "g2-m2",
+        "policy": {
+          "carouselPreference": 0,
+          "saveForNine": 0,
+          "economySearch": 0,
+          "lateBank": 1,
+          "lateMarket": 0,
+          "lateCraft": 0,
+          "lateDraft": 0,
+          "freeSpendUntil": 7,
+          "earlyReserve": 3,
+          "healthyReserve": 48,
+          "lateReserve": 0,
+          "healthToRollDown": 36,
+          "midRolls": 9,
+          "lateRolls": 20,
+          "levelPace": -2,
+          "levelNineStage": 24,
+          "xpReserve": 11,
+          "pairValue": 6,
+          "traitValue": 11,
+          "carryItems": 0,
+          "componentHoldUntil": 7,
+          "searchDepth": 1
+        },
+        "matches": 20,
+        "meanPlace": 4.3,
+        "wins": 2,
+        "topFour": 12
+      },
+      {
+        "id": "g3-m2",
+        "policy": {
+          "carouselPreference": 0,
+          "saveForNine": 0,
+          "economySearch": 1,
+          "lateBank": 1,
+          "lateMarket": 0,
+          "lateCraft": 0,
+          "lateDraft": 1,
+          "freeSpendUntil": 7,
+          "earlyReserve": 3,
+          "healthyReserve": 38,
+          "lateReserve": 0,
+          "healthToRollDown": 36,
+          "midRolls": 9,
+          "lateRolls": 20,
+          "levelPace": -2,
+          "levelNineStage": 24,
+          "xpReserve": 11,
+          "pairValue": 3,
+          "traitValue": 14,
+          "carryItems": 0,
+          "componentHoldUntil": 5,
+          "searchDepth": 0
+        },
+        "matches": 20,
+        "meanPlace": 4.5,
+        "wins": 2,
+        "topFour": 10
+      },
+      {
+        "id": "g3-m1",
+        "policy": {
+          "carouselPreference": 0,
+          "saveForNine": 0,
+          "economySearch": 0,
+          "lateBank": 0,
+          "lateMarket": 0,
+          "lateCraft": 1,
+          "lateDraft": 0,
+          "freeSpendUntil": 7,
+          "earlyReserve": 3,
+          "healthyReserve": 38,
+          "lateReserve": 0,
+          "healthToRollDown": 36,
+          "midRolls": 9,
+          "lateRolls": 20,
+          "levelPace": -1,
+          "levelNineStage": 23,
+          "xpReserve": 11,
+          "pairValue": 3,
+          "traitValue": 11,
+          "carryItems": 3,
+          "componentHoldUntil": 7,
+          "searchDepth": 0
+        },
+        "matches": 20,
+        "meanPlace": 4.9,
+        "wins": 3,
+        "topFour": 7
+      },
+      {
+        "id": "baseline",
+        "policy": {
+          "freeSpendUntil": 5,
+          "earlyReserve": 10,
+          "healthyReserve": 38,
+          "lateReserve": 0,
+          "healthToRollDown": 36,
+          "midRolls": 5,
+          "lateRolls": 21,
+          "levelPace": 0,
+          "levelNineStage": 25,
+          "xpReserve": 12,
+          "pairValue": 6,
+          "traitValue": 7,
+          "carryItems": 0,
+          "componentHoldUntil": 7,
+          "searchDepth": 0,
+          "carouselPreference": 0,
+          "saveForNine": 0,
+          "economySearch": 0,
+          "lateBank": 0,
+          "lateMarket": 0,
+          "lateCraft": 0,
+          "lateDraft": 0
+        },
+        "matches": 20,
+        "meanPlace": 5.05,
+        "wins": 1,
+        "topFour": 8
+      },
+      {
+        "id": "craft",
+        "policy": {
+          "carouselPreference": 0,
+          "saveForNine": 0,
+          "economySearch": 0,
+          "lateBank": 0,
+          "lateMarket": 0,
+          "lateCraft": 1,
+          "lateDraft": 0,
+          "freeSpendUntil": 7,
+          "earlyReserve": 3,
+          "healthyReserve": 38,
+          "lateReserve": 0,
+          "healthToRollDown": 36,
+          "midRolls": 9,
+          "lateRolls": 26,
+          "levelPace": -2,
+          "levelNineStage": 24,
+          "xpReserve": 11,
+          "pairValue": 6,
+          "traitValue": 11,
+          "carryItems": 3,
+          "componentHoldUntil": 7,
+          "searchDepth": 0
+        },
+        "matches": 20,
+        "meanPlace": 5.35,
+        "wins": 1,
+        "topFour": 7
+      }
+    ],
+    "validation": [
+      {
+        "candidate": {
+          "id": "g3-m0",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 1,
+            "lateMarket": 0,
+            "lateCraft": 2,
+            "lateDraft": 1,
+            "freeSpendUntil": 8,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 36,
+            "midRolls": 9,
+            "lateRolls": 27,
+            "levelPace": -1,
+            "levelNineStage": 24,
+            "xpReserve": 5,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 1,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          },
+          "matches": 20,
+          "meanPlace": 4.3,
+          "wins": 3,
+          "topFour": 11
+        },
+        "games": 24,
+        "placementScore": 0.515625,
+        "stages": {
+          "16": {
+            "incumbent": {
+              "survivors": 96,
+              "levelNine": 0,
+              "avg": {
+                "level": 7.031,
+                "gold": 23.5,
+                "xp": 3.917,
+                "life": 59.74,
+                "field": 7.031,
+                "stars": 13.01,
+                "legendary": 0,
+                "completedItems": 4.76,
+                "unequipped": 0.938,
+                "bench": 5.073,
+                "tiers": 5.333
+              }
+            },
+            "g3-m0": {
+              "survivors": 96,
+              "levelNine": 0,
+              "avg": {
+                "level": 6.969,
+                "gold": 18.833,
+                "xp": 3.938,
+                "life": 63.104,
+                "field": 6.969,
+                "stars": 13.333,
+                "legendary": 0,
+                "completedItems": 4.844,
+                "unequipped": 0.844,
+                "bench": 5.031,
+                "tiers": 4.958
+              }
+            }
+          },
+          "20": {
+            "incumbent": {
+              "survivors": 90,
+              "levelNine": 0,
+              "avg": {
+                "level": 7.611,
+                "gold": 6.378,
+                "xp": 6.6,
+                "life": 44.322,
+                "field": 7.622,
+                "stars": 16.1,
+                "legendary": 1,
+                "completedItems": 6.078,
+                "unequipped": 1.1,
+                "bench": 6.056,
+                "tiers": 6.322
+              }
+            },
+            "g3-m0": {
+              "survivors": 91,
+              "levelNine": 0,
+              "avg": {
+                "level": 7.505,
+                "gold": 10.703,
+                "xp": 6.989,
+                "life": 47.747,
+                "field": 7.505,
+                "stars": 15.846,
+                "legendary": 0.967,
+                "completedItems": 6.242,
+                "unequipped": 1.033,
+                "bench": 5.824,
+                "tiers": 6.11
+              }
+            }
+          },
+          "24": {
+            "g3-m0": {
+              "survivors": 59,
+              "levelNine": 8,
+              "avg": {
+                "level": 7.847,
+                "gold": 11.661,
+                "xp": 20.644,
+                "life": 33.136,
+                "field": 7.847,
+                "stars": 16.593,
+                "legendary": 0.966,
+                "completedItems": 7.305,
+                "unequipped": 1.034,
+                "bench": 5.915,
+                "tiers": 6.746
+              }
+            },
+            "incumbent": {
+              "survivors": 60,
+              "levelNine": 0,
+              "avg": {
+                "level": 7.8,
+                "gold": 6.533,
+                "xp": 13.517,
+                "life": 38.7,
+                "field": 7.833,
+                "stars": 16.8,
+                "legendary": 1,
+                "completedItems": 7.133,
+                "unequipped": 1.217,
+                "bench": 6.017,
+                "tiers": 7.15
+              }
+            }
+          },
+          "28": {
+            "g3-m0": {
+              "survivors": 34,
+              "levelNine": 13,
+              "avg": {
+                "level": 8.235,
+                "gold": 6.088,
+                "xp": 38.529,
+                "life": 25.294,
+                "field": 8.235,
+                "stars": 17.382,
+                "legendary": 0.941,
+                "completedItems": 9.324,
+                "unequipped": 1.265,
+                "bench": 6.206,
+                "tiers": 7.765
+              }
+            },
+            "incumbent": {
+              "survivors": 23,
+              "levelNine": 2,
+              "avg": {
+                "level": 8.043,
+                "gold": 7.087,
+                "xp": 24.739,
+                "life": 48.348,
+                "field": 8.13,
+                "stars": 17.826,
+                "legendary": 1,
+                "completedItems": 9.174,
+                "unequipped": 1.217,
+                "bench": 6.087,
+                "tiers": 7.739
+              }
+            }
+          }
+        }
+      },
+      {
+        "candidate": {
+          "id": "g2-m0",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 0,
+            "lateCraft": 2,
+            "lateDraft": 0,
+            "freeSpendUntil": 8,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 36,
+            "midRolls": 9,
+            "lateRolls": 26,
+            "levelPace": -1,
+            "levelNineStage": 24,
+            "xpReserve": 11,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 1,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          },
+          "matches": 20,
+          "meanPlace": 3.55,
+          "wins": 4,
+          "topFour": 13
+        },
+        "games": 24,
+        "placementScore": 0.5052083333333334,
+        "stages": {
+          "16": {
+            "incumbent": {
+              "survivors": 96,
+              "levelNine": 0,
+              "avg": {
+                "level": 7.042,
+                "gold": 24.521,
+                "xp": 3.729,
+                "life": 62.01,
+                "field": 7.042,
+                "stars": 12.823,
+                "legendary": 0,
+                "completedItems": 4.865,
+                "unequipped": 0.896,
+                "bench": 5.26,
+                "tiers": 5.417
+              }
+            },
+            "g2-m0": {
+              "survivors": 96,
+              "levelNine": 0,
+              "avg": {
+                "level": 6.948,
+                "gold": 19.292,
+                "xp": 2.771,
+                "life": 60.844,
+                "field": 6.948,
+                "stars": 13.302,
+                "legendary": 0,
+                "completedItems": 4.875,
+                "unequipped": 0.802,
+                "bench": 5.021,
+                "tiers": 5.083
+              }
+            }
+          },
+          "20": {
+            "incumbent": {
+              "survivors": 90,
+              "levelNine": 0,
+              "avg": {
+                "level": 7.689,
+                "gold": 6.944,
+                "xp": 5.867,
+                "life": 47.222,
+                "field": 7.7,
+                "stars": 15.578,
+                "legendary": 0.978,
+                "completedItems": 6.133,
+                "unequipped": 1.144,
+                "bench": 6.033,
+                "tiers": 6.356
+              }
+            },
+            "g2-m0": {
+              "survivors": 93,
+              "levelNine": 0,
+              "avg": {
+                "level": 7.452,
+                "gold": 7.118,
+                "xp": 6.237,
+                "life": 43.882,
+                "field": 7.452,
+                "stars": 15.774,
+                "legendary": 0.978,
+                "completedItems": 6.28,
+                "unequipped": 1.054,
+                "bench": 5.968,
+                "tiers": 6.14
+              }
+            }
+          },
+          "24": {
+            "incumbent": {
+              "survivors": 59,
+              "levelNine": 0,
+              "avg": {
+                "level": 7.864,
+                "gold": 6.729,
+                "xp": 13,
+                "life": 38.492,
+                "field": 7.881,
+                "stars": 16.542,
+                "legendary": 1,
+                "completedItems": 7.22,
+                "unequipped": 1.102,
+                "bench": 6.017,
+                "tiers": 7.068
+              }
+            },
+            "g2-m0": {
+              "survivors": 56,
+              "levelNine": 0,
+              "avg": {
+                "level": 7.643,
+                "gold": 6.964,
+                "xp": 12.857,
+                "life": 38.607,
+                "field": 7.696,
+                "stars": 16.268,
+                "legendary": 1,
+                "completedItems": 7.464,
+                "unequipped": 1.268,
+                "bench": 6.089,
+                "tiers": 6.946
+              }
+            }
+          },
+          "28": {
+            "incumbent": {
+              "survivors": 32,
+              "levelNine": 1,
+              "avg": {
+                "level": 7.938,
+                "gold": 7.031,
+                "xp": 22.5,
+                "life": 36.531,
+                "field": 7.969,
+                "stars": 17.219,
+                "legendary": 1,
+                "completedItems": 9.375,
+                "unequipped": 1.125,
+                "bench": 6.375,
+                "tiers": 7.781
+              }
+            },
+            "g2-m0": {
+              "survivors": 38,
+              "levelNine": 0,
+              "avg": {
+                "level": 7.816,
+                "gold": 7.079,
+                "xp": 19.579,
+                "life": 31.474,
+                "field": 7.868,
+                "stars": 17.211,
+                "legendary": 1,
+                "completedItems": 9.421,
+                "unequipped": 1.447,
+                "bench": 6.211,
+                "tiers": 7.105
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "heldOutCodexBenchmark": {
+    "source": "20 human ranked finishes, 1,100\u20131,195 Elo",
+    "limitation": "Positions and finish rounds are reconstructed. Stage 28 includes only the bots that reached that round. This measures combat score rather than ladder Elo.",
+    "checkpoint": {
+      "expectedAtTarget": 0.5038217277017372,
+      "target": 1150,
+      "referenceSet": "finish-history",
+      "humanBoards": 20,
+      "policy": "codex",
+      "policyCalls": [
+        {
+          "seed": 91041,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 7,
+            "27": 3
+          }
+        },
+        {
+          "seed": 91042,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 5,
+            "27": 3
+          }
+        },
+        {
+          "seed": 91043,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 5,
+            "27": 2
+          }
+        },
+        {
+          "seed": 91044,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 6,
+            "27": 3
+          }
+        }
+      ],
+      "benchmarkEstimate": 694,
+      "score": 0.06634615384615385,
+      "samples": 1040,
+      "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+      "referenceElo": 1147.3,
+      "referenceRange": [
+        1100,
+        1195
+      ],
+      "boardLevels": {
+        "24": {
+          "boards": 18,
+          "levelNine": 0,
+          "levels": 140
+        },
+        "28": {
+          "boards": 8,
+          "levelNine": 0,
+          "levels": 64
+        }
+      },
+      "byStage": [
+        {
+          "stage": 24,
+          "samples": 720,
+          "score": 0.04236111111111111,
+          "referenceElo": 1147.3
+        },
+        {
+          "stage": 28,
+          "samples": 320,
+          "score": 0.1203125,
+          "referenceElo": 1147.3
+        }
+      ]
+    },
+    "banking": {
+      "expectedAtTarget": 0.5038217277017364,
+      "target": 1150,
+      "referenceSet": "finish-history",
+      "humanBoards": 20,
+      "policy": "codex",
+      "policyCalls": [
+        {
+          "seed": 91041,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 5,
+            "22": 5,
+            "27": 4
+          }
+        },
+        {
+          "seed": 91042,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 6,
+            "22": 5,
+            "27": 4
+          }
+        },
+        {
+          "seed": 91043,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 7,
+            "27": 4
+          }
+        },
+        {
+          "seed": 91044,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 6,
+            "27": 2
+          }
+        }
+      ],
+      "benchmarkEstimate": 728,
+      "score": 0.08088235294117647,
+      "samples": 1360,
+      "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+      "referenceElo": 1147.3,
+      "referenceRange": [
+        1100,
+        1195
+      ],
+      "boardLevels": {
+        "24": {
+          "boards": 21,
+          "levelNine": 6,
+          "levels": 168
+        },
+        "28": {
+          "boards": 13,
+          "levelNine": 9,
+          "levels": 111
+        }
+      },
+      "byStage": [
+        {
+          "stage": 24,
+          "samples": 840,
+          "score": 0.047619047619047616,
+          "referenceElo": 1147.3
+        },
+        {
+          "stage": 28,
+          "samples": 520,
+          "score": 0.1346153846153846,
+          "referenceElo": 1147.3
+        }
+      ]
+    },
+    "leagueChallenger": {
+      "expectedAtTarget": 0.5038217277017364,
+      "target": 1150,
+      "referenceSet": "finish-history",
+      "humanBoards": 20,
+      "policy": "codex",
+      "policyCalls": [
+        {
+          "seed": 91041,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 6,
+            "22": 6,
+            "27": 3
+          }
+        },
+        {
+          "seed": 91042,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 6,
+            "27": 4
+          }
+        },
+        {
+          "seed": 91043,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 6,
+            "27": 3
+          }
+        },
+        {
+          "seed": 91044,
+          "codexStages": [
+            1,
+            5,
+            10,
+            15,
+            20,
+            25
+          ],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 6,
+            "22": 6,
+            "27": 3
+          }
+        }
+      ],
+      "benchmarkEstimate": 734,
+      "score": 0.08333333333333333,
+      "samples": 1320,
+      "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+      "referenceElo": 1147.3,
+      "referenceRange": [
+        1100,
+        1195
+      ],
+      "boardLevels": {
+        "24": {
+          "boards": 21,
+          "levelNine": 2,
+          "levels": 165
+        },
+        "28": {
+          "boards": 12,
+          "levelNine": 4,
+          "levels": 97
+        }
+      },
+      "byStage": [
+        {
+          "stage": 24,
+          "samples": 840,
+          "score": 0.055357142857142855,
+          "referenceElo": 1147.3
+        },
+        {
+          "stage": 28,
+          "samples": 480,
+          "score": 0.13229166666666667,
+          "referenceElo": 1147.3
+        }
+      ]
+    }
+  },
+  "coach": {
+    "format": "One move, both on demand and after a high-confidence mistake.",
+    "exampleReturnedByLiveSmokeTest": "Choose Klink as your starter."
+  },
+  "boat": {}
+}

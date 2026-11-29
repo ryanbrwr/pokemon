@@ -6,6 +6,8 @@ Build a native Pokémon Auto Chess agent that plays the full solo action space a
 
 ## What We Keep vs. Replace
 
+The Rust port is now available in [sim-rs/](sim-rs/), including full-game workers, rollout search, and training utilities. Use it as the first actor candidate and the pinned TypeScript engine as the reference. The Node actor design below is an alternative, not a prerequisite. Inventory the [existing training experiments](full-match/rl/) before building another data collector or learner.
+
 **Keep from the current repository:**
 - **Native headless simulation (`full-match/room.ts` + pinned upstream `v6.11.2`)**: Exact 8-player game rules, shared shop pool, simulated room clock, full solo action space (`advance`, `reroll`, `xp`, `buy`, `sell`, `move`, `choice`, `equip`, `combine`, `town`, `lock`, `remove`, `berry`, `catch`, `switch`, `steer`), and legal-action masking.
 - **Scripted & search teachers (`full-match/benchmark/practice-policy.json`, `craft-planner.ts`, `economy-search.ts`, `formation.ts`, `combat-lineup.ts`)**: Used to generate diverse warm-start trajectories and serve as fixed league anchors.

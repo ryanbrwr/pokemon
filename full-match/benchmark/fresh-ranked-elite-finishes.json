@@ -1,0 +1,447 @@
+[
+  {
+    "elo": 1491,
+    "place": 2,
+    "units": [
+      {
+        "name": "VELUZA",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "NINETALES",
+        "items": []
+      },
+      {
+        "name": "BRONZONG",
+        "items": [
+          "KINGS_ROCK",
+          "POKE_DOLL"
+        ]
+      },
+      {
+        "name": "PRIMARINA",
+        "items": [
+          "DAWN_STONE",
+          "PROTECTIVE_PADS"
+        ]
+      },
+      {
+        "name": "JIRACHI",
+        "items": []
+      },
+      {
+        "name": "WAILORD",
+        "items": [
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "DRIZZILE",
+        "items": [
+          "METRONOME"
+        ]
+      },
+      {
+        "name": "UNOWN_M",
+        "items": []
+      },
+      {
+        "name": "THWACKEY",
+        "items": [
+          "WATER_STONE",
+          "DAWN_STONE",
+          "SOUL_DEW"
+        ]
+      }
+    ]
+  },
+  {
+    "elo": 1486,
+    "place": 6,
+    "units": [
+      {
+        "name": "HATTREM",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "MIME_JR",
+        "items": []
+      },
+      {
+        "name": "BRAIXEN",
+        "items": [
+          "SHED_SHELL"
+        ]
+      },
+      {
+        "name": "KIRLIA",
+        "items": [
+          "REAPER_CLOTH",
+          "PROTECTIVE_PADS",
+          "SCOPE_LENS"
+        ]
+      },
+      {
+        "name": "MEWTWO",
+        "items": [
+          "SOUL_DEW",
+          "LOADED_DICE",
+          "MOON_STONE"
+        ]
+      },
+      {
+        "name": "WOBBUFFET",
+        "items": [
+          "ASSAULT_VEST",
+          "ROCKY_HELMET",
+          "BIG_EATER_BELT"
+        ]
+      },
+      {
+        "name": "BELDUM",
+        "items": []
+      }
+    ]
+  },
+  {
+    "elo": 1500,
+    "place": 4,
+    "units": [
+      {
+        "name": "ARCHALUDON",
+        "items": [
+          "UPGRADE",
+          "XRAY_VISION",
+          "RAZOR_CLAW"
+        ]
+      },
+      {
+        "name": "PRINPLUP",
+        "items": []
+      },
+      {
+        "name": "ALOLAN_SANDSLASH",
+        "items": [
+          "ABILITY_SHIELD"
+        ]
+      },
+      {
+        "name": "HISUI_SLIGGOO",
+        "items": [
+          "ICE_STONE"
+        ]
+      },
+      {
+        "name": "ARCEUS",
+        "items": [
+          "MUSCLE_BAND",
+          "RED_ORB",
+          "UPGRADE"
+        ]
+      },
+      {
+        "name": "ARCTIBAX",
+        "items": [
+          "STAR_DUST",
+          "RAZOR_CLAW"
+        ]
+      },
+      {
+        "name": "VANILLISH",
+        "items": []
+      },
+      {
+        "name": "ARCTIBAX",
+        "items": []
+      }
+    ]
+  },
+  {
+    "elo": 1499,
+    "place": 2,
+    "units": [
+      {
+        "name": "GRAVELER",
+        "items": []
+      },
+      {
+        "name": "TYRANTRUM",
+        "items": []
+      },
+      {
+        "name": "DUDUNSPARCE",
+        "items": [
+          "SOUL_DEW",
+          "SHELL_BELL",
+          "MUSCLE_BAND"
+        ]
+      },
+      {
+        "name": "VIBRAVA",
+        "items": [
+          "SPELL_TAG"
+        ]
+      },
+      {
+        "name": "LANDORUS",
+        "items": [
+          "RED_ORB",
+          "UPGRADE",
+          "RAZOR_FANG"
+        ]
+      },
+      {
+        "name": "GABITE",
+        "items": [
+          "GRACIDEA_FLOWER"
+        ]
+      },
+      {
+        "name": "WORMADAM_SANDY",
+        "items": [
+          "GRACIDEA_FLOWER",
+          "STAR_DUST",
+          "SAFETY_GOGGLES"
+        ]
+      },
+      {
+        "name": "CAMERUPT",
+        "items": [
+          "KINGS_ROCK"
+        ]
+      }
+    ]
+  },
+  {
+    "elo": 1460,
+    "place": 4,
+    "units": [
+      {
+        "name": "LATIOS",
+        "items": []
+      },
+      {
+        "name": "LATIAS",
+        "items": [
+          "TERRAIN_EXTENDER"
+        ]
+      },
+      {
+        "name": "GYARADOS",
+        "items": [
+          "ROCKY_HELMET",
+          "KINGS_ROCK"
+        ]
+      },
+      {
+        "name": "SEADRA",
+        "items": [
+          "CHARCOAL"
+        ]
+      },
+      {
+        "name": "RAYQUAZA",
+        "items": [
+          "WATER_STONE",
+          "CHOICE_SPECS"
+        ]
+      },
+      {
+        "name": "CHANSEY",
+        "items": [
+          "WATER_STONE",
+          "DAWN_STONE",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "NOIVERN",
+        "items": []
+      },
+      {
+        "name": "ARCTIBAX",
+        "items": [
+          "KINGS_ROCK"
+        ]
+      }
+    ]
+  },
+  {
+    "elo": 1459,
+    "place": 2,
+    "units": [
+      {
+        "name": "DOUBLADE",
+        "items": []
+      },
+      {
+        "name": "GRAPPLOCT",
+        "items": [
+          "METAL_COAT"
+        ]
+      },
+      {
+        "name": "EMBOAR",
+        "items": [
+          "WONDER_BOX",
+          "ROCKY_HELMET",
+          "ASSAULT_VEST"
+        ]
+      },
+      {
+        "name": "MANAPHY",
+        "items": [
+          "UPGRADE",
+          "PROTECTIVE_PADS",
+          "RED_ORB"
+        ]
+      },
+      {
+        "name": "VIVILLON_TUNDRA",
+        "items": [
+          "PUNCHING_GLOVE"
+        ]
+      },
+      {
+        "name": "VANILLUXE",
+        "items": [
+          "DEEP_SEA_TOOTH",
+          "CHOICE_SPECS",
+          "LOADED_DICE"
+        ]
+      },
+      {
+        "name": "CASTFORM_RAIN",
+        "items": [
+          "ABILITY_SHIELD"
+        ]
+      },
+      {
+        "name": "HAUNTER",
+        "items": []
+      },
+      {
+        "name": "ARAQUANID",
+        "items": []
+      }
+    ]
+  },
+  {
+    "elo": 1451,
+    "place": 5,
+    "units": [
+      {
+        "name": "VIBRAVA",
+        "items": []
+      },
+      {
+        "name": "HAKAMO_O",
+        "items": [
+          "ABILITY_SHIELD"
+        ]
+      },
+      {
+        "name": "DRAGALGE",
+        "items": [
+          "AQUA_EGG",
+          "SOUL_DEW"
+        ]
+      },
+      {
+        "name": "GYARADOS",
+        "items": [
+          "ROCKY_HELMET"
+        ]
+      },
+      {
+        "name": "RESHIRAM",
+        "items": [
+          "WATER_STONE",
+          "SOUL_DEW",
+          "CHOICE_SPECS"
+        ]
+      },
+      {
+        "name": "ARCTIBAX",
+        "items": []
+      },
+      {
+        "name": "CHARMANDER",
+        "items": []
+      },
+      {
+        "name": "KINGDRA",
+        "items": [
+          "PROTECTIVE_PADS",
+          "DEEP_SEA_TOOTH"
+        ]
+      }
+    ]
+  },
+  {
+    "elo": 1460,
+    "place": 1,
+    "units": [
+      {
+        "name": "JIGGLYPUFF",
+        "items": []
+      },
+      {
+        "name": "KOMALA",
+        "items": [
+          "MAX_REVIVE"
+        ]
+      },
+      {
+        "name": "LOUDRED",
+        "items": [
+          "LOADED_DICE",
+          "BLACK_GLASSES"
+        ]
+      },
+      {
+        "name": "CLEFAIRY",
+        "items": []
+      },
+      {
+        "name": "MELOETTA",
+        "items": [
+          "EFFICIENT_BANDANNA",
+          "BLUE_ORB"
+        ]
+      },
+      {
+        "name": "CINCCINO",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "THWACKEY",
+        "items": [
+          "CHOICE_SPECS",
+          "AQUA_EGG",
+          "SOUL_DEW"
+        ]
+      },
+      {
+        "name": "DRIZZILE",
+        "items": [
+          "LOADED_DICE",
+          "FRIEND_BOW"
+        ]
+      },
+      {
+        "name": "GROOKEY",
+        "items": [
+          "SOUL_DEW",
+          "EFFICIENT_BANDANNA"
+        ]
+      }
+    ]
+  }
+]

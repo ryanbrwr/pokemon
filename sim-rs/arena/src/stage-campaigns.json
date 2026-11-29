@@ -1,0 +1,116 @@
+{
+  "stage": {
+    "seed": 2600000001,
+    "batch": 64,
+    "games": 2048,
+    "boat": 45,
+    "dir": "stage-matched",
+    "bands": {
+      "replays": [
+        "replay-boards.json",
+        "unused"
+      ]
+    }
+  },
+  "itempolicy": {
+    "seed": 2800000001,
+    "batch": 64,
+    "games": 2048,
+    "boat": 45,
+    "dir": "item-policy",
+    "bands": {
+      "itemStack": [
+        "replay-boards.json",
+        "itemStack"
+      ],
+      "itemMeta": [
+        "replay-boards.json",
+        "itemMeta"
+      ],
+      "stack-and-meta": [
+        "replay-boards.json",
+        "itemStack,itemMeta"
+      ]
+    }
+  },
+  "itemtable": {
+    "seed": 3100000001,
+    "batch": 64,
+    "games": 2048,
+    "boat": 45,
+    "dir": "item-table-full",
+    "bands": {
+      "table-everywhere": [
+        "replay-boards.json",
+        "itemTable,carouselPreference3"
+      ],
+      "table-planner-and-equips": [
+        "replay-boards.json",
+        "itemTable"
+      ]
+    }
+  },
+  "unittable": {
+    "seed": 3500000001,
+    "batch": 64,
+    "games": 2048,
+    "boat": 45,
+    "dir": "unit-table",
+    "bands": {
+      "unitTable-1": [
+        "replay-boards.json",
+        "unitTable1"
+      ],
+      "unitTable-2": [
+        "replay-boards.json",
+        "unitTable2"
+      ],
+      "unitTable-3": [
+        "replay-boards.json",
+        "unitTable3"
+      ]
+    }
+  },
+  "round2": {
+    "seed": 4000000001,
+    "batch": 16,
+    "games": 2048,
+    "boat": 45,
+    "dir": "round-two",
+    "bands": {
+      "both-round-two": [
+        "replay-boards.json",
+        "itemTable2,unitRound1"
+      ],
+      "items-round-two": [
+        "replay-boards.json",
+        "itemTable2"
+      ],
+      "units-round-two": [
+        "replay-boards.json",
+        "unitRound1"
+      ]
+    }
+  },
+  "round2b": {
+    "seed": 4100000001,
+    "batch": 16,
+    "games": 2048,
+    "boat": 45,
+    "dir": "round-two-shared",
+    "bands": {
+      "shared-weight-1": [
+        "replay-boards.json",
+        "unitRound2,unitTable1"
+      ],
+      "shared-weight-2": [
+        "replay-boards.json",
+        "unitRound2"
+      ],
+      "shared-weight-3": [
+        "replay-boards.json",
+        "unitRound2,unitTable3"
+      ]
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "headroom-dose": [
+    "How much is a marginal resource worth to Craft, and how far below Craft is the Wave 122 learner?",
+    "The first extra gold a round is worth 13 points of placement, with diminishing returns after: 73% at +2 and 85% at +4. Forced XP is worth the same as free gold, free rerolls less. Wave 122 scores 4.9% on fresh seeds. The plain Craft arm is exactly 50%, as it must be."
+  ],
+  "leave-one-out": [
+    "With Craft making every other decision, how much does handing one decision set to Wave 122 cost?",
+    "Buys and sells cost 26 points, rerolls 22, draft and carousel choices 17, items 7. Rerolls leave early rounds untouched and fail late, through gold."
+  ],
+  "control-swap": [
+    "With Craft's lineup in every arm, does giving Wave 122 Craft's level curve or Craft's buys and sells close the gap?",
+    "Craft's roster adds about 12 points of early round wins. The level curve adds nothing. No arm improves placement, because the learner still spends its gold to zero."
+  ],
+  "decoder-ablation": [
+    "Does removing repositioning from Wave 122's menu, or fixing its formation, improve early rounds?",
+    "No. The filter moved the action budget into bench swaps instead of freeing it. All four arms are within noise."
+  ],
+  "oracles-512": [
+    "First headroom test of unfair per-round advantages for Craft.",
+    "Superseded by headroom-dose and oracles-1536."
+  ],
+  "oracles-1536": [
+    "Does the fast pipeline reproduce the headroom results, and does deeper lineup search help Craft?",
+    "Scores match the earlier run. Lineup search is worth about 1.3 points and is the slowest arm by far."
+  ],
+  "value-search-f1d382a6e9": [
+    "Does one-step search over bank, level or roll with the fitted value model beat Craft?",
+    "No: 48.8%, slightly below parity. Predicted gains were smaller than the model's error."
+  ],
+  "verify-001": [
+    "End-to-end check of the tracked collect, fit, evaluate loop.",
+    "Plumbing works. Result is parity, as expected."
+  ]
+}

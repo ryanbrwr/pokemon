@@ -1,0 +1,1052 @@
+{
+  "objective": "Train native policies against the deployed crafting control. Check selected policies on held-out 1451–1500 human finish boards.",
+  "control": "full-match/benchmark/practice-policy.json",
+  "method": "The same seed plays twice with reversed policy seats. Four challenger seats face four control seats. Bootstrap resampling uses entire mirrored seed pairs. Endgame strength is simulated combat against recorded human team and item combinations. Unknown human positioning is reconstructed.",
+  "boat": {
+    "wave-bypass": {
+      "status": "Boat gateway or SSH error"
+    },
+    "wave-craft-item-check": {
+      "status": "Cancelled during the Boat provisioning outage"
+    },
+    "wave-craft": {
+      "status": "Boat gateway or SSH error"
+    },
+    "wave-focus-check": {
+      "status": "Boat gateway or SSH error"
+    },
+    "wave-focus": {
+      "status": "Boat gateway or SSH error"
+    },
+    "wave-recovered": {
+      "status": "RuntimeError: Boat upload failed for part 0 "
+    },
+    "wave-recovery-new-probe": {
+      "status": "{\"event\":\"state\",\"id\":\"bx_nbmz8umt\",\"state\":\"ready\"}"
+    },
+    "wave-refine-craft": {
+      "status": "Boat gateway or SSH error"
+    },
+    "wave-refine-focus": {
+      "status": "Boat gateway or SSH error"
+    },
+    "wave-refine-role": {
+      "status": "Boat gateway or SSH error"
+    },
+    "wave-refine-swap": {
+      "status": "Boat gateway or SSH error"
+    },
+    "wave-role": {
+      "status": "Cancelled during the Boat provisioning outage"
+    },
+    "wave-roles-check": {
+      "status": "Cancelled during the Boat provisioning outage"
+    },
+    "wave-swap-check": {
+      "status": "Boat gateway or SSH error"
+    },
+    "wave-swap": {
+      "status": "Boat gateway or SSH error"
+    }
+  },
+  "local": {
+    "wave-craft": {
+      "trainingLobbies": 72,
+      "validation": [
+        {
+          "score": 0.50390625,
+          "fullLobbies": 32,
+          "mirroredSeeds": 16,
+          "seedBootstrap95": [
+            0.435546875,
+            0.56640625
+          ],
+          "policyName": "g2-m0",
+          "policy": {
+            "carouselPreference": 1,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 0,
+            "lateCraft": 0,
+            "lateDraft": 1,
+            "lateCarousel": 0,
+            "marketDiscipline": 1,
+            "roleLineup": 1,
+            "fittedLineup": 0,
+            "legalFormation": 0,
+            "lateLineup": 0,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 1,
+            "draftRoles": 1,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 0,
+            "pveTactics": 0,
+            "lateHorizon": 0,
+            "combatLineup": 0,
+            "verticalPlan": 1,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 36,
+            "midRolls": 6,
+            "lateRolls": 26,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 15,
+            "pairValue": 6,
+            "traitValue": 7,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        },
+        {
+          "score": 0.48046875,
+          "fullLobbies": 32,
+          "mirroredSeeds": 16,
+          "seedBootstrap95": [
+            0.455078125,
+            0.5078125
+          ],
+          "policyName": "g1-m2",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 0,
+            "lateCraft": 0,
+            "lateDraft": 0,
+            "lateCarousel": 0,
+            "marketDiscipline": 1,
+            "roleLineup": 0,
+            "fittedLineup": 0,
+            "legalFormation": 0,
+            "lateLineup": 0,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 0,
+            "draftRoles": 0,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 0,
+            "pveTactics": 0,
+            "lateHorizon": 2,
+            "combatLineup": 0,
+            "verticalPlan": 0,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 45,
+            "midRolls": 9,
+            "lateRolls": 26,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 11,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        }
+      ]
+    },
+    "wave-final-craft": {
+      "validation": [
+        {
+          "score": 0.53125,
+          "fullLobbies": 8,
+          "mirroredSeeds": 4,
+          "seedBootstrap95": [
+            0.4375,
+            0.640625
+          ],
+          "policyName": "challenger",
+          "policy": {
+            "carouselPreference": 1,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 0,
+            "lateCraft": 0,
+            "lateDraft": 1,
+            "lateCarousel": 0,
+            "marketDiscipline": 1,
+            "roleLineup": 1,
+            "fittedLineup": 0,
+            "legalFormation": 0,
+            "lateLineup": 0,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 1,
+            "draftRoles": 1,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 0,
+            "pveTactics": 0,
+            "lateHorizon": 0,
+            "combatLineup": 0,
+            "verticalPlan": 1,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 36,
+            "midRolls": 6,
+            "lateRolls": 26,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 15,
+            "pairValue": 6,
+            "traitValue": 7,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        }
+      ],
+      "heldOutCombat": {
+        "bouts": 1792,
+        "errors": 0,
+        "anchors": [
+          {
+            "band": "1450–1500 fresh",
+            "boards": 8,
+            "recordedElo": [
+              1451,
+              1500
+            ]
+          }
+        ],
+        "policies": [
+          {
+            "policy": "challenger",
+            "band": "1450–1500 fresh",
+            "wins": 51,
+            "losses": 909,
+            "draws": 0,
+            "errors": 0,
+            "bouts": 960,
+            "score": 0.053125,
+            "stages": [
+              {
+                "stage": 24,
+                "wins": 20,
+                "losses": 620,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 640,
+                "score": 0.03125
+              },
+              {
+                "stage": 28,
+                "wins": 31,
+                "losses": 289,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 320,
+                "score": 0.096875
+              }
+            ]
+          },
+          {
+            "policy": "incumbent",
+            "band": "1450–1500 fresh",
+            "wins": 41,
+            "losses": 791,
+            "draws": 0,
+            "errors": 0,
+            "bouts": 832,
+            "score": 0.04927884615384615,
+            "stages": [
+              {
+                "stage": 24,
+                "wins": 10,
+                "losses": 470,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 480,
+                "score": 0.020833333333333332
+              },
+              {
+                "stage": 28,
+                "wins": 31,
+                "losses": 321,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 352,
+                "score": 0.08806818181818182
+              }
+            ]
+          }
+        ],
+        "survivalAdjustedCombatScore": {
+          "challenger": {
+            "24": 0.01953125,
+            "28": 0.0302734375
+          },
+          "incumbent": {
+            "24": 0.009765625,
+            "28": 0.0302734375
+          }
+        }
+      }
+    },
+    "wave-final-swap": {
+      "validation": [
+        {
+          "score": 0.5,
+          "fullLobbies": 8,
+          "mirroredSeeds": 4,
+          "seedBootstrap95": [
+            0.3984375,
+            0.6328125
+          ],
+          "policyName": "challenger",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 0,
+            "lateCraft": 0,
+            "lateDraft": 0,
+            "lateCarousel": 0,
+            "marketDiscipline": 2,
+            "roleLineup": 0,
+            "fittedLineup": 3,
+            "legalFormation": 0,
+            "lateLineup": 1,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 0,
+            "draftRoles": 0,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 1,
+            "pveTactics": 0,
+            "lateHorizon": 0,
+            "combatLineup": 0,
+            "verticalPlan": 1,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 9,
+            "healthToRollDown": 36,
+            "midRolls": 9,
+            "lateRolls": 27,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 11,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        }
+      ],
+      "heldOutCombat": {
+        "bouts": 1696,
+        "errors": 0,
+        "anchors": [
+          {
+            "band": "1450–1500 fresh",
+            "boards": 8,
+            "recordedElo": [
+              1451,
+              1500
+            ]
+          }
+        ],
+        "policies": [
+          {
+            "policy": "challenger",
+            "band": "1450–1500 fresh",
+            "wins": 56,
+            "losses": 808,
+            "draws": 0,
+            "errors": 0,
+            "bouts": 864,
+            "score": 0.06481481481481481,
+            "stages": [
+              {
+                "stage": 24,
+                "wins": 28,
+                "losses": 580,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 608,
+                "score": 0.046052631578947366
+              },
+              {
+                "stage": 28,
+                "wins": 28,
+                "losses": 228,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 256,
+                "score": 0.109375
+              }
+            ]
+          },
+          {
+            "policy": "incumbent",
+            "band": "1450–1500 fresh",
+            "wins": 44,
+            "losses": 788,
+            "draws": 0,
+            "errors": 0,
+            "bouts": 832,
+            "score": 0.052884615384615384,
+            "stages": [
+              {
+                "stage": 24,
+                "wins": 17,
+                "losses": 591,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 608,
+                "score": 0.027960526315789474
+              },
+              {
+                "stage": 28,
+                "wins": 27,
+                "losses": 197,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 224,
+                "score": 0.12053571428571429
+              }
+            ]
+          }
+        ],
+        "survivalAdjustedCombatScore": {
+          "challenger": {
+            "24": 0.02734375,
+            "28": 0.02734375
+          },
+          "incumbent": {
+            "24": 0.0166015625,
+            "28": 0.0263671875
+          }
+        }
+      }
+    },
+    "wave-finalists": {},
+    "wave-live-smoke": {
+      "validation": [
+        {
+          "score": 0.625,
+          "fullLobbies": 2,
+          "mirroredSeeds": 1,
+          "seedBootstrap95": [
+            0.625,
+            0.625
+          ],
+          "policyName": "challenger",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 0,
+            "lateCraft": 0,
+            "lateDraft": 0,
+            "lateCarousel": 0,
+            "marketDiscipline": 0,
+            "roleLineup": 0,
+            "fittedLineup": 3,
+            "legalFormation": 0,
+            "lateLineup": 1,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 0,
+            "draftRoles": 0,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 1,
+            "pveTactics": 0,
+            "lateHorizon": 0,
+            "combatLineup": 0,
+            "verticalPlan": 1,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 36,
+            "midRolls": 9,
+            "lateRolls": 26,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 11,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        }
+      ],
+      "heldOutCombat": {
+        "bouts": 416,
+        "errors": 0,
+        "anchors": [
+          {
+            "band": "1450–1500 fresh",
+            "boards": 8,
+            "recordedElo": [
+              1451,
+              1500
+            ]
+          }
+        ],
+        "policies": [
+          {
+            "policy": "challenger",
+            "band": "1450–1500 fresh",
+            "wins": 21,
+            "losses": 235,
+            "draws": 0,
+            "errors": 0,
+            "bouts": 256,
+            "score": 0.08203125,
+            "stages": [
+              {
+                "stage": 24,
+                "wins": 9,
+                "losses": 151,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 160,
+                "score": 0.05625
+              },
+              {
+                "stage": 28,
+                "wins": 12,
+                "losses": 84,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 96,
+                "score": 0.125
+              }
+            ]
+          },
+          {
+            "policy": "incumbent",
+            "band": "1450–1500 fresh",
+            "wins": 4,
+            "losses": 156,
+            "draws": 0,
+            "errors": 0,
+            "bouts": 160,
+            "score": 0.025,
+            "stages": [
+              {
+                "stage": 24,
+                "wins": 1,
+                "losses": 127,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 128,
+                "score": 0.0078125
+              },
+              {
+                "stage": 28,
+                "wins": 3,
+                "losses": 29,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 32,
+                "score": 0.09375
+              }
+            ]
+          }
+        ],
+        "survivalAdjustedCombatScore": {
+          "challenger": {
+            "24": 0.03515625,
+            "28": 0.046875
+          },
+          "incumbent": {
+            "24": 0.00390625,
+            "28": 0.01171875
+          }
+        }
+      },
+      "purpose": "Integration smoke only"
+    },
+    "wave-live-swap": {
+      "validation": [
+        {
+          "score": 0.5078125,
+          "fullLobbies": 16,
+          "mirroredSeeds": 8,
+          "seedBootstrap95": [
+            0.4140625,
+            0.578125
+          ],
+          "policyName": "challenger",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 0,
+            "lateCraft": 0,
+            "lateDraft": 0,
+            "lateCarousel": 0,
+            "marketDiscipline": 0,
+            "roleLineup": 0,
+            "fittedLineup": 3,
+            "legalFormation": 0,
+            "lateLineup": 1,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 0,
+            "draftRoles": 0,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 1,
+            "pveTactics": 0,
+            "lateHorizon": 0,
+            "combatLineup": 0,
+            "verticalPlan": 1,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 36,
+            "midRolls": 9,
+            "lateRolls": 26,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 11,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        }
+      ],
+      "heldOutCombat": {
+        "bouts": 3680,
+        "errors": 0,
+        "anchors": [
+          {
+            "band": "1450–1500 fresh",
+            "boards": 8,
+            "recordedElo": [
+              1451,
+              1500
+            ]
+          }
+        ],
+        "policies": [
+          {
+            "policy": "challenger",
+            "band": "1450–1500 fresh",
+            "wins": 103,
+            "losses": 1752,
+            "draws": 1,
+            "errors": 0,
+            "bouts": 1856,
+            "score": 0.055765086206896554,
+            "stages": [
+              {
+                "stage": 24,
+                "wins": 35,
+                "losses": 1149,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 1184,
+                "score": 0.02956081081081081
+              },
+              {
+                "stage": 28,
+                "wins": 68,
+                "losses": 603,
+                "draws": 1,
+                "errors": 0,
+                "bouts": 672,
+                "score": 0.10193452380952381
+              }
+            ]
+          },
+          {
+            "policy": "incumbent",
+            "band": "1450–1500 fresh",
+            "wins": 79,
+            "losses": 1745,
+            "draws": 0,
+            "errors": 0,
+            "bouts": 1824,
+            "score": 0.04331140350877193,
+            "stages": [
+              {
+                "stage": 24,
+                "wins": 26,
+                "losses": 1126,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 1152,
+                "score": 0.022569444444444444
+              },
+              {
+                "stage": 28,
+                "wins": 53,
+                "losses": 619,
+                "draws": 0,
+                "errors": 0,
+                "bouts": 672,
+                "score": 0.07886904761904762
+              }
+            ]
+          }
+        ],
+        "survivalAdjustedCombatScore": {
+          "challenger": {
+            "24": 0.01708984375,
+            "28": 0.033447265625
+          },
+          "incumbent": {
+            "24": 0.0126953125,
+            "28": 0.02587890625
+          }
+        }
+      }
+    },
+    "wave-profile": {
+      "validation": [
+        {
+          "score": 0.5,
+          "fullLobbies": 2,
+          "mirroredSeeds": 1,
+          "seedBootstrap95": [
+            0.5,
+            0.5
+          ],
+          "policyName": "challenger",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 0,
+            "lateCraft": 0,
+            "lateDraft": 0,
+            "lateCarousel": 0,
+            "marketDiscipline": 0,
+            "roleLineup": 0,
+            "fittedLineup": 3,
+            "legalFormation": 0,
+            "lateLineup": 1,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 0,
+            "draftRoles": 0,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 1,
+            "pveTactics": 0,
+            "lateHorizon": 0,
+            "combatLineup": 0,
+            "verticalPlan": 1,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 36,
+            "midRolls": 9,
+            "lateRolls": 26,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 11,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        }
+      ],
+      "purpose": "Integration smoke only"
+    },
+    "wave-refine-smoke": {
+      "trainingLobbies": 4,
+      "validation": [
+        {
+          "score": 0.65625,
+          "fullLobbies": 2,
+          "mirroredSeeds": 1,
+          "seedBootstrap95": [
+            0.65625,
+            0.65625
+          ],
+          "policyName": "market",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 0,
+            "lateCraft": 0,
+            "lateDraft": 0,
+            "lateCarousel": 0,
+            "marketDiscipline": 1,
+            "roleLineup": 0,
+            "fittedLineup": 3,
+            "legalFormation": 0,
+            "lateLineup": 1,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 0,
+            "draftRoles": 0,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 1,
+            "pveTactics": 0,
+            "lateHorizon": 2,
+            "combatLineup": 0,
+            "verticalPlan": 1,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 36,
+            "midRolls": 9,
+            "lateRolls": 26,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 11,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        },
+        {
+          "score": 0.5,
+          "fullLobbies": 2,
+          "mirroredSeeds": 1,
+          "seedBootstrap95": [
+            0.5,
+            0.5
+          ],
+          "policyName": "g1-m2",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 1,
+            "economySearch": 0,
+            "lateBank": 1,
+            "lateMarket": 1,
+            "lateCraft": 0,
+            "lateDraft": 0,
+            "lateCarousel": 0,
+            "marketDiscipline": 0,
+            "roleLineup": 0,
+            "fittedLineup": 3,
+            "legalFormation": 0,
+            "lateLineup": 1,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 0,
+            "draftRoles": 1,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 1,
+            "pveTactics": 0,
+            "lateHorizon": 0,
+            "combatLineup": 0,
+            "verticalPlan": 1,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 36,
+            "midRolls": 9,
+            "lateRolls": 26,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 11,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        }
+      ],
+      "purpose": "Integration smoke only"
+    },
+    "wave-swap": {
+      "trainingLobbies": 72,
+      "validation": [
+        {
+          "score": 0.533203125,
+          "fullLobbies": 32,
+          "mirroredSeeds": 16,
+          "seedBootstrap95": [
+            0.462890625,
+            0.59765625
+          ],
+          "policyName": "g1-m2",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 1,
+            "lateCraft": 1,
+            "lateDraft": 0,
+            "lateCarousel": 1,
+            "marketDiscipline": 1,
+            "roleLineup": 0,
+            "fittedLineup": 3,
+            "legalFormation": 1,
+            "lateLineup": 1,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 0,
+            "draftRoles": 0,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 1,
+            "pveTactics": 0,
+            "lateHorizon": 2,
+            "combatLineup": 0,
+            "verticalPlan": 1,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 0,
+            "healthToRollDown": 47,
+            "midRolls": 9,
+            "lateRolls": 26,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 18,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        },
+        {
+          "score": 0.5234375,
+          "fullLobbies": 32,
+          "mirroredSeeds": 16,
+          "seedBootstrap95": [
+            0.45703125,
+            0.591796875
+          ],
+          "policyName": "g1-m0",
+          "policy": {
+            "carouselPreference": 0,
+            "saveForNine": 0,
+            "economySearch": 0,
+            "lateBank": 0,
+            "lateMarket": 0,
+            "lateCraft": 0,
+            "lateDraft": 0,
+            "lateCarousel": 0,
+            "marketDiscipline": 2,
+            "roleLineup": 0,
+            "fittedLineup": 3,
+            "legalFormation": 0,
+            "lateLineup": 1,
+            "lateCombat": 0,
+            "eliteArchetypes": 0,
+            "tempoRepair": 0,
+            "lineupProgression": 0,
+            "draftRoles": 0,
+            "craftPlanner": 1,
+            "combatCraft": 0,
+            "traitRewardFit": 1,
+            "pveTactics": 0,
+            "lateHorizon": 0,
+            "combatLineup": 0,
+            "verticalPlan": 1,
+            "freeSpendUntil": 7,
+            "earlyReserve": 3,
+            "healthyReserve": 38,
+            "lateReserve": 9,
+            "healthToRollDown": 36,
+            "midRolls": 9,
+            "lateRolls": 27,
+            "levelPace": -2,
+            "levelNineStage": 24,
+            "xpReserve": 11,
+            "pairValue": 6,
+            "traitValue": 11,
+            "carryItems": 0,
+            "componentHoldUntil": 7,
+            "searchDepth": 0
+          }
+        }
+      ]
+    }
+  },
+  "boatIncident": {
+    "source": "https://status.ascii.dev/",
+    "checkedAt": "2026-11-23T06:31:00Z",
+    "monitors": [
+      {
+        "name": "Ascii API",
+        "checkedAt": "2026-11-23T06:30:00Z",
+        "status": "operational",
+        "latencyMs": 409,
+        "message": "CLI API health probe succeeded"
+      },
+      {
+        "name": "Box Creation",
+        "checkedAt": "2026-11-23T06:30:00Z",
+        "status": "outage",
+        "latencyMs": null,
+        "message": "Command '['/home/probe/.ascii/bin/box', '--json', '--no-update', 'new', '--ttl', '3600', '--no-env']' timed out after 120.0 seconds"
+      },
+      {
+        "name": "Box SSH",
+        "checkedAt": "2026-11-23T06:30:00Z",
+        "status": "unknown",
+        "latencyMs": null,
+        "message": "Untestable while box new is failing - Skipped because test-box creation did not complete"
+      },
+      {
+        "name": "Box Stop + Resume (extreme edge cases suite)",
+        "checkedAt": "2026-11-23T06:27:11Z",
+        "status": "outage",
+        "latencyMs": null,
+        "message": "Command '['/home/probe/.ascii/bin/box', '--json', '--no-update', 'new', '--ttl', '7200', '--no-env']' timed out after 120.0 seconds"
+      },
+      {
+        "name": "Box Fork",
+        "checkedAt": "2026-11-23T06:28:18Z",
+        "status": "outage",
+        "latencyMs": null,
+        "message": "Command '['/home/probe/.ascii/bin/box', '--json', '--no-update', 'new', '--ttl', '3600', '--no-env']' timed out after 120.0 seconds"
+      }
+    ],
+    "account": "Paid plan active, starts available. CLI confirmed latest.",
+    "recovery": "One existing 16-vCPU VM answered a trivial direct command. The VM was removed by its original failing job before upload. A fresh recovery probe reported ready and healthy, but direct exec returned HTTP 522 and the independent SSH upload timed out. Neither probe completed training."
+  }
+}

@@ -1,0 +1,537 @@
+{
+ "ALOLAN_DIGLETT": [
+  "isInRegion"
+ ],
+ "ALOLAN_DUGTRIO": [
+  "isInRegion"
+ ],
+ "ALOLAN_EXEGGUTOR": [
+  "isInRegion"
+ ],
+ "ALOLAN_GEODUDE": [
+  "isInRegion"
+ ],
+ "ALOLAN_GOLEM": [
+  "isInRegion"
+ ],
+ "ALOLAN_GRAVELER": [
+  "isInRegion"
+ ],
+ "ALOLAN_GRIMER": [
+  "isInRegion"
+ ],
+ "ALOLAN_MAROWAK": [
+  "isInRegion"
+ ],
+ "ALOLAN_MUK": [
+  "isInRegion"
+ ],
+ "ALOLAN_NINETALES": [
+  "isInRegion"
+ ],
+ "ALOLAN_RAICHU": [
+  "isInRegion"
+ ],
+ "ALOLAN_RATICATE": [
+  "isInRegion"
+ ],
+ "ALOLAN_RATTATA": [
+  "isInRegion"
+ ],
+ "ALOLAN_VULPIX": [
+  "isInRegion"
+ ],
+ "ANNIHILAPE": [
+  "onAcquired"
+ ],
+ "APPLETUN": [
+  "onAcquired"
+ ],
+ "BURMY_PLANT": [
+  "isInRegion"
+ ],
+ "BURMY_SANDY": [
+  "isInRegion"
+ ],
+ "BURMY_TRASH": [
+  "isInRegion"
+ ],
+ "CASCOON": [
+  "isInRegion"
+ ],
+ "CASTFORM": [
+  "beforeSimulationStart"
+ ],
+ "CASTFORM_HAIL": [
+  "beforeSimulationStart"
+ ],
+ "CASTFORM_RAIN": [
+  "beforeSimulationStart"
+ ],
+ "CASTFORM_SUN": [
+  "beforeSimulationStart"
+ ],
+ "CHARCADET": [
+  "afterSell"
+ ],
+ "CLEFABLE": [
+  "isInRegion"
+ ],
+ "CLEFAIRY": [
+  "isInRegion"
+ ],
+ "CLEFFA": [
+  "isInRegion"
+ ],
+ "CLODSIRE": [
+  "isInRegion"
+ ],
+ "CONKELDURR": [
+  "afterSell"
+ ],
+ "COSMOEM": [
+  "onAcquired"
+ ],
+ "CURSOLA": [
+  "isInRegion"
+ ],
+ "DEFAULT": [
+  "postConstructor",
+  "final",
+  "canBePlaced",
+  "canBeCloned",
+  "canEat",
+  "hasEvolution",
+  "doesCountForTeamSize",
+  "onItemRemoved",
+  "onAcquired",
+  "afterSell",
+  "beforeSimulationStart",
+  "onSpawn",
+  "isInRegion",
+  "addItem",
+  "addItems",
+  "removeItem",
+  "removeItems",
+  "applyStat",
+  "addPP",
+  "addCritChance",
+  "addCritPower",
+  "addShield",
+  "addDodgeChance",
+  "addAbilityPower",
+  "addLuck",
+  "addDefense",
+  "addSpecialDefense",
+  "addAttack",
+  "addSpeed",
+  "addMaxHP"
+ ],
+ "DEOXYS": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "DEOXYS_ATTACK": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "DEOXYS_DEFENSE": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "DEOXYS_SPEED": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "DIPPLIN": [
+  "onAcquired"
+ ],
+ "DUSTOX": [
+  "isInRegion"
+ ],
+ "FALINKS_BRASS": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "FALINKS_TROOPER": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "FLAPPLE": [
+  "onAcquired"
+ ],
+ "GALAR_CORSOLA": [
+  "isInRegion"
+ ],
+ "GALARIAN_DARMANITAN": [
+  "isInRegion"
+ ],
+ "GALARIAN_DARMANITAN_ZEN": [
+  "isInRegion"
+ ],
+ "GALARIAN_DARUMAKA": [
+  "isInRegion"
+ ],
+ "GALARIAN_ARTICUNO": [
+  "isInRegion"
+ ],
+ "GALARIAN_FARFETCH_D": [
+  "isInRegion"
+ ],
+ "GALARIAN_MOLTRES": [
+  "isInRegion"
+ ],
+ "GALARIAN_SLOWPOKE": [
+  "isInRegion"
+ ],
+ "GALARIAN_SLOWBRO": [
+  "isInRegion"
+ ],
+ "GALARIAN_SLOWKING": [
+  "isInRegion"
+ ],
+ "GALARIAN_WEEZING": [
+  "isInRegion"
+ ],
+ "GALARIAN_YAMASK": [
+  "isInRegion"
+ ],
+ "GALARIAN_ZAPDOS": [
+  "isInRegion"
+ ],
+ "GASTRODON_EAST_SEA": [
+  "isInRegion"
+ ],
+ "GASTRODON_WEST_SEA": [
+  "isInRegion"
+ ],
+ "GHOLDENGO": [
+  "onAcquired"
+ ],
+ "GRIMMSNARL": [
+  "isInRegion"
+ ],
+ "GURDURR": [
+  "afterSell"
+ ],
+ "GYARADOS": [
+  "onAcquired"
+ ],
+ "HISUI_ARCANINE": [
+  "isInRegion"
+ ],
+ "HISUI_AVALUGG": [
+  "isInRegion"
+ ],
+ "HISUI_ELECTRODE": [
+  "isInRegion"
+ ],
+ "HISUI_GOODRA": [
+  "isInRegion"
+ ],
+ "HISUI_GROWLITHE": [
+  "isInRegion"
+ ],
+ "HISUI_SLIGGOO": [
+  "isInRegion"
+ ],
+ "HISUI_SNEASEL": [
+  "isInRegion"
+ ],
+ "HISUI_VOLTORB": [
+  "isInRegion"
+ ],
+ "HISUI_ZOROARK": [
+  "isInRegion"
+ ],
+ "HISUI_ZORUA": [
+  "isInRegion"
+ ],
+ "HISUIAN_LILLIGANT": [
+  "isInRegion"
+ ],
+ "HISUIAN_QWILFISH": [
+  "isInRegion"
+ ],
+ "HISUI_SAMUROTT": [
+  "isInRegion"
+ ],
+ "HISUIAN_TYPHLOSION": [
+  "isInRegion"
+ ],
+ "HYDRAPPLE": [
+  "onAcquired"
+ ],
+ "IMPIDIMP": [
+  "isInRegion"
+ ],
+ "JIRACHI": [
+  "beforeSimulationStart"
+ ],
+ "KLEAVOR": [
+  "isInRegion"
+ ],
+ "LUNALA": [
+  "onAcquired"
+ ],
+ "LYCANROC_DAY": [
+  "beforeSimulationStart"
+ ],
+ "LYCANROC_DUSK": [
+  "beforeSimulationStart"
+ ],
+ "LYCANROC_NIGHT": [
+  "beforeSimulationStart"
+ ],
+ "MARSHTOMP": [
+  "beforeSimulationStart"
+ ],
+ "MEGA_RAYQUAZA": [
+  "onAcquired"
+ ],
+ "MELMETAL": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "MILOTIC": [
+  "onAcquired"
+ ],
+ "MORGREM": [
+  "isInRegion"
+ ],
+ "MOTHIM": [
+  "isInRegion"
+ ],
+ "MUDKIP": [
+  "beforeSimulationStart"
+ ],
+ "NAGANADEL": [
+  "onAcquired"
+ ],
+ "NIDOQUEEN": [
+  "isInRegion"
+ ],
+ "NIDORANF": [
+  "isInRegion"
+ ],
+ "NIDORINA": [
+  "isInRegion"
+ ],
+ "NINJASK": [
+  "onAcquired"
+ ],
+ "NUZLEAF": [
+  "isInRegion"
+ ],
+ "OGERPON_CORNERSTONE": [
+  "isInRegion"
+ ],
+ "OGERPON_CORNERSTONE_MASK": [
+  "isInRegion"
+ ],
+ "OGERPON_HEARTHFLAME": [
+  "isInRegion"
+ ],
+ "OGERPON_HEARTHFLAME_MASK": [
+  "isInRegion"
+ ],
+ "OGERPON_TEAL": [
+  "isInRegion"
+ ],
+ "OGERPON_TEAL_MASK": [
+  "isInRegion"
+ ],
+ "OGERPON_WELLSPRING": [
+  "isInRegion"
+ ],
+ "OGERPON_WELLSPRING_MASK": [
+  "isInRegion"
+ ],
+ "ORICORIO_BAILE": [
+  "isInRegion",
+  "onAcquired"
+ ],
+ "ORICORIO_PA_U": [
+  "isInRegion",
+  "onAcquired"
+ ],
+ "ORICORIO_POMPOM": [
+  "isInRegion",
+  "onAcquired"
+ ],
+ "ORICORIO_SENSU": [
+  "isInRegion",
+  "onAcquired"
+ ],
+ "OVERQWIL": [
+  "isInRegion"
+ ],
+ "PALDEA_WOOPER": [
+  "isInRegion"
+ ],
+ "PIDGEOT": [
+  "isInRegion"
+ ],
+ "PIDGEOTTO": [
+  "isInRegion"
+ ],
+ "PIDGEY": [
+  "isInRegion"
+ ],
+ "PIDOVE": [
+  "isInRegion"
+ ],
+ "PIKACHU_SURFER": [
+  "onItemRemoved"
+ ],
+ "PRIMAL_GROUDON": [
+  "onAcquired"
+ ],
+ "PRIMAL_KYOGRE": [
+  "onAcquired"
+ ],
+ "ROTOM": [
+  "isInRegion",
+  "onAcquired",
+  "afterSell"
+ ],
+ "ROTOM_HEAT": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "ROTOM_WASH": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "ROTOM_FROST": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "ROTOM_FAN": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "ROTOM_MOW": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "ROTOM_DRONE": [
+  "onAcquired",
+  "afterSell"
+ ],
+ "RUNERIGUS": [
+  "isInRegion"
+ ],
+ "SCIZOR": [
+  "isInRegion"
+ ],
+ "SEEDOT": [
+  "isInRegion"
+ ],
+ "SHADOW_LUGIA": [
+  "isInRegion"
+ ],
+ "SHADOW_MEWTWO": [
+  "isInRegion"
+ ],
+ "SHELLOS_EAST_SEA": [
+  "isInRegion"
+ ],
+ "SHELLOS_WEST_SEA": [
+  "isInRegion"
+ ],
+ "SHIFTRY": [
+  "isInRegion"
+ ],
+ "SMEARGLE": [
+  "onSpawn"
+ ],
+ "SNEASLER": [
+  "isInRegion"
+ ],
+ "SOLGALEO": [
+  "onAcquired"
+ ],
+ "STANTLER": [
+  "onAcquired"
+ ],
+ "STARAPTOR": [
+  "isInRegion"
+ ],
+ "STARAVIA": [
+  "isInRegion"
+ ],
+ "STARLY": [
+  "isInRegion"
+ ],
+ "SWAMPERT": [
+  "beforeSimulationStart"
+ ],
+ "TAPU_BULU": [
+  "isInRegion"
+ ],
+ "TAPU_FINI": [
+  "isInRegion"
+ ],
+ "TAPU_KOKO": [
+  "isInRegion"
+ ],
+ "TAPU_LELE": [
+  "isInRegion"
+ ],
+ "TAUROS_COMBAT_BREED": [
+  "isInRegion"
+ ],
+ "TAUROS_BLAZE_BREED": [
+  "isInRegion"
+ ],
+ "TAUROS_AQUA_BREED": [
+  "isInRegion"
+ ],
+ "TIMBURR": [
+  "afterSell"
+ ],
+ "TRANQUILL": [
+  "isInRegion"
+ ],
+ "UNFEZANT": [
+  "isInRegion"
+ ],
+ "URSALUNA": [
+  "beforeSimulationStart"
+ ],
+ "URSALUNA_BLOODMOON": [
+  "beforeSimulationStart",
+  "onAcquired"
+ ],
+ "URSHIFU_RAPID": [
+  "onAcquired"
+ ],
+ "URSHIFU_SINGLE": [
+  "onAcquired"
+ ],
+ "VICTINI": [
+  "beforeSimulationStart"
+ ],
+ "WALKING_WAKE": [
+  "isInRegion"
+ ],
+ "WISHIWASHI_SCHOOL": [
+  "onAcquired"
+ ],
+ "WORMADAM_PLANT": [
+  "isInRegion"
+ ],
+ "WORMADAM_SANDY": [
+  "isInRegion"
+ ],
+ "WORMADAM_TRASH": [
+  "isInRegion"
+ ],
+ "ZYGARDE_10": [
+  "onAcquired"
+ ],
+ "ZYGARDE_50": [
+  "onAcquired"
+ ]
+}

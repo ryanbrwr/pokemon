@@ -6,3 +6,11 @@ inputs/
 node_modules/
 __pycache__/
 *.log
+.bot-cache.json
+.training-rating.json*
+.calibration-boards.json
+.venv-rl/
+*.pyc
+wandb/
+.sim-sandboxes/
+.DS_Store

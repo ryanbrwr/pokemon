@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from functools import lru_cache
+from hashlib import sha256
 import json
 from pathlib import Path
 import random
@@ -11,6 +12,28 @@ import re
 _VALIDATION_PROGRESS = re.compile(r"^Mirrored validation (\d+)/(\d+)")
 _TRAINING_PROGRESS = re.compile(r"^RL self-play (?:update|gradient) \d+ (\d+)/(\d+)")
 _EXIT = re.compile(r"^exit (\d+)\s")
+
+
+def matches_incumbent(report, challenger_hash, incumbent_hash):
+    return (
+        challenger_hash is not None and incumbent_hash is not None
+        and report.get("checkpointSha256") == challenger_hash
+        and report.get("opponentSha256") == incumbent_hash
+        and report.get("games", 0) >= 128
+        and report.get("seedPairs", 0) * 2 == report["games"]
+        and report.get("bestWithinKind") is True
+        and report.get("controlBestWithinKind") is True
+        and not report.get("scriptedControl")
+        and not report.get("scriptedChallenger")
+        and not report.get("foundationSha256")
+        and not report.get("spendingBookSha256")
+        and not report.get("challengerStartStage")
+        and not report.get("challengerLastStage")
+        and not report.get("challengerPrepReversalPenalty")
+        and not report.get("challengerPrepStateRevisitPenalty")
+        and not report.get("optionResidual")
+        and not report.get("nativeBundleSha256")
+    )
 
 
 def _utc(seconds):
@@ -156,7 +179,19 @@ def _wave(directory, artifacts):
     label = label_lines[0].strip() if label_lines else f"Distributed RL wave {int(directory.name.split('-')[-1])}"
     logs = {path.stem: path for path in directory.glob("*.log") if path.stem.isdigit()}
     local, _ = artifacts.json(directory / "local-plan.json")
-    if local and local.get("parallelShards"):
+    method = local.get("method")
+    if method in ("supervised-simulator-warm-start", "reused-native-gradient"):
+        checkpoint = directory.parent / f"checkpoint-{directory.name.removeprefix('wave-')}.json"
+        warm_start = method == "supervised-simulator-warm-start"
+        return {
+            "id": directory.name, "label": label,
+            "trainingKind": "warm-start" if warm_start else "reused-gradient",
+            "games": 0, "plannedGames": 0,
+            "checkpoint": ("Neural warm start" if warm_start else "Reused native gradients")
+            if checkpoint.is_file() else None,
+        }
+    if local and (local.get("parallelShards") or method in (
+            "paired-terminal-return-policy-search", "paired-item-policy-search")):
         updates = []
         timestamps = []
         partial = 0
@@ -179,9 +214,10 @@ def _wave(directory, artifacts):
             "id": directory.name, "label": label, "progressUnit": "updates",
             "finishedShards": len(updates), "plannedShards": target, "failedShards": 0,
             "games": sum(row["games"] for row in updates) + partial,
-            "decisions": sum(row["decisions"] for row in updates),
+            "decisions": sum(row.get("decisions", 0) for row in updates),
             "plannedGames": target * local["gamesPerUpdate"],
-            "checkpoint": f"Update {updates[-1]['update']}" if len(updates) == target else None,
+            "checkpoint": (f"Update {updates[-1]['update']}" if "update" in updates[-1] else "Checkpoint ready")
+            if updates and len(updates) == target else None,
             "timestamp": _utc(max(timestamps, default=None)),
         }
     if local:
@@ -205,7 +241,7 @@ def _wave(directory, artifacts):
             "games": sum(row["lobbies"] for row in updates) + partial,
             "decisions": sum(row["decisions"] for row in updates),
             "plannedGames": target * local["gamesPerUpdate"],
-            "checkpoint": f"Update {updates[-1]['update']}" if complete >= target else None,
+            "checkpoint": f"Update {updates[-1]['update']}" if updates and complete >= target else None,
             "timestamp": _utc(max((stamp for stamp in timestamps if stamp is not None), default=None)),
         }
     gradients = {path.stem: path for path in directory.glob("*.json") if path.stem.isdigit()}
@@ -364,6 +400,7 @@ def _sidecar_row(directory, artifacts, cohort=None):
     label_lines, _ = artifacts.log(directory / "label.txt")
     result_directory = cohort or directory
     plan, plan_stamp = artifacts.json(result_directory / "plan.json")
+    capture_plan = artifacts.json(directory / "plan.json")[0] if cohort else plan
     identifier = directory.name.removeprefix("finals-")
     fallback = "Prior RL checkpoint, local" if identifier == "local-prior" else identifier.replace("-", " ")
     label = (label_lines[0].strip() if label_lines else plan.get("label")) or fallback
@@ -440,7 +477,8 @@ def _sidecar_row(directory, artifacts, cohort=None):
         "opponent": "Recorded high-Elo final boards", "anchorSet": anchor,
         "anchorCount": report.get("anchorCount", plan.get("anchorCount")),
         "anchorElo": report.get("anchorElo"), "methodology": report.get("methodology"),
-        "trainingWave": plan.get("trainingWave"), "directActions": plan.get("fullActions", False),
+        "trainingWave": capture_plan.get("trainingWave"), "directActions": capture_plan.get("fullActions", False),
+        "captureTiming": capture_plan.get("captureTiming"),
         "fullLobbies": report.get("fullLobbies"),
         "playedLobbies": played if not report else report.get("fullLobbies"),
         "plannedLobbies": planned_lobbies,
@@ -474,8 +512,47 @@ def _sidecar_cohorts(distributed, artifacts):
     return cohorts
 
 
-def _recent_runs(distributed, training, placements, originals, cohorts, artifacts, limit=4):
-    wave_numbers = sorted((int(row["id"].split("-")[-1]) for row in training), reverse=True)[:limit]
+def _craft_results(report):
+    if (not report.get("scriptedControl") or report.get("label") != "Craft"
+            or report.get("challengerStartStage") or report.get("challengerPrepReversalPenalty")
+            or report.get("challengerPrepStateRevisitPenalty")
+            or report.get("optionResidual") or report.get("nativeBundleSha256")
+            or report.get("scriptedParticipation", 1) != 1):
+        return None
+    outcomes = report.get("opponentRoundsByStage", {}).values()
+    wins = sum(stage.get("WIN", 0) for stage in outcomes)
+    rounds = sum(sum(stage.values()) for stage in outcomes)
+    games = report.get("games", 0)
+    placements = report.get("challengerPlacements", [])
+    if not rounds or not games or len(placements) != 8 or sum(placements) != games * 4:
+        return None
+    interval = report.get("interval95", [])
+    return {"wins": wins, "rounds": rounds, "roundWinRate": wins / rounds,
+            "score": _probability(report.get("score")),
+            "low": _probability(interval[0]) if len(interval) == 2 else None,
+            "high": _probability(interval[1]) if len(interval) == 2 else None,
+            "games": games, "firstPlaces": placements[0],
+            **({"quickPreview": True, "protectedScore": _probability(report.get("protectedScore"))}
+               if report.get("quickPreview") is True else {})}
+
+
+def _craft_report(folder, artifacts, checkpoint_hash=None, craft_hash=None):
+    for name, quick in (("craft.json", False), ("craft-quick.json", True)):
+        report, _ = artifacts.json(folder / name)
+        if ((report.get("quickPreview") is True) == quick
+                and (not quick or report.get("games") == 32)
+                and (checkpoint_hash is None or report.get("checkpointSha256") == checkpoint_hash)
+                and (craft_hash is None or report.get("opponentSha256") == craft_hash)
+                and _craft_results(report) is not None):
+            return report
+    return {}
+
+
+def _recent_runs(distributed, training, placements, originals, cohorts, artifacts, limit=4, incumbent_wave=None):
+    waves = {int(row["id"].split("-")[-1]): row for row in training}
+    wave_numbers = sorted(waves, reverse=True)[:limit]
+    if incumbent_wave in waves and incumbent_wave not in wave_numbers:
+        wave_numbers.append(incumbent_wave)
     histories = {1: ["1"], 2: ["2"], 3: ["6"], 4: ["8"], 5: ["11", "12"], 6: ["13"]}
     for row in originals:
         wave = row.get("trainingWave")
@@ -486,10 +563,16 @@ def _recent_runs(distributed, training, placements, originals, cohorts, artifact
     expanded = {row["id"]: row for row in cohorts.get("public-37", [])}
     winners = {row["id"]: row for row in cohorts.get("winners-256", [])}
     native = {row["id"]: row for row in placements if row["opponent"] == "Craft"}
-    waves = {int(row["id"].split("-")[-1]): row for row in training}
     result = []
     for wave in wave_numbers:
+        craft_report = _craft_report(distributed / f"wave-{wave}", artifacts)
+        craft = _craft_results(craft_report)
         candidates = histories.get(wave, [])
+        audited = [candidate for candidate in candidates
+                   if winners.get(f"finals-{candidate}", {}).get("captureTiming") == "pre-combat"
+                   and winners[f"finals-{candidate}"]["status"] == "complete"]
+        if audited:
+            candidates = [max(audited, key=lambda candidate: int(candidate))]
         for index, candidate in enumerate(candidates or [None]):
             final_id = f"finals-{candidate}"
             blank, _ = artifacts.json(distributed / final_id / "vs-blank/report.json") if candidate else ({}, None)
@@ -510,11 +593,14 @@ def _recent_runs(distributed, training, placements, originals, cohorts, artifact
                 "actionMode": "Direct native actions" if (
                     original.get(final_id, {}).get("directActions")
                     or "shared native gameplay action space" in waves[wave]["label"]
+                    or "direct native gameplay actions" in waves[wave]["label"]
+                    or waves[wave].get("trainingKind") in ("warm-start", "reused-gradient")
                 ) else "Craft-assisted",
                 "training": waves[wave] if index == 0 else None,
                 "original": original_result,
                 "expanded": expanded.get(final_id),
                 "winners": winner_result,
+                "craft": craft if index == 0 else None,
                 "placement": native.get(f"eval-{candidate}-craft"),
                 "untrainedControl": blank or None,
                 "priorControl": prior or None,
@@ -558,12 +644,41 @@ def snapshot(root: Path) -> dict:
     calibration, _ = artifacts.json(build / "board-calibration" / "report.json")
     incumbent, _ = artifacts.json(distributed / "incumbent.json")
     comparison_runs = [
-        row for row in _recent_runs(distributed, training, benchmarks, combat_benchmarks, cohorts, artifacts, limit=16)
+        row for row in _recent_runs(distributed, training, benchmarks, combat_benchmarks, cohorts, artifacts,
+                                    limit=16, incumbent_wave=incumbent.get("wave"))
         if row["primary"] and row["actionMode"] == "Direct native actions"
     ]
+    craft_hash = sha256(baseline_path.read_bytes()).hexdigest() if baseline_path.is_file() else None
     for row in comparison_runs:
-        if row["wave"] == incumbent.get("wave") and incumbent.get("promotion"):
-            row["priorControl"] = incumbent["promotion"]
+        wave = row["wave"]
+        incumbent_wave = incumbent.get("wave")
+        row["incumbentControl"] = None
+        checkpoint = distributed / f"checkpoint-{wave}.json"
+        try:
+            challenger_hash = sha256(checkpoint.read_bytes()).hexdigest()
+        except FileNotFoundError:
+            row["craft"] = None
+            continue
+        craft_report = _craft_report(distributed / f"wave-{wave}", artifacts, challenger_hash, craft_hash)
+        row["craft"] = _craft_results(craft_report)
+        incumbent_hash = incumbent.get("checkpointSha256")
+        if not incumbent_wave or challenger_hash == incumbent_hash:
+            continue
+        for name in ("versus-incumbent.json", "previous.json"):
+            report, _ = artifacts.json(distributed / f"wave-{wave}" / name)
+            if matches_incumbent(report, challenger_hash, incumbent_hash):
+                row["incumbentControl"] = {**report, "label": f"Wave {incumbent_wave}"}
+                break
+        if row["incumbentControl"] is None:
+            promotion = incumbent.get("promotion") or {}
+            if matches_incumbent(promotion, incumbent_hash, challenger_hash):
+                low, high = promotion["interval95"]
+                row["incumbentControl"] = {
+                    "label": f"Wave {incumbent_wave}", "games": promotion["games"],
+                    "checkpointSha256": challenger_hash, "opponentSha256": incumbent_hash,
+                    "score": 1 - promotion["score"], "interval95": [1 - high, 1 - low],
+                    "bestWithinKind": True, "controlBestWithinKind": True,
+                }
     return {
         "baseline": {"id": "craft", "label": "Craft", "source": str(baseline_path.relative_to(root)),
                      "available": bool(baseline), "timestamp": _utc(stamp)},

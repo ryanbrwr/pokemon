@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Install an isolated, compiled trainer on a retained Boat pool."""
 
+if __name__ == "__main__":
+    from native_fleet import dispatch_controller
+    dispatch_controller("install-workspace")
+
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
@@ -20,10 +24,13 @@ def main():
     parser.add_argument("namespace")
     parser.add_argument("--new-workers", type=int, default=0)
     parser.add_argument("--prepaid-cap", type=Decimal, default=Decimal(0))
+    parser.add_argument("--min-ready", type=int, default=32)
+    parser.add_argument("--cache-native-templates", action="store_true",
+                        help="Compile the native trainer with its read-only Pokémon template cache.")
     args = parser.parse_args()
     if (not re.fullmatch(r"pac-[a-z0-9-]+", args.namespace) or not 0 <= args.new_workers <= 30
-            or not args.prepaid_cap.is_finite() or args.prepaid_cap < 0):
-        parser.error("Use a pac-* namespace, zero to 30 new workers, and a nonnegative prepaid cap.")
+            or not 1 <= args.min_ready <= 300 or not args.prepaid_cap.is_finite() or args.prepaid_cap < 0):
+        parser.error("Use a pac-* namespace, zero to 30 new workers, one to 300 required workers, and a nonnegative prepaid cap.")
     wave = runpy.run_path(str(Path(__file__).with_name("train-wave.py")))
     original = json.loads(args.source_pool.read_text())
     args.output.mkdir(parents=True, exist_ok=True)
@@ -32,10 +39,11 @@ def main():
     boat = str(wave["BOAT"])
     env = wave["ENV"]
     root = wave["ROOT"]
+    build_command = wave["CACHED_NATIVE_BUILD"] if args.cache_native_templates else wave["NATIVE_BUILD"]
 
     with TemporaryDirectory(prefix="pac-boat-source-") as temp, ThreadPoolExecutor(max_workers=32) as threads:
         bundle = Path(temp) / args.namespace
-        wave["remote_bundle"](bundle)
+        wave["remote_bundle"](bundle, args.cache_native_templates)
         installed = wave["WarmBoatPool"](bundle, args.output)
         listing = subprocess.run([boat, "list", "--json", "--no-update"], cwd=root, env=env,
                                  capture_output=True, text=True, check=True, timeout=15)
@@ -52,8 +60,7 @@ def main():
 test -d "$1/.upstream/node_modules"
 ln -sfn "$1/.upstream" .upstream
 ln -sfn "$1/.full-upstream" .full-upstream
-.upstream/node_modules/.bin/esbuild full-match/self-play.ts --bundle --platform=node --format=cjs --packages=external --tsconfig=tsconfig.full.json --outfile=.native-bundle.cjs --log-level=warning
-""", "initialize", f"/home/user/{original['directory']}"],
+""" + build_command, "initialize", f"/home/user/{original['directory']}"],
                     cwd=root, env=env, capture_output=True, text=True, check=True, timeout=35)
                 if json.loads(response.stdout)["success"]:
                     return index, {"id": machine, "process": None}
@@ -78,7 +85,7 @@ ln -sfn "$1/.full-upstream" .full-upstream
             sleep(2)
         ready = {index: vm for index, vm in installed.vms.items() if installed.locate(vm)}
         count = len(ready)
-        if count < 32:
+        if count < args.min_ready:
             installed.close()
             raise RuntimeError(f"Only {count} Boat workers installed the trainer.")
         owners = installed.vms

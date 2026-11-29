@@ -1,0 +1,41 @@
+{
+  "policies": [
+    {
+      "name": "incumbent",
+      "captures": [
+        ".full-build/finish-sweep/fresh/incumbent-93931.json",
+        ".full-build/finish-sweep/fresh/incumbent-93932.json",
+        ".full-build/finish-sweep/fresh/incumbent-93933.json",
+        ".full-build/finish-sweep/fresh/incumbent-93934.json"
+      ]
+    },
+    {
+      "name": "g1-m0",
+      "captures": [
+        ".full-build/finish-sweep/fresh/g1-m0-93931.json",
+        ".full-build/finish-sweep/fresh/g1-m0-93932.json",
+        ".full-build/finish-sweep/fresh/g1-m0-93933.json",
+        ".full-build/finish-sweep/fresh/g1-m0-93934.json"
+      ]
+    }
+  ],
+  "bands": [
+    {
+      "name": "1150",
+      "file": "full-match/benchmark/ranked-finish-lineups.json",
+      "min": 1100,
+      "max": 1195
+    },
+    {
+      "name": "1450\u20131495",
+      "file": "full-match/benchmark/elite-coach-lineups.json",
+      "min": 1450,
+      "max": 1495
+    }
+  ],
+  "stages": [
+    24,
+    28
+  ],
+  "seedReplicates": 3
+}

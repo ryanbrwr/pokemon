@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import type { Scenario, Side } from "../types"
 
 const directory = process.env.PAC_FORMATION_CACHE_DIR
@@ -18,8 +18,10 @@ function formationSide(side: Side) {
 export function cachedFormation(
   scenario: Scenario, threats: Side[], depth: number, evaluate: () => number
 ) {
-  if (!directory || cacheUnavailable || depth !== 0) return evaluate()
+  // Shadow comparisons must exercise both engines, including formations seen in earlier runs.
+  if (!directory || cacheUnavailable || depth !== 0 || process.env.PAC_RUST_COMBAT_COMPARE === "1") return evaluate()
   const inputs = JSON.stringify([
+    process.env.PAC_RUST_COMBAT === "1" ? ["rust", basename(process.env.PAC_SIM_NODE ?? "")] : "ts",
     scenario.stage, scenario.rule, formationSide(scenario.player), threats.map(formationSide)
   ])
   const key = createHash("sha256").update(inputs).digest("hex")

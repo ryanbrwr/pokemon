@@ -1,3 +1,4 @@
+import { runNativeTrainer } from "./native-train"
 import { readFileSync, writeFileSync } from "node:fs"
 import PokemonFactory from "../.full-upstream/app/models/pokemon-factory"
 import { Item, SynergyGivenByItem } from "../.full-upstream/app/types/enum/Item"
@@ -65,6 +66,10 @@ const score = (weights: number[], rows: Observation[]) => {
     correct += row.outcome === 0.5 ? 0.5 : Number((p > 0.5) === (row.outcome > 0.5))
   }
   return { logLoss: sum / rows.length, accuracy: correct / rows.length, bouts: rows.length }
+}
+if (process.env.PAC_TRAIN_REFERENCE !== "1") {
+  runNativeTrainer("--fit-board-rating", process.argv.slice(2))
+  process.exit(process.exitCode ?? 0)
 }
 const counterfactual = process.argv.includes("--counterfactual")
 const [output, ...files] = process.argv.slice(2).filter(arg => arg !== "--counterfactual")
@@ -135,3 +140,4 @@ const weights = Object.fromEntries(names.map((name, index) => [name, fitAll[inde
 const target = counterfactual ? "Change in HP swing after a legal empty-item bench swap." : "Winner of a native combat matchup."
 writeFileSync(output, JSON.stringify({ method: "Leave one capture lobby seed out. No 1450+ benchmark lineups are used.", target,
   rows: rows.length, folds, weights }, null, 2) + "\n")
+

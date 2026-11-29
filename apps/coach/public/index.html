@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pokémon Auto Chess Coach</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/coach.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Pokémon Auto Chess<span>Coach</span></h1>
+      <a href="https://pokemon-auto-chess.com/" target="_blank" rel="noopener noreferrer">Open game ↗</a>
+    </header>
+    <section class="setup" aria-label="Game capture">
+      <div class="controls">
+        <button id="share" class="primary">Share game tab</button>
+        <button id="analyze" disabled>Analyze now</button>
+        <label class="button" for="upload">Use screenshot<input id="upload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      </div>
+      <p class="privacy">Choose the Pokémon Auto Chess tab in Chrome. Analyzed frames go to Codex through your ChatGPT session.</p>
+      <div class="options">
+        <label><input id="auto" type="checkbox" disabled> Auto-coach</label>
+        <label><input id="voice" type="checkbox"> Read tips aloud</label>
+      </div>
+      <label class="context" for="context">What are you deciding? <span>Optional</span></label>
+      <input id="context" type="text" maxlength="500" placeholder="Should I roll for an upgrade or level up?">
+      <p id="status" role="status">Waiting for a game tab or screenshot.</p>
+      <details id="preview" hidden>
+        <summary>Capture preview</summary>
+        <video id="video" playsinline muted aria-label="Shared game tab"></video>
+      </details>
+    </section>
+    <section class="tip" aria-labelledby="tip-title" aria-live="polite">
+      <div class="tip-heading"><h2 id="tip-title">Coach’s call</h2><time id="time"></time></div>
+      <p id="move">Your next decision will appear here.</p>
+      <dl id="explanation" hidden>
+        <div id="reason"><dt>Why</dt><dd id="why"></dd></div>
+        <div id="condition"><dt>Watch for</dt><dd id="watch"></dd></div>
+      </dl>
+    </section>
+  </main>
+</body>
+</html>

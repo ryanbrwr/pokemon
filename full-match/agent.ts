@@ -12,7 +12,7 @@ import { canSell } from "../.full-upstream/app/core/pokemon-entity"
 import { getFreeSpaceOnBench, getMaxTeamSize } from "../.full-upstream/app/utils/board"
 import { EvolutionManager } from "../.full-upstream/app/core/evolution-logic/evolution-manager"
 import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
-import type { TrainingRoom } from "./room"
+import type { Action, TrainingRoom } from "./room"
 import { baselinePolicy, type Policy } from "./policy"
 import { spendingState, type SpendingIntent } from "./spending-search"
 import { getLevelUpCost } from "../.full-upstream/app/models/colyseus-models/experience-manager"
@@ -24,7 +24,11 @@ import { lineupProgression } from "./lineup-progression"
 import { chooseRoleAwareDraft, roleProfile } from "./draft-fit"
 import { deployLineup } from "./deploy-lineup"
 import { fittedBoardStrength } from "./board-rating"
-import { runCraftPlanner } from "./craft-planner"
+import { measuredHolderValue, measuredItemValue, runCraftPlanner, useItemRound } from "./craft-planner"
+import { boardKnown, boardValue, type Piece } from "./board-model"
+import unitMeasured from "./benchmark/unit-effects.json"
+import unitMeasuredSecond from "./benchmark/unit-effects-2.json"
+import unitMeasuredShared from "./benchmark/unit-effects-3.json"
 import { planLateHorizon } from "./late-horizon"
 import { chooseTraitRewardHolder } from "./trait-reward"
 import { SpecialGameRule } from "../.full-upstream/app/types/enum/SpecialGameRule"
@@ -50,7 +54,13 @@ function itemValue(item: Item) {
     + (stats[Stat.ATK] ?? 0) / 4 + (stats[Stat.PP] ?? 0) / 16 + (stats[Stat.SPEED] ?? 0) / 22)
 }
 
+const measuredSeats = new WeakSet<Player>()
+
 export function carouselItemValue(item: Item, player: Player, plan: Plan) {
+  if (measuredSeats.has(player)) {
+    const measured = measuredItemValue(item, player)
+    if (measured !== undefined) return measured
+  }
   const trait = (SynergyGivenByItem as Partial<Record<Item, Synergy>>)[item]
   const held = new Set([...player.items, ...[...player.board.values()].flatMap(unit => [...unit.items])])
   let value = itemValue(item)
@@ -66,8 +76,15 @@ export function carouselItemValue(item: Item, player: Player, plan: Plan) {
   return value
 }
 
+// Measured change in fight win rate from fielding this unit, from single-substitution tests. The weight is set per seat.
+const unitRounds = [(unitMeasured as { value: Record<string, number> }).value, (unitMeasuredSecond as { value: Record<string, number> }).value,
+  (unitMeasuredShared as { value: Record<string, number> }).value]
+let unitValues = unitRounds[0]
+let measuredUnitWeight = 0
+const measuredUnit = (name: string) => measuredUnitWeight ? measuredUnitWeight * 50 * (unitValues[name] ?? 0) : 0
+
 function unitPower(unit: Pokemon) {
-  return unit.maxHP / 34 + unit.atk / 3 + unit.stars * 4.0 + unit.speed / 32 + (unit.def + unit.speDef) / 5
+  return measuredUnit(unit.name) + unit.maxHP / 34 + unit.atk / 3 + unit.stars * 4.0 + unit.speed / 32 + (unit.def + unit.speDef) / 5
     + [...unit.items].reduce((sum, item) => sum + itemValue(item) * 0.8, 0)
     + (unit.rarity === Rarity.LEGENDARY ? 3 : unit.rarity === Rarity.UNIQUE ? 1.5 : 0)
 }
@@ -175,7 +192,81 @@ function selectTeam(owned: Pokemon[], slots: number, plan: Plan, policy: Readonl
   return best
 }
 
-export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Readonly<Policy> = baselinePolicy, spending: SpendingIntent = "craft") {
+/** Craft's own end-of-preparation lineup: choose the team, field it, melee in front. */
+/**
+ * After the rules have fielded a team, let the fitted board model swap a benched unit in when it predicts a clearly
+ * better whole board. A swap is scored the way the model's data was measured: the incoming unit takes the outgoing
+ * unit's square, or a free square in its own row (melee in front, ranged at the back).
+ */
+const boardModelMargins = [Infinity, 3, 1.5, 0.5]
+export function refineLineup(room: TrainingRoom, p: Player, policy: Readonly<Policy>) {
+  const margin = boardModelMargins[policy.boardModel]
+  if (!(margin < Infinity)) return 0
+  const client = room.fakeClient(p.id)
+  const stage = room.state.stageLevel
+  let made = 0
+  for (let pass = 0; pass < 2; pass++) {
+    const all = [...p.board.values()]
+    const fielded = all.filter(unit => unit.positionY > 0)
+    const piece = (unit: Pokemon, x = unit.positionX, y = unit.positionY): Piece => ({ name: unit.name, stars: unit.stars, x, y, items: [...unit.items.values()] })
+    const board = fielded.map(unit => piece(unit))
+    if (fielded.length < 3 || !boardKnown(board)) return made
+    const current = boardValue(board, stage)
+    const bench = all.filter(unit => unit.positionY === 0 && unit.canBePlaced && unit.doesCountForTeamSize && unit.name !== Pkm.DITTO &&
+      !fielded.some(other => other.name === unit.name)).sort((a, b) => unitPower(b) - unitPower(a)).slice(0, 4)
+    let best: { incoming: Pokemon; outgoing: Pokemon; x: number; y: number; gain: number } | undefined
+    for (const incoming of bench) for (const [index, outgoing] of fielded.entries()) {
+      if (!outgoing.canBeBenched || !outgoing.doesCountForTeamSize) continue
+      const y = incoming.range <= 1 ? 3 : 1
+      const taken = new Set(fielded.filter(unit => unit !== outgoing && unit.positionY === y).map(unit => unit.positionX))
+      const x = outgoing.positionY === y ? outgoing.positionX : [3, 4, 2, 5, 1, 6, 0, 7].find(column => !taken.has(column))
+      if (x === undefined) continue
+      const next = board.map((unit, slot) => slot === index ? piece(incoming, x, y) : unit)
+      if (!boardKnown(next)) continue
+      const gain = boardValue(next, stage) - current
+      if (gain >= margin && (!best || gain > best.gain)) best = { incoming, outgoing, x, y, gain }
+    }
+    if (!best) return made
+    room.move(client, best.incoming.id, best.outgoing.positionX, best.outgoing.positionY)
+    if (best.incoming.positionY === 0) return made
+    if (best.incoming.positionX !== best.x || best.incoming.positionY !== best.y) room.move(client, best.incoming.id, best.x, best.y)
+    made++
+  }
+  return made
+}
+
+export function deployCraftLineup(room: TrainingRoom, p: Player, plan: Plan, policy: Readonly<Policy> = baselinePolicy) {
+  measuredUnitWeight = policy.unitTable
+  unitValues = unitRounds[policy.unitRound]
+  const client = room.fakeClient(p.id)
+  const owned = () => [...p.board.values()]
+  const cap = getMaxTeamSize(p.experienceManager.level, room.state.specialGameRule)
+  const picks = selectTeam(owned(), cap, plan, policy, room.state.stageLevel >= 16 && policy.lateLineup > 0)
+  const columns = plan.style === "spread" ? [1, 6, 3, 4, 0, 7, 2, 5] : [3, 4, 2, 5, 1, 6, 0, 7]
+  picks.sort((a, b) => unitPower(b) - unitPower(a))
+  if (policy.legalFormation) { deployLineup(room, p, picks, columns, plan.style === "front" ? 2 : 1); refineLineup(room, p, policy); return }
+  const rows = new Map<number, number>()
+  for (const unit of picks) {
+    const y = unit.range === 1 ? 3 : plan.style === "front" ? 2 : 1
+    const offset = rows.get(y) ?? 0
+    rows.set(y, offset + 1)
+    const x = columns[offset % 8]
+    if (unit.positionX === x && unit.positionY === y) continue
+    if (unit.positionY === 0 && !p.getPokemonAt(x, y) && room.getTeamSize(p.board) >= cap) {
+      const replace = owned().find(u => u.positionY > 0 && !picks.includes(u) && u.canBeBenched)
+      if (replace) room.move(client, unit.id, replace.positionX, replace.positionY)
+    }
+    room.move(client, unit.id, x, y)
+  }
+  refineLineup(room, p, policy)
+}
+
+export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Readonly<Policy> = baselinePolicy, spending: SpendingIntent = "craft", rosterMenu?: readonly Action[]) {
+  let rosterAction: Action | undefined
+  if (policy.itemTable) measuredSeats.add(p)
+  useItemRound(policy.itemTable)
+  measuredUnitWeight = policy.unitTable
+  unitValues = unitRounds[policy.unitRound]
   const stage = room.state.stageLevel
   const rule = room.state.specialGameRule
   const client = room.fakeClient(p.id)
@@ -225,7 +316,9 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
     const matching = [...unit.types].filter(type => plan.traits.includes(type)).length
     const activePeers = owned().filter(other => other.positionY > 0 && family(other.name) !== family(unit.name))
       .filter(other => [...unit.types].some(type => other.types.has(type))).length
-    return unitPower(unit) + (evolves(unit) ? 25 : copies ? policy.pairValue : 0) + matching * 1.8
+    // A unit worth more once evolved is worth collecting now.
+    const future = unit.evolution && unit.evolution !== Pkm.DEFAULT ? Math.max(0, measuredUnit(unit.evolution) - measuredUnit(unit.name)) * 0.5 : 0
+    return unitPower(unit) + future + (evolves(unit) ? 25 : copies ? policy.pairValue : 0) + matching * 1.8
       + (archetype?.candidate(unit.name) ?? 0) * 1.6
       + Math.min(activePeers, 5) * 1.5 + (preferredFamilies().has(family(unit.name)) ? 2.5 : 0)
       - (stage >= 11 && unit.rarity === Rarity.COMMON && !copies ? 6 : 0)
@@ -305,10 +398,12 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
       .filter(unit => unit.stars === 1 || stage >= 18 && owned().some(other => other.positionY > 0 && unitPower(other) >= unitPower(unit) + 5))
       .sort((a, b) => desirability(a) + (followsVertical(a) ? 18 : 0) -
         desirability(b) - (followsVertical(b) ? 18 : 0))[0]
-    if (sale) room.dispatcher.dispatch(new OnSellPokemonCommand(), { client, pokemonId: sale.id })
+    if (!sale) return
+    if (rosterMenu) rosterAction = rosterMenu.find(action => action.type === "sell" && action.id === sale.id)
+    else room.dispatcher.dispatch(new OnSellPokemonCommand(), { client, pokemonId: sale.id })
   }
 
-  for (const choice of [...p.choices]) {
+  if (!rosterMenu) for (const choice of [...p.choices]) {
     const size = choice.pokemons.length || choice.items.length
     if (!size) continue
     if (freeBench() <= (choice.pokemons.length ? 1 : 0)) sellSpare()
@@ -321,7 +416,7 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
       })
       const draftLate = policy.lateDraft && stage >= 19 && units.length
       const value = (draftLate ? improvement(units) : units.reduce((sum, unit) => sum + desirability(unit), 0))
-        + (choice.items[index] ? itemValue(choice.items[index]) : 0)
+        + (choice.items[index] ? (policy.itemTable ? measuredItemValue(choice.items[index], p) : undefined) ?? itemValue(choice.items[index]) : 0)
       return { index, value, units }
     }).filter(({ index }) => (choice.costs[index] ?? 0) <= p.money)
     scored.sort((a, b) => b.value - a.value)
@@ -424,10 +519,18 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
         && !addsBreakpoint && value < (stage <= 6 ? 11 : 17)) continue
       if (!investment && !upgrade && !starting && stage >= 8 && stage < 18 && !activeFamily && !addsBreakpoint && !copies && !isPriority
         && (unit.rarity === Rarity.COMMON || unit.rarity === Rarity.UNCOMMON)) continue
-      if (!upgrade && freeBench() < 2 && (starting || copies || value >= 17)) sellSpare()
+      if (!upgrade && freeBench() < 2 && (starting || copies || value >= 17)) {
+        sellSpare()
+        if (rosterAction) break
+      }
       if (freeBench() <= 1 && !upgrade && !starting && !copies && (freeBench() === 0 || !investment && realPivot < 2)) continue
       const qualityHit = strictHorizon && horizonMarket && (realPivot >= 4 ||
         upgrade && (activeFamily || (forecastUpgrade(unit)?.value ?? 0) >= 4))
+      if (rosterMenu) {
+        rosterAction = rosterMenu.find(action => action.type === "buy" && action.index === index)
+        if (rosterAction) break
+        continue
+      }
       room.dispatcher.dispatch(new OnBuyPokemonCommand(), { playerId: p.id, index })
       if (p.shop[index] !== unit.name) {
         if (target(unit.name)) progressionPurchases.set(unit.name, progressionPurchases.get(unit.name)! - 1)
@@ -436,6 +539,22 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
     }
     return hit
   }
+  if (rosterMenu) {
+    buyAvailable(true)
+    if (!rosterAction) buyAvailable(false)
+    if (rosterAction) return rosterAction
+    if (freeBench() < 2) sellSpare()
+    if (rosterAction) return rosterAction
+    const picks = selectTeam(owned(), cap(), plan, policy, lateLineup > 0)
+    for (const unit of picks) {
+      if (unit.positionY > 0) continue
+      const field = rosterMenu.find(action => action.type === "switch" && action.id === unit.id) ??
+        rosterMenu.find(action => action.type === "move" && action.id === unit.id && action.y! > 0)
+      if (field) return field
+    }
+    return
+  }
+
   const refreshProgression = () => {
     const level = p.experienceManager.level
     const gap = (ExpTable[level] ?? Infinity) - p.experienceManager.experience
@@ -624,6 +743,7 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
     }
     room.move(client, unit.id, x, y)
   }
+  refineLineup(room, p, policy)
 
   const tryTraitCraft = stage >= 17 && policy.lateCraft > 0
   const addsTrait = (unit: Pokemon, trait: Synergy) => unit.canHoldItems !== false && !unit.types.has(trait)
@@ -637,7 +757,7 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
   }
   const reward = (item: Item) => itemValue(item) + stoneGain(item)
     + ([Item.SOUL_DEW, Item.SHELL_BELL, Item.AQUA_EGG, Item.CHOICE_SPECS].some(preferred => preferred === item) ? policy.carryItems : 0)
-  if (policy.craftPlanner) runCraftPlanner(room, p, plan.traits, !!policy.combatCraft)
+  if (policy.craftPlanner) runCraftPlanner(room, p, plan.traits, !!policy.combatCraft, { stack: !!policy.itemStack, meta: !!policy.itemMeta, table: !!policy.itemTable })
   else for (let i = 0; i < 5; i++) {
     const craftable = tryTraitCraft ? recipes.concat(traitRecipes.filter(recipe => stoneGain(recipe.name) > 0)) : recipes
     const recipe = craftable.filter(r => p.items.includes(r.a) && p.items.includes(r.b) && (r.a !== r.b || p.items.filter(item => item === r.a).length >= 2))
@@ -679,6 +799,8 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
     const holders = (tryTraitCraft ? active() : picks).filter(unit => unit.positionY > 0 && unit.items.size < 3
       && (!policy.craftPlanner || unit.canHoldItems) && !unit.items.has(item) && (!trait || addsTrait(unit, trait)))
     const scoreHolder = (unit: Pokemon) => {
+      const measured = policy.itemTable ? measuredHolderValue(item, unit, holders) : undefined
+      if (measured !== undefined) return measured
       const filled = unit.items.size
       const core = unitPower(unit) + (unit.stars - 1) * 3.5 - (filled === 2 ? 3 : 0)
       return core + (tank ? (unit.range === 1 ? 14 : -7) : (unit.range > 1 ? 12 : 0))

@@ -1,0 +1,2516 @@
+{
+  "format": "pac-fleet-profile/1",
+  "date": "2026-11-25",
+  "hardware": {
+    "provider": "Boat",
+    "architecture": "Linux x86-64",
+    "poolSize": 8,
+    "cpuModels": {
+      "AMD EPYC 9455 48-Core Processor": 2,
+      "AMD Ryzen 9 9950X 16-Core Processor": 2,
+      "AMD EPYC 4585PX 16-Core Processor": 4
+    },
+    "availableLogicalCPUsPerVM": 16,
+    "memoryGiBPerVM": 31.34
+  },
+  "workload": {
+    "wave": 9,
+    "updates": 8,
+    "gamesPerUpdate": 128,
+    "shardsPerUpdate": 8,
+    "gamesPerShard": 16,
+    "firstSeed": 185000101,
+    "baseCheckpointSha256": "6a4c6204f680fdf867a0bf3ed3a5ea986cb461343156971ef5cc62efc01d921a",
+    "sparringCheckpointSha256": "6cdc620d0d7cd0805d144cdee6752d1580d0a10f12442d8c547c5cc1b40c8840",
+    "deferBenchmarks": true,
+    "remoteOnly": true,
+    "retainedWorkers": true,
+    "newVmStarts": 0
+  },
+  "releaseManifestSha256": "caa621325c9bd3087ea165ddfdab8db6766934c2e506b045731c26e576a69e84",
+  "remoteControllerSha256": "9a040e9b18c199eba8d7a8b5408a94a0342f2ab4abc32017f5afa505a87c0509",
+  "trials": [
+    {
+      "arm": "baseline",
+      "workersPerShard": 2,
+      "wallSeconds": 280.327,
+      "gamesPerSecond": 3.653,
+      "coldUpdateSeconds": 173.45,
+      "warmUpdateMedianSeconds": 14.043,
+      "totalDecisions": 2598971,
+      "nativeMedianSeconds": 7.19,
+      "setupMedianSeconds": 3.812,
+      "dispatchReturnMedianSeconds": 0.438,
+      "mergeMedianSeconds": 0.051,
+      "updates": [
+        {
+          "update": 13,
+          "games": 128,
+          "decisions": 266242,
+          "collectSeconds": 173.069,
+          "mergeSeconds": 0.381,
+          "updateSeconds": 173.45,
+          "checkpointFileSha256": "f4c7356d1dd3a3afe4a93888921d66f60e3ac91c1c08a3872c96b60819651701",
+          "shardTimingsMs": [
+            {
+              "slot": 0,
+              "setupMs": 41803,
+              "transportMs": 11624,
+              "nativeMs": 5211,
+              "seed": 185000101
+            },
+            {
+              "slot": 4,
+              "setupMs": 50428,
+              "transportMs": 8665,
+              "nativeMs": 7773,
+              "seed": 185000117
+            },
+            {
+              "slot": 7,
+              "setupMs": 47665,
+              "transportMs": 9292,
+              "nativeMs": 8555,
+              "seed": 185000133
+            },
+            {
+              "slot": 6,
+              "setupMs": 48126,
+              "transportMs": 10301,
+              "nativeMs": 9707,
+              "seed": 185000149
+            },
+            {
+              "slot": 2,
+              "setupMs": 30876,
+              "transportMs": 6398,
+              "nativeMs": 5732,
+              "seed": 185000165
+            },
+            {
+              "slot": 3,
+              "setupMs": 29903,
+              "transportMs": 6643,
+              "nativeMs": 5537,
+              "seed": 185000181
+            },
+            {
+              "slot": 1,
+              "setupMs": 32764,
+              "transportMs": 6356,
+              "nativeMs": 5881,
+              "seed": 185000197
+            },
+            {
+              "slot": 5,
+              "setupMs": 48454,
+              "transportMs": 7788,
+              "nativeMs": 7360,
+              "seed": 185000213
+            }
+          ]
+        },
+        {
+          "update": 14,
+          "games": 128,
+          "decisions": 305342,
+          "collectSeconds": 13.992,
+          "mergeSeconds": 0.051,
+          "updateSeconds": 14.043,
+          "checkpointFileSha256": "a360da4e4317672e8fb1ff7556cea3afb105b5c7b130f862b2c359091b9dadfe",
+          "shardTimingsMs": [
+            {
+              "slot": 1,
+              "setupMs": 3395,
+              "transportMs": 5573,
+              "nativeMs": 5148,
+              "seed": 185000229
+            },
+            {
+              "slot": 3,
+              "setupMs": 3391,
+              "transportMs": 5608,
+              "nativeMs": 5200,
+              "seed": 185000245
+            },
+            {
+              "slot": 5,
+              "setupMs": 3774,
+              "transportMs": 6447,
+              "nativeMs": 6047,
+              "seed": 185000261
+            },
+            {
+              "slot": 2,
+              "setupMs": 4312,
+              "transportMs": 6174,
+              "nativeMs": 5690,
+              "seed": 185000277
+            },
+            {
+              "slot": 0,
+              "setupMs": 4375,
+              "transportMs": 5294,
+              "nativeMs": 4911,
+              "seed": 185000293
+            },
+            {
+              "slot": 4,
+              "setupMs": 3745,
+              "transportMs": 8332,
+              "nativeMs": 7956,
+              "seed": 185000309
+            },
+            {
+              "slot": 6,
+              "setupMs": 4744,
+              "transportMs": 9233,
+              "nativeMs": 8783,
+              "seed": 185000325
+            },
+            {
+              "slot": 7,
+              "setupMs": 3850,
+              "transportMs": 8593,
+              "nativeMs": 8194,
+              "seed": 185000341
+            }
+          ]
+        },
+        {
+          "update": 15,
+          "games": 128,
+          "decisions": 260939,
+          "collectSeconds": 13.382,
+          "mergeSeconds": 0.051,
+          "updateSeconds": 13.433,
+          "checkpointFileSha256": "09b4c908bc1b1e6a4773ba24cb9ec368d4c2742ae27db09805f3fb5161153ee3",
+          "shardTimingsMs": [
+            {
+              "slot": 1,
+              "setupMs": 3507,
+              "transportMs": 5231,
+              "nativeMs": 4804,
+              "seed": 185000357
+            },
+            {
+              "slot": 3,
+              "setupMs": 3732,
+              "transportMs": 5262,
+              "nativeMs": 4782,
+              "seed": 185000373
+            },
+            {
+              "slot": 6,
+              "setupMs": 5102,
+              "transportMs": 8265,
+              "nativeMs": 7855,
+              "seed": 185000389
+            },
+            {
+              "slot": 4,
+              "setupMs": 3749,
+              "transportMs": 7043,
+              "nativeMs": 6578,
+              "seed": 185000405
+            },
+            {
+              "slot": 0,
+              "setupMs": 3749,
+              "transportMs": 5402,
+              "nativeMs": 4913,
+              "seed": 185000421
+            },
+            {
+              "slot": 7,
+              "setupMs": 4110,
+              "transportMs": 8772,
+              "nativeMs": 8303,
+              "seed": 185000437
+            },
+            {
+              "slot": 5,
+              "setupMs": 4110,
+              "transportMs": 4766,
+              "nativeMs": 4357,
+              "seed": 185000453
+            },
+            {
+              "slot": 2,
+              "setupMs": 4993,
+              "transportMs": 6158,
+              "nativeMs": 5710,
+              "seed": 185000469
+            }
+          ]
+        },
+        {
+          "update": 16,
+          "games": 128,
+          "decisions": 351227,
+          "collectSeconds": 14.704,
+          "mergeSeconds": 0.049,
+          "updateSeconds": 14.752,
+          "checkpointFileSha256": "b7b54b897891136cbe2140485860bf67f1ba4648a676e1f8fb0e9eada2de613a",
+          "shardTimingsMs": [
+            {
+              "slot": 2,
+              "setupMs": 4197,
+              "transportMs": 9099,
+              "nativeMs": 8672,
+              "seed": 185000485
+            },
+            {
+              "slot": 6,
+              "setupMs": 4424,
+              "transportMs": 10265,
+              "nativeMs": 9832,
+              "seed": 185000501
+            },
+            {
+              "slot": 0,
+              "setupMs": 3188,
+              "transportMs": 6871,
+              "nativeMs": 6376,
+              "seed": 185000517
+            },
+            {
+              "slot": 3,
+              "setupMs": 3066,
+              "transportMs": 6135,
+              "nativeMs": 5731,
+              "seed": 185000533
+            },
+            {
+              "slot": 4,
+              "setupMs": 3377,
+              "transportMs": 8869,
+              "nativeMs": 8391,
+              "seed": 185000549
+            },
+            {
+              "slot": 1,
+              "setupMs": 3169,
+              "transportMs": 7260,
+              "nativeMs": 6824,
+              "seed": 185000565
+            },
+            {
+              "slot": 5,
+              "setupMs": 3580,
+              "transportMs": 6338,
+              "nativeMs": 5875,
+              "seed": 185000581
+            },
+            {
+              "slot": 7,
+              "setupMs": 3413,
+              "transportMs": 9970,
+              "nativeMs": 9564,
+              "seed": 185000597
+            }
+          ]
+        },
+        {
+          "update": 17,
+          "games": 128,
+          "decisions": 292272,
+          "collectSeconds": 13.655,
+          "mergeSeconds": 0.05,
+          "updateSeconds": 13.705,
+          "checkpointFileSha256": "193b81281ca22c4719678060ce1c74a30477797c6c7d926eac88ad6b0eb160fb",
+          "shardTimingsMs": [
+            {
+              "slot": 3,
+              "setupMs": 3177,
+              "transportMs": 5483,
+              "nativeMs": 5062,
+              "seed": 185000613
+            },
+            {
+              "slot": 4,
+              "setupMs": 3321,
+              "transportMs": 8329,
+              "nativeMs": 7867,
+              "seed": 185000629
+            },
+            {
+              "slot": 5,
+              "setupMs": 3612,
+              "transportMs": 5328,
+              "nativeMs": 4913,
+              "seed": 185000645
+            },
+            {
+              "slot": 1,
+              "setupMs": 3390,
+              "transportMs": 7611,
+              "nativeMs": 7155,
+              "seed": 185000661
+            },
+            {
+              "slot": 0,
+              "setupMs": 3563,
+              "transportMs": 6258,
+              "nativeMs": 5855,
+              "seed": 185000677
+            },
+            {
+              "slot": 2,
+              "setupMs": 4265,
+              "transportMs": 7649,
+              "nativeMs": 7224,
+              "seed": 185000693
+            },
+            {
+              "slot": 7,
+              "setupMs": 3457,
+              "transportMs": 7061,
+              "nativeMs": 6610,
+              "seed": 185000709
+            },
+            {
+              "slot": 6,
+              "setupMs": 4367,
+              "transportMs": 9271,
+              "nativeMs": 8800,
+              "seed": 185000725
+            }
+          ]
+        },
+        {
+          "update": 18,
+          "games": 128,
+          "decisions": 384929,
+          "collectSeconds": 15.079,
+          "mergeSeconds": 0.047,
+          "updateSeconds": 15.127,
+          "checkpointFileSha256": "68b8500d16ca4ec58a6340772e1d963dc20b07ff0b178df72d4628927baa7e53",
+          "shardTimingsMs": [
+            {
+              "slot": 5,
+              "setupMs": 3432,
+              "transportMs": 7160,
+              "nativeMs": 6740,
+              "seed": 185000741
+            },
+            {
+              "slot": 3,
+              "setupMs": 3127,
+              "transportMs": 6882,
+              "nativeMs": 6477,
+              "seed": 185000757
+            },
+            {
+              "slot": 0,
+              "setupMs": 2981,
+              "transportMs": 7715,
+              "nativeMs": 7312,
+              "seed": 185000773
+            },
+            {
+              "slot": 4,
+              "setupMs": 3237,
+              "transportMs": 9228,
+              "nativeMs": 8784,
+              "seed": 185000789
+            },
+            {
+              "slot": 7,
+              "setupMs": 3093,
+              "transportMs": 7691,
+              "nativeMs": 7288,
+              "seed": 185000805
+            },
+            {
+              "slot": 6,
+              "setupMs": 4102,
+              "transportMs": 10963,
+              "nativeMs": 10512,
+              "seed": 185000821
+            },
+            {
+              "slot": 1,
+              "setupMs": 3148,
+              "transportMs": 7427,
+              "nativeMs": 7013,
+              "seed": 185000837
+            },
+            {
+              "slot": 2,
+              "setupMs": 4010,
+              "transportMs": 8621,
+              "nativeMs": 8185,
+              "seed": 185000853
+            }
+          ]
+        },
+        {
+          "update": 19,
+          "games": 128,
+          "decisions": 289283,
+          "collectSeconds": 13.91,
+          "mergeSeconds": 0.051,
+          "updateSeconds": 13.961,
+          "checkpointFileSha256": "78b5e89c32425a1132fd256942ce2dd29143ddb1542c3abf0b0a25a76059a752",
+          "shardTimingsMs": [
+            {
+              "slot": 1,
+              "setupMs": 3379,
+              "transportMs": 6062,
+              "nativeMs": 5603,
+              "seed": 185000869
+            },
+            {
+              "slot": 3,
+              "setupMs": 3233,
+              "transportMs": 5591,
+              "nativeMs": 5164,
+              "seed": 185000885
+            },
+            {
+              "slot": 7,
+              "setupMs": 3483,
+              "transportMs": 7106,
+              "nativeMs": 6674,
+              "seed": 185000901
+            },
+            {
+              "slot": 6,
+              "setupMs": 4381,
+              "transportMs": 9510,
+              "nativeMs": 9022,
+              "seed": 185000917
+            },
+            {
+              "slot": 0,
+              "setupMs": 3333,
+              "transportMs": 6313,
+              "nativeMs": 5916,
+              "seed": 185000933
+            },
+            {
+              "slot": 5,
+              "setupMs": 3767,
+              "transportMs": 6817,
+              "nativeMs": 6188,
+              "seed": 185000949
+            },
+            {
+              "slot": 2,
+              "setupMs": 4342,
+              "transportMs": 7989,
+              "nativeMs": 7505,
+              "seed": 185000965
+            },
+            {
+              "slot": 4,
+              "setupMs": 3340,
+              "transportMs": 8604,
+              "nativeMs": 8191,
+              "seed": 185000981
+            }
+          ]
+        },
+        {
+          "update": 20,
+          "games": 128,
+          "decisions": 448737,
+          "collectSeconds": 19.353,
+          "mergeSeconds": 0.051,
+          "updateSeconds": 19.404,
+          "checkpointFileSha256": "a9fae2850d8950b82676aa4d529019b3bdd3246f52564a5f2461a650001e9353",
+          "shardTimingsMs": [
+            {
+              "slot": 3,
+              "setupMs": 6260,
+              "transportMs": 9669,
+              "nativeMs": 9229,
+              "seed": 185000997
+            },
+            {
+              "slot": 1,
+              "setupMs": 6501,
+              "transportMs": 8054,
+              "nativeMs": 7654,
+              "seed": 185001013
+            },
+            {
+              "slot": 4,
+              "setupMs": 6369,
+              "transportMs": 12117,
+              "nativeMs": 11659,
+              "seed": 185001029
+            },
+            {
+              "slot": 5,
+              "setupMs": 6713,
+              "transportMs": 10851,
+              "nativeMs": 10420,
+              "seed": 185001045
+            },
+            {
+              "slot": 0,
+              "setupMs": 6647,
+              "transportMs": 8441,
+              "nativeMs": 7967,
+              "seed": 185001061
+            },
+            {
+              "slot": 6,
+              "setupMs": 7277,
+              "transportMs": 12060,
+              "nativeMs": 11474,
+              "seed": 185001077
+            },
+            {
+              "slot": 7,
+              "setupMs": 6304,
+              "transportMs": 9872,
+              "nativeMs": 9448,
+              "seed": 185001093
+            },
+            {
+              "slot": 2,
+              "setupMs": 7113,
+              "transportMs": 10731,
+              "nativeMs": 10263,
+              "seed": 185001109
+            }
+          ]
+        }
+      ],
+      "equalGradientsVsBaseline": [
+        64,
+        64
+      ],
+      "equalCheckpointsVsBaseline": [
+        8,
+        8
+      ],
+      "equalGradientAuditVsBaseline": true,
+      "workerSha256": "3cb1886eb8e4e58aad5f95b7e0fe9fea7a5831d87e0afa190d6ebd732e670049",
+      "hostControllerSha256": "2ee1d993795dbd18245e59aecd2d75273efdc6f6844b95909099d8a4c476b10c",
+      "transfer": "checkpoint cache",
+      "participatingWorkerSlots": 8,
+      "outsideUpdateSeconds": 2.452
+    },
+    {
+      "arm": "movement",
+      "workersPerShard": 2,
+      "wallSeconds": 188.082,
+      "gamesPerSecond": 5.444,
+      "coldUpdateSeconds": 51.807,
+      "warmUpdateMedianSeconds": 11.636,
+      "totalDecisions": 2598971,
+      "nativeMedianSeconds": 6.342,
+      "setupMedianSeconds": 0.394,
+      "dispatchReturnMedianSeconds": 0.426,
+      "mergeMedianSeconds": 0.049,
+      "updates": [
+        {
+          "update": 13,
+          "games": 128,
+          "decisions": 266242,
+          "collectSeconds": 51.762,
+          "mergeSeconds": 0.045,
+          "updateSeconds": 51.807,
+          "checkpointFileSha256": "f4c7356d1dd3a3afe4a93888921d66f60e3ac91c1c08a3872c96b60819651701",
+          "shardTimingsMs": [
+            {
+              "slot": 0,
+              "setupMs": 1297,
+              "transportMs": 5907,
+              "nativeMs": 5484,
+              "seed": 185000101
+            },
+            {
+              "slot": 0,
+              "setupMs": 0,
+              "transportMs": 5071,
+              "nativeMs": 4644,
+              "seed": 185000117
+            },
+            {
+              "slot": 1,
+              "setupMs": 2293,
+              "transportMs": 6145,
+              "nativeMs": 4527,
+              "seed": 185000133
+            },
+            {
+              "slot": 4,
+              "setupMs": 1492,
+              "transportMs": 7262,
+              "nativeMs": 6844,
+              "seed": 185000149
+            },
+            {
+              "slot": 5,
+              "setupMs": 1280,
+              "transportMs": 5050,
+              "nativeMs": 4644,
+              "seed": 185000165
+            },
+            {
+              "slot": 6,
+              "setupMs": 824,
+              "transportMs": 7940,
+              "nativeMs": 7475,
+              "seed": 185000181
+            },
+            {
+              "slot": 2,
+              "setupMs": 3288,
+              "transportMs": 8542,
+              "nativeMs": 8071,
+              "seed": 185000197
+            },
+            {
+              "slot": 3,
+              "setupMs": 2701,
+              "transportMs": 5560,
+              "nativeMs": 5154,
+              "seed": 185000213
+            }
+          ]
+        },
+        {
+          "update": 14,
+          "games": 128,
+          "decisions": 305342,
+          "collectSeconds": 10.849,
+          "mergeSeconds": 0.049,
+          "updateSeconds": 10.898,
+          "checkpointFileSha256": "a360da4e4317672e8fb1ff7556cea3afb105b5c7b130f862b2c359091b9dadfe",
+          "shardTimingsMs": [
+            {
+              "slot": 1,
+              "setupMs": 364,
+              "transportMs": 5238,
+              "nativeMs": 4834,
+              "seed": 185000229
+            },
+            {
+              "slot": 5,
+              "setupMs": 377,
+              "transportMs": 5723,
+              "nativeMs": 5330,
+              "seed": 185000245
+            },
+            {
+              "slot": 3,
+              "setupMs": 352,
+              "transportMs": 5715,
+              "nativeMs": 5335,
+              "seed": 185000261
+            },
+            {
+              "slot": 0,
+              "setupMs": 414,
+              "transportMs": 5500,
+              "nativeMs": 5079,
+              "seed": 185000277
+            },
+            {
+              "slot": 4,
+              "setupMs": 369,
+              "transportMs": 6488,
+              "nativeMs": 6052,
+              "seed": 185000293
+            },
+            {
+              "slot": 6,
+              "setupMs": 447,
+              "transportMs": 9552,
+              "nativeMs": 9093,
+              "seed": 185000309
+            },
+            {
+              "slot": 1,
+              "setupMs": 1,
+              "transportMs": 5222,
+              "nativeMs": 4811,
+              "seed": 185000325
+            },
+            {
+              "slot": 2,
+              "setupMs": 427,
+              "transportMs": 9019,
+              "nativeMs": 8546,
+              "seed": 185000341
+            }
+          ]
+        },
+        {
+          "update": 15,
+          "games": 128,
+          "decisions": 260939,
+          "collectSeconds": 9.811,
+          "mergeSeconds": 0.052,
+          "updateSeconds": 9.863,
+          "checkpointFileSha256": "09b4c908bc1b1e6a4773ba24cb9ec368d4c2742ae27db09805f3fb5161153ee3",
+          "shardTimingsMs": [
+            {
+              "slot": 0,
+              "setupMs": 371,
+              "transportMs": 5370,
+              "nativeMs": 4976,
+              "seed": 185000357
+            },
+            {
+              "slot": 3,
+              "setupMs": 334,
+              "transportMs": 5323,
+              "nativeMs": 4890,
+              "seed": 185000373
+            },
+            {
+              "slot": 2,
+              "setupMs": 459,
+              "transportMs": 8527,
+              "nativeMs": 8094,
+              "seed": 185000389
+            },
+            {
+              "slot": 1,
+              "setupMs": 1,
+              "transportMs": 4715,
+              "nativeMs": 4302,
+              "seed": 185000405
+            },
+            {
+              "slot": 6,
+              "setupMs": 474,
+              "transportMs": 7504,
+              "nativeMs": 7025,
+              "seed": 185000421
+            },
+            {
+              "slot": 4,
+              "setupMs": 427,
+              "transportMs": 6582,
+              "nativeMs": 6185,
+              "seed": 185000437
+            },
+            {
+              "slot": 5,
+              "setupMs": 385,
+              "transportMs": 5847,
+              "nativeMs": 5416,
+              "seed": 185000453
+            },
+            {
+              "slot": 1,
+              "setupMs": 383,
+              "transportMs": 4683,
+              "nativeMs": 4279,
+              "seed": 185000469
+            }
+          ]
+        },
+        {
+          "update": 16,
+          "games": 128,
+          "decisions": 351227,
+          "collectSeconds": 12.742,
+          "mergeSeconds": 0.05,
+          "updateSeconds": 12.792,
+          "checkpointFileSha256": "b7b54b897891136cbe2140485860bf67f1ba4648a676e1f8fb0e9eada2de613a",
+          "shardTimingsMs": [
+            {
+              "slot": 5,
+              "setupMs": 365,
+              "transportMs": 7312,
+              "nativeMs": 6879,
+              "seed": 185000485
+            },
+            {
+              "slot": 3,
+              "setupMs": 400,
+              "transportMs": 7157,
+              "nativeMs": 6744,
+              "seed": 185000501
+            },
+            {
+              "slot": 0,
+              "setupMs": 359,
+              "transportMs": 6190,
+              "nativeMs": 5765,
+              "seed": 185000517
+            },
+            {
+              "slot": 4,
+              "setupMs": 361,
+              "transportMs": 7520,
+              "nativeMs": 7061,
+              "seed": 185000533
+            },
+            {
+              "slot": 2,
+              "setupMs": 450,
+              "transportMs": 9758,
+              "nativeMs": 9314,
+              "seed": 185000549
+            },
+            {
+              "slot": 1,
+              "setupMs": 400,
+              "transportMs": 6194,
+              "nativeMs": 5768,
+              "seed": 185000565
+            },
+            {
+              "slot": 0,
+              "setupMs": 2,
+              "transportMs": 6160,
+              "nativeMs": 5465,
+              "seed": 185000581
+            },
+            {
+              "slot": 6,
+              "setupMs": 421,
+              "transportMs": 8453,
+              "nativeMs": 8004,
+              "seed": 185000597
+            }
+          ]
+        },
+        {
+          "update": 17,
+          "games": 128,
+          "decisions": 292272,
+          "collectSeconds": 10.934,
+          "mergeSeconds": 0.048,
+          "updateSeconds": 10.982,
+          "checkpointFileSha256": "193b81281ca22c4719678060ce1c74a30477797c6c7d926eac88ad6b0eb160fb",
+          "shardTimingsMs": [
+            {
+              "slot": 1,
+              "setupMs": 351,
+              "transportMs": 5301,
+              "nativeMs": 4898,
+              "seed": 185000613
+            },
+            {
+              "slot": 5,
+              "setupMs": 391,
+              "transportMs": 6574,
+              "nativeMs": 6164,
+              "seed": 185000629
+            },
+            {
+              "slot": 3,
+              "setupMs": 415,
+              "transportMs": 6995,
+              "nativeMs": 6604,
+              "seed": 185000645
+            },
+            {
+              "slot": 4,
+              "setupMs": 370,
+              "transportMs": 6629,
+              "nativeMs": 6185,
+              "seed": 185000661
+            },
+            {
+              "slot": 6,
+              "setupMs": 416,
+              "transportMs": 6961,
+              "nativeMs": 6500,
+              "seed": 185000677
+            },
+            {
+              "slot": 2,
+              "setupMs": 441,
+              "transportMs": 8759,
+              "nativeMs": 8287,
+              "seed": 185000693
+            },
+            {
+              "slot": 1,
+              "setupMs": 1,
+              "transportMs": 5250,
+              "nativeMs": 4840,
+              "seed": 185000709
+            },
+            {
+              "slot": 0,
+              "setupMs": 397,
+              "transportMs": 5527,
+              "nativeMs": 5071,
+              "seed": 185000725
+            }
+          ]
+        },
+        {
+          "update": 18,
+          "games": 128,
+          "decisions": 384929,
+          "collectSeconds": 13.457,
+          "mergeSeconds": 0.047,
+          "updateSeconds": 13.504,
+          "checkpointFileSha256": "68b8500d16ca4ec58a6340772e1d963dc20b07ff0b178df72d4628927baa7e53",
+          "shardTimingsMs": [
+            {
+              "slot": 5,
+              "setupMs": 401,
+              "transportMs": 9361,
+              "nativeMs": 8929,
+              "seed": 185000741
+            },
+            {
+              "slot": 2,
+              "setupMs": 418,
+              "transportMs": 12124,
+              "nativeMs": 11710,
+              "seed": 185000757
+            },
+            {
+              "slot": 4,
+              "setupMs": 377,
+              "transportMs": 7431,
+              "nativeMs": 7008,
+              "seed": 185000773
+            },
+            {
+              "slot": 6,
+              "setupMs": 417,
+              "transportMs": 10768,
+              "nativeMs": 10328,
+              "seed": 185000789
+            },
+            {
+              "slot": 1,
+              "setupMs": 2,
+              "transportMs": 6693,
+              "nativeMs": 6168,
+              "seed": 185000805
+            },
+            {
+              "slot": 3,
+              "setupMs": 374,
+              "transportMs": 8758,
+              "nativeMs": 8362,
+              "seed": 185000821
+            },
+            {
+              "slot": 0,
+              "setupMs": 377,
+              "transportMs": 7304,
+              "nativeMs": 6923,
+              "seed": 185000837
+            },
+            {
+              "slot": 1,
+              "setupMs": 374,
+              "transportMs": 6358,
+              "nativeMs": 5960,
+              "seed": 185000853
+            }
+          ]
+        },
+        {
+          "update": 19,
+          "games": 128,
+          "decisions": 289283,
+          "collectSeconds": 11.587,
+          "mergeSeconds": 0.049,
+          "updateSeconds": 11.636,
+          "checkpointFileSha256": "78b5e89c32425a1132fd256942ce2dd29143ddb1542c3abf0b0a25a76059a752",
+          "shardTimingsMs": [
+            {
+              "slot": 0,
+              "setupMs": 380,
+              "transportMs": 5643,
+              "nativeMs": 5198,
+              "seed": 185000869
+            },
+            {
+              "slot": 4,
+              "setupMs": 421,
+              "transportMs": 6100,
+              "nativeMs": 5450,
+              "seed": 185000885
+            },
+            {
+              "slot": 5,
+              "setupMs": 377,
+              "transportMs": 6169,
+              "nativeMs": 5714,
+              "seed": 185000901
+            },
+            {
+              "slot": 3,
+              "setupMs": 396,
+              "transportMs": 7559,
+              "nativeMs": 7144,
+              "seed": 185000917
+            },
+            {
+              "slot": 6,
+              "setupMs": 472,
+              "transportMs": 7881,
+              "nativeMs": 7477,
+              "seed": 185000933
+            },
+            {
+              "slot": 1,
+              "setupMs": 382,
+              "transportMs": 5572,
+              "nativeMs": 5110,
+              "seed": 185000949
+            },
+            {
+              "slot": 2,
+              "setupMs": 446,
+              "transportMs": 9949,
+              "nativeMs": 9511,
+              "seed": 185000965
+            },
+            {
+              "slot": 1,
+              "setupMs": 2,
+              "transportMs": 5602,
+              "nativeMs": 5207,
+              "seed": 185000981
+            }
+          ]
+        },
+        {
+          "update": 20,
+          "games": 128,
+          "decisions": 448737,
+          "collectSeconds": 15.209,
+          "mergeSeconds": 0.071,
+          "updateSeconds": 15.28,
+          "checkpointFileSha256": "a9fae2850d8950b82676aa4d529019b3bdd3246f52564a5f2461a650001e9353",
+          "shardTimingsMs": [
+            {
+              "slot": 0,
+              "setupMs": 371,
+              "transportMs": 7852,
+              "nativeMs": 7413,
+              "seed": 185000997
+            },
+            {
+              "slot": 4,
+              "setupMs": 381,
+              "transportMs": 8233,
+              "nativeMs": 7823,
+              "seed": 185001013
+            },
+            {
+              "slot": 5,
+              "setupMs": 405,
+              "transportMs": 11282,
+              "nativeMs": 10718,
+              "seed": 185001029
+            },
+            {
+              "slot": 1,
+              "setupMs": 377,
+              "transportMs": 7400,
+              "nativeMs": 7010,
+              "seed": 185001045
+            },
+            {
+              "slot": 3,
+              "setupMs": 405,
+              "transportMs": 9463,
+              "nativeMs": 9072,
+              "seed": 185001061
+            },
+            {
+              "slot": 6,
+              "setupMs": 502,
+              "transportMs": 10545,
+              "nativeMs": 10057,
+              "seed": 185001077
+            },
+            {
+              "slot": 2,
+              "setupMs": 481,
+              "transportMs": 13183,
+              "nativeMs": 12691,
+              "seed": 185001093
+            },
+            {
+              "slot": 1,
+              "setupMs": 0,
+              "transportMs": 7401,
+              "nativeMs": 7005,
+              "seed": 185001109
+            }
+          ]
+        }
+      ],
+      "equalGradientsVsBaseline": [
+        64,
+        64
+      ],
+      "equalCheckpointsVsBaseline": [
+        8,
+        8
+      ],
+      "equalGradientAuditVsBaseline": true,
+      "workerSamples": [
+        {
+          "sampledCpuSeconds": 142.37,
+          "peakRssBytes": 1930969088,
+          "peakThreads": 4,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 105.92,
+          "peakRssBytes": 1839407104,
+          "peakThreads": 4,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 0,
+          "peakRssBytes": 0,
+          "peakThreads": 0,
+          "observedDaemons": 0
+        },
+        {
+          "sampledCpuSeconds": 118.78,
+          "peakRssBytes": 1729196032,
+          "peakThreads": 4,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 99.35,
+          "peakRssBytes": 1853726720,
+          "peakThreads": 4,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 98.28,
+          "peakRssBytes": 1802838016,
+          "peakThreads": 4,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 136.15,
+          "peakRssBytes": 1829380096,
+          "peakThreads": 4,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 100.12,
+          "peakRssBytes": 2019409920,
+          "peakThreads": 4,
+          "observedDaemons": 1
+        }
+      ],
+      "workerSha256": "273131792251a2633659b11209f6611a6164193da6ccc2cd11e3f9ef2686d7f2",
+      "hostControllerSha256": "2ee1d993795dbd18245e59aecd2d75273efdc6f6844b95909099d8a4c476b10c",
+      "transfer": "checkpoint cache",
+      "participatingWorkerSlots": 7,
+      "sampledWorkerCpuSeconds": 800.97,
+      "cpuProfile": {
+        "sampleWindowSeconds": 60,
+        "frequencyHz": 99,
+        "event": "cpu-clock:u",
+        "workerModel": "AMD EPYC 9455 48-Core Processor",
+        "sampleCountReportedByPerf": "7K of event 'cpu-clock:u'",
+        "topSymbols": [
+          {
+            "percent": 10.2,
+            "object": "pac-worker",
+            "symbol": "<pac_sim::training::Learner>::menu"
+          },
+          {
+            "percent": 6.89,
+            "object": "libc.so.6",
+            "symbol": "malloc"
+          },
+          {
+            "percent": 4.18,
+            "object": "libc.so.6",
+            "symbol": "realloc"
+          },
+          {
+            "percent": 2.93,
+            "object": "libc.so.6",
+            "symbol": "0x00000000000ab3ed"
+          },
+          {
+            "percent": 2.86,
+            "object": "pac-worker",
+            "symbol": "pac_sim::worker::actions::legal_actions"
+          },
+          {
+            "percent": 2.48,
+            "object": "pac-worker",
+            "symbol": "<indexmap::map::IndexMap<alloc::string::String, serde_json::value::Value, std::hash::random::RandomState>>::get_index_of::<str> (.llvm.4514064829177104797)"
+          },
+          {
+            "percent": 2.2,
+            "object": "libc.so.6",
+            "symbol": "cfree"
+          },
+          {
+            "percent": 1.89,
+            "object": "pac-worker",
+            "symbol": "pac_sim::worker::features::action_features"
+          },
+          {
+            "percent": 1.68,
+            "object": "pac-worker",
+            "symbol": "<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&str>"
+          },
+          {
+            "percent": 1.55,
+            "object": "pac-worker",
+            "symbol": "pac_sim::training::optimizer::train"
+          },
+          {
+            "percent": 1.51,
+            "object": "pac-worker",
+            "symbol": "pac_sim::game::mini_game::matter::constraint::solve_all"
+          },
+          {
+            "percent": 1.46,
+            "object": "pac-worker",
+            "symbol": "<hashbrown::raw::RawTable<usize>>::reserve_rehash::<indexmap::inner::get_hash<alloc::string::String, serde_json::value::Value>::{closure#0}>"
+          }
+        ]
+      },
+      "outsideUpdateSeconds": 51.32
+    },
+    {
+      "arm": "tuned",
+      "workersPerShard": 8,
+      "wallSeconds": 67.823,
+      "gamesPerSecond": 15.098,
+      "coldUpdateSeconds": 16.229,
+      "warmUpdateMedianSeconds": 6.616,
+      "totalDecisions": 2598971,
+      "nativeMedianSeconds": 2.571,
+      "setupMedianSeconds": 1.161,
+      "dispatchReturnMedianSeconds": 0.438,
+      "mergeMedianSeconds": 0.049,
+      "updates": [
+        {
+          "update": 13,
+          "games": 128,
+          "decisions": 266242,
+          "collectSeconds": 16.177,
+          "mergeSeconds": 0.052,
+          "updateSeconds": 16.229,
+          "checkpointFileSha256": "f4c7356d1dd3a3afe4a93888921d66f60e3ac91c1c08a3872c96b60819651701",
+          "shardTimingsMs": [
+            {
+              "slot": 4,
+              "setupMs": 1696,
+              "transportMs": 3663,
+              "nativeMs": 3226,
+              "seed": 185000101
+            },
+            {
+              "slot": 5,
+              "setupMs": 1226,
+              "transportMs": 1932,
+              "nativeMs": 1515,
+              "seed": 185000117
+            },
+            {
+              "slot": 0,
+              "setupMs": 7124,
+              "transportMs": 1876,
+              "nativeMs": 1417,
+              "seed": 185000133
+            },
+            {
+              "slot": 6,
+              "setupMs": 1498,
+              "transportMs": 4127,
+              "nativeMs": 3633,
+              "seed": 185000149
+            },
+            {
+              "slot": 0,
+              "setupMs": 991,
+              "transportMs": 1708,
+              "nativeMs": 1317,
+              "seed": 185000165
+            },
+            {
+              "slot": 3,
+              "setupMs": 3913,
+              "transportMs": 3048,
+              "nativeMs": 2609,
+              "seed": 185000181
+            },
+            {
+              "slot": 1,
+              "setupMs": 6581,
+              "transportMs": 2493,
+              "nativeMs": 2057,
+              "seed": 185000197
+            },
+            {
+              "slot": 2,
+              "setupMs": 4387,
+              "transportMs": 2787,
+              "nativeMs": 2375,
+              "seed": 185000213
+            }
+          ]
+        },
+        {
+          "update": 14,
+          "games": 128,
+          "decisions": 305342,
+          "collectSeconds": 6.467,
+          "mergeSeconds": 0.049,
+          "updateSeconds": 6.516,
+          "checkpointFileSha256": "a360da4e4317672e8fb1ff7556cea3afb105b5c7b130f862b2c359091b9dadfe",
+          "shardTimingsMs": [
+            {
+              "slot": 5,
+              "setupMs": 943,
+              "transportMs": 2051,
+              "nativeMs": 1663,
+              "seed": 185000229
+            },
+            {
+              "slot": 1,
+              "setupMs": 1052,
+              "transportMs": 2601,
+              "nativeMs": 2202,
+              "seed": 185000245
+            },
+            {
+              "slot": 2,
+              "setupMs": 1115,
+              "transportMs": 3652,
+              "nativeMs": 3262,
+              "seed": 185000261
+            },
+            {
+              "slot": 4,
+              "setupMs": 1231,
+              "transportMs": 4458,
+              "nativeMs": 3947,
+              "seed": 185000277
+            },
+            {
+              "slot": 3,
+              "setupMs": 1059,
+              "transportMs": 3437,
+              "nativeMs": 2990,
+              "seed": 185000293
+            },
+            {
+              "slot": 5,
+              "setupMs": 1188,
+              "transportMs": 2255,
+              "nativeMs": 1836,
+              "seed": 185000309
+            },
+            {
+              "slot": 6,
+              "setupMs": 1255,
+              "transportMs": 4008,
+              "nativeMs": 3552,
+              "seed": 185000325
+            },
+            {
+              "slot": 0,
+              "setupMs": 999,
+              "transportMs": 2154,
+              "nativeMs": 1687,
+              "seed": 185000341
+            }
+          ]
+        },
+        {
+          "update": 15,
+          "games": 128,
+          "decisions": 260939,
+          "collectSeconds": 5.998,
+          "mergeSeconds": 0.049,
+          "updateSeconds": 6.048,
+          "checkpointFileSha256": "09b4c908bc1b1e6a4773ba24cb9ec368d4c2742ae27db09805f3fb5161153ee3",
+          "shardTimingsMs": [
+            {
+              "slot": 1,
+              "setupMs": 1096,
+              "transportMs": 2374,
+              "nativeMs": 1944,
+              "seed": 185000357
+            },
+            {
+              "slot": 0,
+              "setupMs": 1038,
+              "transportMs": 1878,
+              "nativeMs": 1428,
+              "seed": 185000373
+            },
+            {
+              "slot": 2,
+              "setupMs": 1002,
+              "transportMs": 2901,
+              "nativeMs": 2460,
+              "seed": 185000389
+            },
+            {
+              "slot": 3,
+              "setupMs": 1113,
+              "transportMs": 2720,
+              "nativeMs": 2311,
+              "seed": 185000405
+            },
+            {
+              "slot": 6,
+              "setupMs": 1233,
+              "transportMs": 3338,
+              "nativeMs": 2856,
+              "seed": 185000421
+            },
+            {
+              "slot": 0,
+              "setupMs": 956,
+              "transportMs": 2087,
+              "nativeMs": 1506,
+              "seed": 185000437
+            },
+            {
+              "slot": 4,
+              "setupMs": 1364,
+              "transportMs": 3615,
+              "nativeMs": 3166,
+              "seed": 185000453
+            },
+            {
+              "slot": 5,
+              "setupMs": 996,
+              "transportMs": 2303,
+              "nativeMs": 1618,
+              "seed": 185000469
+            }
+          ]
+        },
+        {
+          "update": 16,
+          "games": 128,
+          "decisions": 351227,
+          "collectSeconds": 6.806,
+          "mergeSeconds": 0.046,
+          "updateSeconds": 6.852,
+          "checkpointFileSha256": "b7b54b897891136cbe2140485860bf67f1ba4648a676e1f8fb0e9eada2de613a",
+          "shardTimingsMs": [
+            {
+              "slot": 5,
+              "setupMs": 1169,
+              "transportMs": 2162,
+              "nativeMs": 1770,
+              "seed": 185000485
+            },
+            {
+              "slot": 1,
+              "setupMs": 1144,
+              "transportMs": 2917,
+              "nativeMs": 2497,
+              "seed": 185000501
+            },
+            {
+              "slot": 3,
+              "setupMs": 1276,
+              "transportMs": 3328,
+              "nativeMs": 2903,
+              "seed": 185000517
+            },
+            {
+              "slot": 0,
+              "setupMs": 1168,
+              "transportMs": 2213,
+              "nativeMs": 1807,
+              "seed": 185000533
+            },
+            {
+              "slot": 4,
+              "setupMs": 1194,
+              "transportMs": 4330,
+              "nativeMs": 3864,
+              "seed": 185000549
+            },
+            {
+              "slot": 2,
+              "setupMs": 997,
+              "transportMs": 3626,
+              "nativeMs": 3208,
+              "seed": 185000565
+            },
+            {
+              "slot": 7,
+              "setupMs": 1577,
+              "transportMs": 3086,
+              "nativeMs": 2623,
+              "seed": 185000581
+            },
+            {
+              "slot": 6,
+              "setupMs": 1356,
+              "transportMs": 4484,
+              "nativeMs": 3966,
+              "seed": 185000597
+            }
+          ]
+        },
+        {
+          "update": 17,
+          "games": 128,
+          "decisions": 292272,
+          "collectSeconds": 5.637,
+          "mergeSeconds": 0.049,
+          "updateSeconds": 5.686,
+          "checkpointFileSha256": "193b81281ca22c4719678060ce1c74a30477797c6c7d926eac88ad6b0eb160fb",
+          "shardTimingsMs": [
+            {
+              "slot": 5,
+              "setupMs": 1028,
+              "transportMs": 2205,
+              "nativeMs": 1744,
+              "seed": 185000613
+            },
+            {
+              "slot": 0,
+              "setupMs": 1029,
+              "transportMs": 2033,
+              "nativeMs": 1627,
+              "seed": 185000629
+            },
+            {
+              "slot": 1,
+              "setupMs": 1096,
+              "transportMs": 2483,
+              "nativeMs": 2078,
+              "seed": 185000645
+            },
+            {
+              "slot": 3,
+              "setupMs": 1188,
+              "transportMs": 3198,
+              "nativeMs": 2795,
+              "seed": 185000661
+            },
+            {
+              "slot": 7,
+              "setupMs": 1592,
+              "transportMs": 3128,
+              "nativeMs": 2371,
+              "seed": 185000677
+            },
+            {
+              "slot": 4,
+              "setupMs": 1238,
+              "transportMs": 4382,
+              "nativeMs": 3912,
+              "seed": 185000693
+            },
+            {
+              "slot": 6,
+              "setupMs": 1318,
+              "transportMs": 4050,
+              "nativeMs": 3558,
+              "seed": 185000709
+            },
+            {
+              "slot": 2,
+              "setupMs": 950,
+              "transportMs": 2974,
+              "nativeMs": 2534,
+              "seed": 185000725
+            }
+          ]
+        },
+        {
+          "update": 18,
+          "games": 128,
+          "decisions": 384929,
+          "collectSeconds": 6.564,
+          "mergeSeconds": 0.051,
+          "updateSeconds": 6.616,
+          "checkpointFileSha256": "68b8500d16ca4ec58a6340772e1d963dc20b07ff0b178df72d4628927baa7e53",
+          "shardTimingsMs": [
+            {
+              "slot": 0,
+              "setupMs": 1085,
+              "transportMs": 2693,
+              "nativeMs": 2259,
+              "seed": 185000741
+            },
+            {
+              "slot": 1,
+              "setupMs": 1043,
+              "transportMs": 3420,
+              "nativeMs": 3033,
+              "seed": 185000757
+            },
+            {
+              "slot": 5,
+              "setupMs": 1038,
+              "transportMs": 2592,
+              "nativeMs": 2197,
+              "seed": 185000773
+            },
+            {
+              "slot": 2,
+              "setupMs": 1000,
+              "transportMs": 3622,
+              "nativeMs": 3205,
+              "seed": 185000789
+            },
+            {
+              "slot": 4,
+              "setupMs": 1255,
+              "transportMs": 4775,
+              "nativeMs": 4262,
+              "seed": 185000805
+            },
+            {
+              "slot": 7,
+              "setupMs": 2906,
+              "transportMs": 3641,
+              "nativeMs": 2725,
+              "seed": 185000821
+            },
+            {
+              "slot": 6,
+              "setupMs": 1264,
+              "transportMs": 4749,
+              "nativeMs": 4258,
+              "seed": 185000837
+            },
+            {
+              "slot": 3,
+              "setupMs": 1110,
+              "transportMs": 4679,
+              "nativeMs": 4136,
+              "seed": 185000853
+            }
+          ]
+        },
+        {
+          "update": 19,
+          "games": 128,
+          "decisions": 289283,
+          "collectSeconds": 7.422,
+          "mergeSeconds": 0.048,
+          "updateSeconds": 7.47,
+          "checkpointFileSha256": "78b5e89c32425a1132fd256942ce2dd29143ddb1542c3abf0b0a25a76059a752",
+          "shardTimingsMs": [
+            {
+              "slot": 5,
+              "setupMs": 1060,
+              "transportMs": 2126,
+              "nativeMs": 1713,
+              "seed": 185000869
+            },
+            {
+              "slot": 0,
+              "setupMs": 1155,
+              "transportMs": 2042,
+              "nativeMs": 1631,
+              "seed": 185000885
+            },
+            {
+              "slot": 1,
+              "setupMs": 1084,
+              "transportMs": 2623,
+              "nativeMs": 2218,
+              "seed": 185000901
+            },
+            {
+              "slot": 2,
+              "setupMs": 972,
+              "transportMs": 2708,
+              "nativeMs": 2317,
+              "seed": 185000917
+            },
+            {
+              "slot": 6,
+              "setupMs": 1189,
+              "transportMs": 4010,
+              "nativeMs": 3551,
+              "seed": 185000933
+            },
+            {
+              "slot": 3,
+              "setupMs": 1230,
+              "transportMs": 3483,
+              "nativeMs": 2932,
+              "seed": 185000949
+            },
+            {
+              "slot": 4,
+              "setupMs": 2495,
+              "transportMs": 4910,
+              "nativeMs": 4183,
+              "seed": 185000965
+            },
+            {
+              "slot": 7,
+              "setupMs": 3414,
+              "transportMs": 2990,
+              "nativeMs": 2233,
+              "seed": 185000981
+            }
+          ]
+        },
+        {
+          "update": 20,
+          "games": 128,
+          "decisions": 448737,
+          "collectSeconds": 9.446,
+          "mergeSeconds": 0.049,
+          "updateSeconds": 9.495,
+          "checkpointFileSha256": "a9fae2850d8950b82676aa4d529019b3bdd3246f52564a5f2461a650001e9353",
+          "shardTimingsMs": [
+            {
+              "slot": 5,
+              "setupMs": 1083,
+              "transportMs": 2876,
+              "nativeMs": 2491,
+              "seed": 185000997
+            },
+            {
+              "slot": 1,
+              "setupMs": 1072,
+              "transportMs": 3410,
+              "nativeMs": 3006,
+              "seed": 185001013
+            },
+            {
+              "slot": 3,
+              "setupMs": 1073,
+              "transportMs": 4612,
+              "nativeMs": 4207,
+              "seed": 185001029
+            },
+            {
+              "slot": 0,
+              "setupMs": 1105,
+              "transportMs": 2715,
+              "nativeMs": 2302,
+              "seed": 185001045
+            },
+            {
+              "slot": 2,
+              "setupMs": 1065,
+              "transportMs": 4478,
+              "nativeMs": 4111,
+              "seed": 185001061
+            },
+            {
+              "slot": 4,
+              "setupMs": 1186,
+              "transportMs": 5349,
+              "nativeMs": 4873,
+              "seed": 185001077
+            },
+            {
+              "slot": 7,
+              "setupMs": 5619,
+              "transportMs": 3810,
+              "nativeMs": 3216,
+              "seed": 185001093
+            },
+            {
+              "slot": 6,
+              "setupMs": 1280,
+              "transportMs": 6655,
+              "nativeMs": 6155,
+              "seed": 185001109
+            }
+          ]
+        }
+      ],
+      "equalGradientsVsBaseline": [
+        64,
+        64
+      ],
+      "equalCheckpointsVsBaseline": [
+        8,
+        8
+      ],
+      "equalGradientAuditVsBaseline": true,
+      "workerSamples": [
+        {
+          "sampledCpuSeconds": 100.83,
+          "peakRssBytes": 1859252224,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 102.74,
+          "peakRssBytes": 1779281920,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 77.03,
+          "peakRssBytes": 1834254336,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 147.75,
+          "peakRssBytes": 1750753280,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 106.51,
+          "peakRssBytes": 1875390464,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 120.86,
+          "peakRssBytes": 1826152448,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 152.6,
+          "peakRssBytes": 1943494656,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 131.73,
+          "peakRssBytes": 2045677568,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        }
+      ],
+      "workerSha256": "273131792251a2633659b11209f6611a6164193da6ccc2cd11e3f9ef2686d7f2",
+      "hostControllerSha256": "533bdd6b6d1fd1deeffc4a66b15141a926f345f9380fcd4d15c16e24e9a8b9ba",
+      "transfer": "inline",
+      "participatingWorkerSlots": 8,
+      "sampledWorkerCpuSeconds": 940.05,
+      "outsideUpdateSeconds": 2.911
+    },
+    {
+      "arm": "cached8",
+      "workersPerShard": 8,
+      "wallSeconds": 76.274,
+      "gamesPerSecond": 13.425,
+      "coldUpdateSeconds": 14.922,
+      "warmUpdateMedianSeconds": 5.028,
+      "totalDecisions": 2598971,
+      "nativeMedianSeconds": 2.192,
+      "setupMedianSeconds": 0.194,
+      "dispatchReturnMedianSeconds": 0.423,
+      "mergeMedianSeconds": 0.051,
+      "updates": [
+        {
+          "update": 13,
+          "games": 128,
+          "decisions": 266242,
+          "collectSeconds": 14.871,
+          "mergeSeconds": 0.051,
+          "updateSeconds": 14.922,
+          "checkpointFileSha256": "f4c7356d1dd3a3afe4a93888921d66f60e3ac91c1c08a3872c96b60819651701",
+          "shardTimingsMs": [
+            {
+              "slot": 4,
+              "setupMs": 2236,
+              "transportMs": 2642,
+              "nativeMs": 2243,
+              "seed": 185000101
+            },
+            {
+              "slot": 3,
+              "setupMs": 3063,
+              "transportMs": 2999,
+              "nativeMs": 2588,
+              "seed": 185000117
+            },
+            {
+              "slot": 0,
+              "setupMs": 3596,
+              "transportMs": 3179,
+              "nativeMs": 1549,
+              "seed": 185000133
+            },
+            {
+              "slot": 2,
+              "setupMs": 3581,
+              "transportMs": 2493,
+              "nativeMs": 1614,
+              "seed": 185000149
+            },
+            {
+              "slot": 6,
+              "setupMs": 484,
+              "transportMs": 4083,
+              "nativeMs": 3626,
+              "seed": 185000165
+            },
+            {
+              "slot": 5,
+              "setupMs": 1037,
+              "transportMs": 3786,
+              "nativeMs": 3326,
+              "seed": 185000181
+            },
+            {
+              "slot": 1,
+              "setupMs": 3602,
+              "transportMs": 3572,
+              "nativeMs": 1942,
+              "seed": 185000197
+            },
+            {
+              "slot": 0,
+              "setupMs": 2,
+              "transportMs": 1936,
+              "nativeMs": 1496,
+              "seed": 185000213
+            }
+          ]
+        },
+        {
+          "update": 14,
+          "games": 128,
+          "decisions": 305342,
+          "collectSeconds": 4.966,
+          "mergeSeconds": 0.426,
+          "updateSeconds": 5.392,
+          "checkpointFileSha256": "a360da4e4317672e8fb1ff7556cea3afb105b5c7b130f862b2c359091b9dadfe",
+          "shardTimingsMs": [
+            {
+              "slot": 1,
+              "setupMs": 187,
+              "transportMs": 2141,
+              "nativeMs": 1717,
+              "seed": 185000229
+            },
+            {
+              "slot": 2,
+              "setupMs": 194,
+              "transportMs": 2170,
+              "nativeMs": 1753,
+              "seed": 185000245
+            },
+            {
+              "slot": 4,
+              "setupMs": 195,
+              "transportMs": 2635,
+              "nativeMs": 2221,
+              "seed": 185000261
+            },
+            {
+              "slot": 3,
+              "setupMs": 211,
+              "transportMs": 2579,
+              "nativeMs": 2119,
+              "seed": 185000277
+            },
+            {
+              "slot": 5,
+              "setupMs": 215,
+              "transportMs": 3875,
+              "nativeMs": 3405,
+              "seed": 185000293
+            },
+            {
+              "slot": 6,
+              "setupMs": 232,
+              "transportMs": 4716,
+              "nativeMs": 4249,
+              "seed": 185000309
+            },
+            {
+              "slot": 0,
+              "setupMs": 193,
+              "transportMs": 2041,
+              "nativeMs": 1646,
+              "seed": 185000325
+            },
+            {
+              "slot": 0,
+              "setupMs": 1,
+              "transportMs": 2044,
+              "nativeMs": 1651,
+              "seed": 185000341
+            }
+          ]
+        },
+        {
+          "update": 15,
+          "games": 128,
+          "decisions": 260939,
+          "collectSeconds": 4.0,
+          "mergeSeconds": 0.043,
+          "updateSeconds": 4.043,
+          "checkpointFileSha256": "09b4c908bc1b1e6a4773ba24cb9ec368d4c2742ae27db09805f3fb5161153ee3",
+          "shardTimingsMs": [
+            {
+              "slot": 4,
+              "setupMs": 189,
+              "transportMs": 2544,
+              "nativeMs": 2129,
+              "seed": 185000357
+            },
+            {
+              "slot": 2,
+              "setupMs": 188,
+              "transportMs": 1857,
+              "nativeMs": 1442,
+              "seed": 185000373
+            },
+            {
+              "slot": 1,
+              "setupMs": 197,
+              "transportMs": 2087,
+              "nativeMs": 1684,
+              "seed": 185000389
+            },
+            {
+              "slot": 5,
+              "setupMs": 234,
+              "transportMs": 3395,
+              "nativeMs": 2942,
+              "seed": 185000405
+            },
+            {
+              "slot": 0,
+              "setupMs": 193,
+              "transportMs": 1902,
+              "nativeMs": 1504,
+              "seed": 185000421
+            },
+            {
+              "slot": 3,
+              "setupMs": 188,
+              "transportMs": 2465,
+              "nativeMs": 2037,
+              "seed": 185000437
+            },
+            {
+              "slot": 2,
+              "setupMs": 0,
+              "transportMs": 1913,
+              "nativeMs": 1507,
+              "seed": 185000453
+            },
+            {
+              "slot": 6,
+              "setupMs": 221,
+              "transportMs": 3764,
+              "nativeMs": 3323,
+              "seed": 185000469
+            }
+          ]
+        },
+        {
+          "update": 16,
+          "games": 128,
+          "decisions": 351227,
+          "collectSeconds": 4.687,
+          "mergeSeconds": 0.052,
+          "updateSeconds": 4.74,
+          "checkpointFileSha256": "b7b54b897891136cbe2140485860bf67f1ba4648a676e1f8fb0e9eada2de613a",
+          "shardTimingsMs": [
+            {
+              "slot": 1,
+              "setupMs": 179,
+              "transportMs": 2754,
+              "nativeMs": 2328,
+              "seed": 185000485
+            },
+            {
+              "slot": 5,
+              "setupMs": 219,
+              "transportMs": 4081,
+              "nativeMs": 3622,
+              "seed": 185000501
+            },
+            {
+              "slot": 0,
+              "setupMs": 194,
+              "transportMs": 2236,
+              "nativeMs": 1817,
+              "seed": 185000517
+            },
+            {
+              "slot": 4,
+              "setupMs": 200,
+              "transportMs": 3038,
+              "nativeMs": 2588,
+              "seed": 185000533
+            },
+            {
+              "slot": 6,
+              "setupMs": 275,
+              "transportMs": 4396,
+              "nativeMs": 3927,
+              "seed": 185000549
+            },
+            {
+              "slot": 3,
+              "setupMs": 196,
+              "transportMs": 3128,
+              "nativeMs": 2687,
+              "seed": 185000565
+            },
+            {
+              "slot": 0,
+              "setupMs": 2,
+              "transportMs": 2158,
+              "nativeMs": 1771,
+              "seed": 185000581
+            },
+            {
+              "slot": 2,
+              "setupMs": 200,
+              "transportMs": 2377,
+              "nativeMs": 1913,
+              "seed": 185000597
+            }
+          ]
+        },
+        {
+          "update": 17,
+          "games": 128,
+          "decisions": 292272,
+          "collectSeconds": 4.055,
+          "mergeSeconds": 0.05,
+          "updateSeconds": 4.104,
+          "checkpointFileSha256": "193b81281ca22c4719678060ce1c74a30477797c6c7d926eac88ad6b0eb160fb",
+          "shardTimingsMs": [
+            {
+              "slot": 2,
+              "setupMs": 197,
+              "transportMs": 1933,
+              "nativeMs": 1556,
+              "seed": 185000613
+            },
+            {
+              "slot": 1,
+              "setupMs": 190,
+              "transportMs": 2321,
+              "nativeMs": 1931,
+              "seed": 185000629
+            },
+            {
+              "slot": 4,
+              "setupMs": 214,
+              "transportMs": 2524,
+              "nativeMs": 2133,
+              "seed": 185000645
+            },
+            {
+              "slot": 0,
+              "setupMs": 192,
+              "transportMs": 2079,
+              "nativeMs": 1647,
+              "seed": 185000661
+            },
+            {
+              "slot": 5,
+              "setupMs": 239,
+              "transportMs": 3631,
+              "nativeMs": 3205,
+              "seed": 185000677
+            },
+            {
+              "slot": 3,
+              "setupMs": 193,
+              "transportMs": 2557,
+              "nativeMs": 2139,
+              "seed": 185000693
+            },
+            {
+              "slot": 2,
+              "setupMs": 1,
+              "transportMs": 1895,
+              "nativeMs": 1500,
+              "seed": 185000709
+            },
+            {
+              "slot": 6,
+              "setupMs": 213,
+              "transportMs": 3692,
+              "nativeMs": 3230,
+              "seed": 185000725
+            }
+          ]
+        },
+        {
+          "update": 18,
+          "games": 128,
+          "decisions": 384929,
+          "collectSeconds": 5.25,
+          "mergeSeconds": 0.052,
+          "updateSeconds": 5.302,
+          "checkpointFileSha256": "68b8500d16ca4ec58a6340772e1d963dc20b07ff0b178df72d4628927baa7e53",
+          "shardTimingsMs": [
+            {
+              "slot": 0,
+              "setupMs": 193,
+              "transportMs": 2552,
+              "nativeMs": 2162,
+              "seed": 185000741
+            },
+            {
+              "slot": 1,
+              "setupMs": 193,
+              "transportMs": 3332,
+              "nativeMs": 2923,
+              "seed": 185000757
+            },
+            {
+              "slot": 3,
+              "setupMs": 190,
+              "transportMs": 3270,
+              "nativeMs": 2856,
+              "seed": 185000773
+            },
+            {
+              "slot": 5,
+              "setupMs": 220,
+              "transportMs": 4788,
+              "nativeMs": 4369,
+              "seed": 185000789
+            },
+            {
+              "slot": 4,
+              "setupMs": 192,
+              "transportMs": 3330,
+              "nativeMs": 2757,
+              "seed": 185000805
+            },
+            {
+              "slot": 2,
+              "setupMs": 195,
+              "transportMs": 2538,
+              "nativeMs": 2106,
+              "seed": 185000821
+            },
+            {
+              "slot": 2,
+              "setupMs": 1,
+              "transportMs": 2485,
+              "nativeMs": 2058,
+              "seed": 185000837
+            },
+            {
+              "slot": 6,
+              "setupMs": 213,
+              "transportMs": 4924,
+              "nativeMs": 4460,
+              "seed": 185000853
+            }
+          ]
+        },
+        {
+          "update": 19,
+          "games": 128,
+          "decisions": 289283,
+          "collectSeconds": 4.978,
+          "mergeSeconds": 0.05,
+          "updateSeconds": 5.028,
+          "checkpointFileSha256": "78b5e89c32425a1132fd256942ce2dd29143ddb1542c3abf0b0a25a76059a752",
+          "shardTimingsMs": [
+            {
+              "slot": 4,
+              "setupMs": 159,
+              "transportMs": 2730,
+              "nativeMs": 2354,
+              "seed": 185000869
+            },
+            {
+              "slot": 0,
+              "setupMs": 184,
+              "transportMs": 2008,
+              "nativeMs": 1594,
+              "seed": 185000885
+            },
+            {
+              "slot": 3,
+              "setupMs": 161,
+              "transportMs": 2544,
+              "nativeMs": 2124,
+              "seed": 185000901
+            },
+            {
+              "slot": 1,
+              "setupMs": 182,
+              "transportMs": 2884,
+              "nativeMs": 2443,
+              "seed": 185000917
+            },
+            {
+              "slot": 5,
+              "setupMs": 202,
+              "transportMs": 3908,
+              "nativeMs": 3450,
+              "seed": 185000933
+            },
+            {
+              "slot": 0,
+              "setupMs": 2,
+              "transportMs": 2050,
+              "nativeMs": 1650,
+              "seed": 185000949
+            },
+            {
+              "slot": 2,
+              "setupMs": 184,
+              "transportMs": 2137,
+              "nativeMs": 1740,
+              "seed": 185000965
+            },
+            {
+              "slot": 6,
+              "setupMs": 221,
+              "transportMs": 4737,
+              "nativeMs": 4269,
+              "seed": 185000981
+            }
+          ]
+        },
+        {
+          "update": 20,
+          "games": 128,
+          "decisions": 448737,
+          "collectSeconds": 7.753,
+          "mergeSeconds": 0.048,
+          "updateSeconds": 7.801,
+          "checkpointFileSha256": "a9fae2850d8950b82676aa4d529019b3bdd3246f52564a5f2461a650001e9353",
+          "shardTimingsMs": [
+            {
+              "slot": 2,
+              "setupMs": 179,
+              "transportMs": 2679,
+              "nativeMs": 2289,
+              "seed": 185000997
+            },
+            {
+              "slot": 3,
+              "setupMs": 191,
+              "transportMs": 3025,
+              "nativeMs": 2622,
+              "seed": 185001013
+            },
+            {
+              "slot": 4,
+              "setupMs": 167,
+              "transportMs": 4414,
+              "nativeMs": 3890,
+              "seed": 185001029
+            },
+            {
+              "slot": 1,
+              "setupMs": 183,
+              "transportMs": 3140,
+              "nativeMs": 2730,
+              "seed": 185001045
+            },
+            {
+              "slot": 6,
+              "setupMs": 221,
+              "transportMs": 7514,
+              "nativeMs": 7038,
+              "seed": 185001061
+            },
+            {
+              "slot": 0,
+              "setupMs": 196,
+              "transportMs": 2563,
+              "nativeMs": 2163,
+              "seed": 185001077
+            },
+            {
+              "slot": 5,
+              "setupMs": 213,
+              "transportMs": 5445,
+              "nativeMs": 5017,
+              "seed": 185001093
+            },
+            {
+              "slot": 0,
+              "setupMs": 1,
+              "transportMs": 2859,
+              "nativeMs": 2437,
+              "seed": 185001109
+            }
+          ]
+        }
+      ],
+      "equalGradientsVsBaseline": [
+        64,
+        64
+      ],
+      "equalCheckpointsVsBaseline": [
+        8,
+        8
+      ],
+      "equalGradientAuditVsBaseline": true,
+      "workerSamples": [
+        {
+          "sampledCpuSeconds": 117.65,
+          "peakRssBytes": 1869225984,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 140.06,
+          "peakRssBytes": 1927241728,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 0,
+          "peakRssBytes": 0,
+          "peakThreads": 0,
+          "observedDaemons": 0
+        },
+        {
+          "sampledCpuSeconds": 132.91,
+          "peakRssBytes": 1853792256,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 102.18,
+          "peakRssBytes": 1780285440,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 109.45,
+          "peakRssBytes": 2036064256,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 163.04,
+          "peakRssBytes": 1828495360,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        },
+        {
+          "sampledCpuSeconds": 107.3,
+          "peakRssBytes": 1877463040,
+          "peakThreads": 10,
+          "observedDaemons": 1
+        }
+      ],
+      "workerSha256": "273131792251a2633659b11209f6611a6164193da6ccc2cd11e3f9ef2686d7f2",
+      "hostControllerSha256": "533bdd6b6d1fd1deeffc4a66b15141a926f345f9380fcd4d15c16e24e9a8b9ba",
+      "transfer": "checkpoint cache",
+      "participatingWorkerSlots": 7,
+      "sampledWorkerCpuSeconds": 872.59,
+      "outsideUpdateSeconds": 24.942
+    }
+  ]
+}

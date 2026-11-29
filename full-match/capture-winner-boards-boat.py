@@ -14,16 +14,19 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 
+from native_bundle_overlay import NATIVE_OVERLAY, copy_overlay_sources
+
+
 ROOT = Path(__file__).resolve().parents[1]
 BOAT = ROOT / ".full-build/boat/boat"
 GROUP_SEEDS = (68318301, 68338301)
 GAMES_PER_SHARD = 4
-REMOTE = """set -eu
+REMOTE = NATIVE_OVERLAY + """set -eu
 weights=$1
 seed=$2
 games=$3
 (cd "$weights" && sha256sum -c checksums >/dev/null)
-if [ -s .native-bundle.cjs ]; then export PAC_NATIVE_BUNDLE="$PWD/.native-bundle.cjs"; fi
+pac_compile_overlay "$weights"
 sh full-match/run-native.sh --rl-full-actions --rl-eval-best-within-kind --rl-eval="$weights/checkpoint.json" \
   --opponent="$weights/control.json" --output="$weights/results" --workers="$games" \
   --seed="$seed" --validation-games="$games" --capture-finals >&2
@@ -49,15 +52,9 @@ def summarize_finishes(games):
     for game in games:
         for board in game["finalBoards"]:
             side = board["side"]
-            capacity = side["level"] + (3 if game["finalRule"] == "CROWDED" else 0)
-            counted = [unit for unit in side["units"]
-                       if unit.get("passive") != "INANIMATE" and "GOLD_BOW" not in unit["items"]]
-            occupied = sum(unit["y"] > 0 for unit in counted)
-            ready_bench = sum(unit["y"] == 0 and unit["name"] != "EGG" for unit in counted)
-            empty_slots = max(0, capacity - occupied)
             policies.setdefault(board["policy"], []).append({
-                "stage": board["stage"], "place": board["place"], "emptySlots": empty_slots,
-                "fillableSlots": min(empty_slots, ready_bench),
+                "stage": board["stage"], "place": board["place"],
+                "emptySlots": board["emptySlots"], "fillableSlots": board["fillableSlots"],
                 "unusedItems": len(side["items"]),
             })
     return {policy: {
@@ -88,7 +85,7 @@ def main():
         "label": f"Wave {args.wave} · ranked targets", "trainingWave": args.wave, "fullActions": True,
         "bestWithinKind": True, "checkpointSha256": sha256(args.checkpoint.read_bytes()).hexdigest(),
         "actionInterfaceSha256": sha256((ROOT / "full-match/room.ts").read_bytes()).hexdigest(),
-        "control": "Craft", "nativeGames": 32, "plannedShards": 2, "gamesPerShard": 16,
+        "control": "Craft", "captureTiming": "pre-combat", "nativeGames": 32, "plannedShards": 2, "gamesPerShard": 16,
     })
 
     def capture(index, weights):
@@ -133,7 +130,8 @@ def main():
                 expected = [seed + 1_000_000 + i // 2 for i in range(GAMES_PER_SHARD)]
                 if ([game["seed"] for game in games] != expected
                         or len(captured["pairPoints"]) != GAMES_PER_SHARD
-                        or any(len(game["finalBoards"]) != 8 for game in games)):
+                        or any(len(game["finalBoards"]) != 8 or game.get("finalCaptureTiming") != "pre-combat"
+                               for game in games)):
                     raise ValueError("Boat capture contains the wrong seeds or incomplete boards.")
                 return captured
             except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -145,8 +143,9 @@ def main():
         weights = Path(temp)
         shutil.copyfile(args.checkpoint, weights / "checkpoint.json")
         shutil.copyfile(control, weights / "control.json")
+        copy_overlay_sources(ROOT, weights)
         (weights / "checksums").write_text("".join(f"{sha256(file.read_bytes()).hexdigest()}  {file.name}\n"
-                                                for file in sorted(weights.glob("*.json"))))
+                                                for file in sorted(weights.iterdir()) if file.name != "checksums"))
         captured = list(threads.map(lambda index: capture(index, weights), range(len(seeds))))
     chunks_per_group = 16 // GAMES_PER_SHARD
     for index, start in enumerate(GROUP_SEEDS):
@@ -160,4 +159,6 @@ def main():
 
 
 if __name__ == "__main__":
+    from native_fleet import dispatch_controller
+    dispatch_controller("capture-winner-boards")
     main()

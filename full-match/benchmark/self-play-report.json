@@ -1,0 +1,2079 @@
+{
+  "training": {
+    "method": "Evolutionary selection by placement in full games played entirely by our original policies",
+    "includesHumanBoards": false,
+    "usesCodexDuringTraining": false,
+    "trainingGames": 144,
+    "validationGames": 192,
+    "validationSeatSymmetrySmoke": 0.5,
+    "leagues": [
+      {
+        "name": "Initial evolutionary league",
+        "trainingGames": 36,
+        "generations": [
+          {
+            "games": 12,
+            "seeds": [
+              8200,
+              8201,
+              8202,
+              8203,
+              8204,
+              8205,
+              8206,
+              8207,
+              8208,
+              8209,
+              8210,
+              8211
+            ],
+            "standings": [
+              {
+                "policy": "search",
+                "averagePlacement": 3.5,
+                "wins": 2
+              },
+              {
+                "policy": "tempo",
+                "averagePlacement": 3.9166666666666665,
+                "wins": 3
+              },
+              {
+                "policy": "baseline",
+                "averagePlacement": 4.083333333333333,
+                "wins": 2
+              },
+              {
+                "policy": "reroll",
+                "averagePlacement": 4.5,
+                "wins": 2
+              },
+              {
+                "policy": "synergy",
+                "averagePlacement": 4.75,
+                "wins": 1
+              },
+              {
+                "policy": "economy",
+                "averagePlacement": 4.916666666666667,
+                "wins": 1
+              },
+              {
+                "policy": "carry",
+                "averagePlacement": 5.083333333333333,
+                "wins": 0
+              },
+              {
+                "policy": "g0-m0",
+                "averagePlacement": 5.25,
+                "wins": 1
+              }
+            ]
+          },
+          {
+            "games": 12,
+            "seeds": [
+              8212,
+              8213,
+              8214,
+              8215,
+              8216,
+              8217,
+              8218,
+              8219,
+              8220,
+              8221,
+              8222,
+              8223
+            ],
+            "standings": [
+              {
+                "policy": "g1-m0",
+                "averagePlacement": 3.4166666666666665,
+                "wins": 3
+              },
+              {
+                "policy": "reroll",
+                "averagePlacement": 3.8333333333333335,
+                "wins": 2
+              },
+              {
+                "policy": "g1-m1",
+                "averagePlacement": 4.25,
+                "wins": 3
+              },
+              {
+                "policy": "g1-m3",
+                "averagePlacement": 4.5,
+                "wins": 2
+              },
+              {
+                "policy": "search",
+                "averagePlacement": 4.5,
+                "wins": 1
+              },
+              {
+                "policy": "tempo",
+                "averagePlacement": 4.583333333333333,
+                "wins": 1
+              },
+              {
+                "policy": "baseline",
+                "averagePlacement": 5.416666666666667,
+                "wins": 0
+              },
+              {
+                "policy": "g1-m2",
+                "averagePlacement": 5.5,
+                "wins": 0
+              }
+            ]
+          },
+          {
+            "games": 12,
+            "seeds": [
+              8224,
+              8225,
+              8226,
+              8227,
+              8228,
+              8229,
+              8230,
+              8231,
+              8232,
+              8233,
+              8234,
+              8235
+            ],
+            "standings": [
+              {
+                "policy": "g1-m1",
+                "averagePlacement": 3.0833333333333335,
+                "wins": 4
+              },
+              {
+                "policy": "g2-m3",
+                "averagePlacement": 3.4166666666666665,
+                "wins": 2
+              },
+              {
+                "policy": "baseline",
+                "averagePlacement": 4.333333333333333,
+                "wins": 1
+              },
+              {
+                "policy": "g2-m1",
+                "averagePlacement": 4.416666666666667,
+                "wins": 2
+              },
+              {
+                "policy": "g2-m0",
+                "averagePlacement": 4.833333333333333,
+                "wins": 0
+              },
+              {
+                "policy": "reroll",
+                "averagePlacement": 4.916666666666667,
+                "wins": 0
+              },
+              {
+                "policy": "g1-m0",
+                "averagePlacement": 5.166666666666667,
+                "wins": 2
+              },
+              {
+                "policy": "g2-m2",
+                "averagePlacement": 5.833333333333333,
+                "wins": 1
+              }
+            ]
+          }
+        ],
+        "validationGames": 32,
+        "validation": [
+          {
+            "profile": {
+              "freeSpendUntil": 7,
+              "earlyReserve": 3,
+              "healthyReserve": 38,
+              "lateReserve": 0,
+              "healthToRollDown": 36,
+              "midRolls": 9,
+              "lateRolls": 26,
+              "levelPace": -2,
+              "levelNineStage": 24,
+              "xpReserve": 11,
+              "pairValue": 6,
+              "traitValue": 11,
+              "carryItems": 0,
+              "componentHoldUntil": 7,
+              "searchDepth": 0
+            },
+            "seeds": [
+              1008200,
+              1008201,
+              1008202,
+              1008203,
+              1008204,
+              1008205,
+              1008206,
+              1008207
+            ],
+            "games": 16,
+            "placementScore": 0.57421875,
+            "comparison": "g1-m1 / baseline",
+            "averagePlacements": {
+              "g1-m1": 4.203125,
+              "baseline": 4.796875
+            }
+          },
+          {
+            "profile": {
+              "freeSpendUntil": 6,
+              "earlyReserve": 10,
+              "healthyReserve": 38,
+              "lateReserve": 0,
+              "healthToRollDown": 44,
+              "midRolls": 7,
+              "lateRolls": 21,
+              "levelPace": 1,
+              "levelNineStage": 23,
+              "xpReserve": 12,
+              "pairValue": 6,
+              "traitValue": 7,
+              "carryItems": 2,
+              "componentHoldUntil": 8,
+              "searchDepth": 0
+            },
+            "seeds": [
+              1008200,
+              1008201,
+              1008202,
+              1008203,
+              1008204,
+              1008205,
+              1008206,
+              1008207
+            ],
+            "games": 16,
+            "placementScore": 0.4765625,
+            "comparison": "baseline / g2-m3",
+            "averagePlacements": {
+              "baseline": 4.40625,
+              "g2-m3": 4.59375
+            }
+          }
+        ]
+      },
+      {
+        "name": "First finalist on independent seeds",
+        "trainingGames": 0,
+        "generations": [],
+        "validationGames": 24,
+        "validation": [
+          {
+            "profile": {
+              "freeSpendUntil": 7,
+              "earlyReserve": 3,
+              "healthyReserve": 38,
+              "lateReserve": 0,
+              "healthToRollDown": 36,
+              "midRolls": 9,
+              "lateRolls": 26,
+              "levelPace": -2,
+              "levelNineStage": 24,
+              "xpReserve": 11,
+              "pairValue": 6,
+              "traitValue": 11,
+              "carryItems": 0,
+              "componentHoldUntil": 7,
+              "searchDepth": 0
+            },
+            "seeds": [
+              1009771,
+              1009772,
+              1009773,
+              1009774,
+              1009775,
+              1009776,
+              1009777,
+              1009778,
+              1009779,
+              1009780,
+              1009781,
+              1009782
+            ],
+            "games": 24,
+            "placementScore": 0.5182291666666666,
+            "comparison": "challenger / baseline",
+            "averagePlacements": {
+              "challenger": 4.427083333333333,
+              "baseline": 4.572916666666667
+            }
+          }
+        ]
+      },
+      {
+        "name": "Continuation with carousel and combat-search variants",
+        "trainingGames": 72,
+        "generations": [
+          {
+            "games": 18,
+            "seeds": [
+              12031,
+              12032,
+              12033,
+              12034,
+              12035,
+              12036,
+              12037,
+              12038,
+              12039,
+              12040,
+              12041,
+              12042,
+              12043,
+              12044,
+              12045,
+              12046,
+              12047,
+              12048
+            ],
+            "standings": [
+              {
+                "policy": "g0-m1",
+                "averagePlacement": 3.8333333333333335,
+                "wins": 4
+              },
+              {
+                "policy": "parent",
+                "averagePlacement": 3.888888888888889,
+                "wins": 5
+              },
+              {
+                "policy": "g0-m2",
+                "averagePlacement": 4.166666666666667,
+                "wins": 1
+              },
+              {
+                "policy": "search",
+                "averagePlacement": 4.388888888888889,
+                "wins": 4
+              },
+              {
+                "policy": "g0-m0",
+                "averagePlacement": 4.555555555555555,
+                "wins": 2
+              },
+              {
+                "policy": "carousel-search",
+                "averagePlacement": 4.722222222222222,
+                "wins": 1
+              },
+              {
+                "policy": "carousel",
+                "averagePlacement": 5.166666666666667,
+                "wins": 0
+              },
+              {
+                "policy": "baseline",
+                "averagePlacement": 5.277777777777778,
+                "wins": 1
+              }
+            ]
+          },
+          {
+            "games": 18,
+            "seeds": [
+              12049,
+              12050,
+              12051,
+              12052,
+              12053,
+              12054,
+              12055,
+              12056,
+              12057,
+              12058,
+              12059,
+              12060,
+              12061,
+              12062,
+              12063,
+              12064,
+              12065,
+              12066
+            ],
+            "standings": [
+              {
+                "policy": "g1-m1",
+                "averagePlacement": 3.5,
+                "wins": 5
+              },
+              {
+                "policy": "g1-m2",
+                "averagePlacement": 3.8333333333333335,
+                "wins": 2
+              },
+              {
+                "policy": "g1-m0",
+                "averagePlacement": 3.888888888888889,
+                "wins": 4
+              },
+              {
+                "policy": "parent",
+                "averagePlacement": 4.166666666666667,
+                "wins": 4
+              },
+              {
+                "policy": "g0-m1",
+                "averagePlacement": 5.111111111111111,
+                "wins": 1
+              },
+              {
+                "policy": "g1-m3",
+                "averagePlacement": 5.111111111111111,
+                "wins": 0
+              },
+              {
+                "policy": "baseline",
+                "averagePlacement": 5.166666666666667,
+                "wins": 1
+              },
+              {
+                "policy": "g0-m2",
+                "averagePlacement": 5.222222222222222,
+                "wins": 1
+              }
+            ]
+          },
+          {
+            "games": 18,
+            "seeds": [
+              12067,
+              12068,
+              12069,
+              12070,
+              12071,
+              12072,
+              12073,
+              12074,
+              12075,
+              12076,
+              12077,
+              12078,
+              12079,
+              12080,
+              12081,
+              12082,
+              12083,
+              12084
+            ],
+            "standings": [
+              {
+                "policy": "g1-m2",
+                "averagePlacement": 3.888888888888889,
+                "wins": 4
+              },
+              {
+                "policy": "g2-m3",
+                "averagePlacement": 4.055555555555555,
+                "wins": 2
+              },
+              {
+                "policy": "g2-m1",
+                "averagePlacement": 4.277777777777778,
+                "wins": 2
+              },
+              {
+                "policy": "g1-m0",
+                "averagePlacement": 4.444444444444445,
+                "wins": 2
+              },
+              {
+                "policy": "g2-m2",
+                "averagePlacement": 4.5,
+                "wins": 4
+              },
+              {
+                "policy": "g2-m0",
+                "averagePlacement": 4.611111111111111,
+                "wins": 2
+              },
+              {
+                "policy": "baseline",
+                "averagePlacement": 5.055555555555555,
+                "wins": 2
+              },
+              {
+                "policy": "g1-m1",
+                "averagePlacement": 5.166666666666667,
+                "wins": 0
+              }
+            ]
+          },
+          {
+            "games": 18,
+            "seeds": [
+              12085,
+              12086,
+              12087,
+              12088,
+              12089,
+              12090,
+              12091,
+              12092,
+              12093,
+              12094,
+              12095,
+              12096,
+              12097,
+              12098,
+              12099,
+              12100,
+              12101,
+              12102
+            ],
+            "standings": [
+              {
+                "policy": "g3-m1",
+                "averagePlacement": 3.611111111111111,
+                "wins": 2
+              },
+              {
+                "policy": "g2-m3",
+                "averagePlacement": 3.7777777777777777,
+                "wins": 4
+              },
+              {
+                "policy": "g1-m2",
+                "averagePlacement": 4,
+                "wins": 5
+              },
+              {
+                "policy": "baseline",
+                "averagePlacement": 4.388888888888889,
+                "wins": 4
+              },
+              {
+                "policy": "g2-m1",
+                "averagePlacement": 4.722222222222222,
+                "wins": 1
+              },
+              {
+                "policy": "g3-m0",
+                "averagePlacement": 4.777777777777778,
+                "wins": 1
+              },
+              {
+                "policy": "g3-m2",
+                "averagePlacement": 5.055555555555555,
+                "wins": 0
+              },
+              {
+                "policy": "g3-m3",
+                "averagePlacement": 5.666666666666667,
+                "wins": 1
+              }
+            ]
+          }
+        ],
+        "validationGames": 40,
+        "validation": [
+          {
+            "profile": {
+              "freeSpendUntil": 5,
+              "earlyReserve": 3,
+              "healthyReserve": 31,
+              "lateReserve": 0,
+              "healthToRollDown": 46,
+              "midRolls": 2,
+              "lateRolls": 21,
+              "levelPace": 0,
+              "levelNineStage": 25,
+              "xpReserve": 12,
+              "pairValue": 10,
+              "traitValue": 11,
+              "carryItems": 0,
+              "componentHoldUntil": 7,
+              "searchDepth": 0,
+              "carouselPreference": 0
+            },
+            "seeds": [
+              1012031,
+              1012032,
+              1012033,
+              1012034,
+              1012035,
+              1012036,
+              1012037,
+              1012038,
+              1012039,
+              1012040
+            ],
+            "games": 20,
+            "placementScore": 0.53125,
+            "comparison": "g2-m3 / baseline",
+            "averagePlacements": {
+              "g2-m3": 4.375,
+              "baseline": 4.625
+            }
+          },
+          {
+            "profile": {
+              "freeSpendUntil": 5,
+              "earlyReserve": 3,
+              "healthyReserve": 31,
+              "lateReserve": 0,
+              "healthToRollDown": 38,
+              "midRolls": 2,
+              "lateRolls": 21,
+              "levelPace": 0,
+              "levelNineStage": 25,
+              "xpReserve": 12,
+              "pairValue": 10,
+              "traitValue": 11,
+              "carryItems": 0,
+              "componentHoldUntil": 8,
+              "searchDepth": 0,
+              "carouselPreference": 0
+            },
+            "seeds": [
+              1012031,
+              1012032,
+              1012033,
+              1012034,
+              1012035,
+              1012036,
+              1012037,
+              1012038,
+              1012039,
+              1012040
+            ],
+            "games": 20,
+            "placementScore": 0.478125,
+            "comparison": "baseline / g3-m1",
+            "averagePlacements": {
+              "baseline": 4.4125,
+              "g3-m1": 4.5875
+            }
+          }
+        ]
+      },
+      {
+        "name": "Continuation with level 9 and endgame spending variants",
+        "trainingGames": 36,
+        "generations": [
+          {
+            "games": 12,
+            "seeds": [
+              16127,
+              16128,
+              16129,
+              16130,
+              16131,
+              16132,
+              16133,
+              16134,
+              16135,
+              16136,
+              16137,
+              16138
+            ],
+            "standings": [
+              {
+                "policy": "parent",
+                "averagePlacement": 3.5,
+                "wins": 4
+              },
+              {
+                "policy": "bank-xp",
+                "averagePlacement": 3.75,
+                "wins": 0
+              },
+              {
+                "policy": "bank-search",
+                "averagePlacement": 4,
+                "wins": 2
+              },
+              {
+                "policy": "items-and-xp",
+                "averagePlacement": 4.333333333333333,
+                "wins": 1
+              },
+              {
+                "policy": "baseline",
+                "averagePlacement": 4.416666666666667,
+                "wins": 0
+              },
+              {
+                "policy": "roll-cheap",
+                "averagePlacement": 4.833333333333333,
+                "wins": 3
+              },
+              {
+                "policy": "g0-m0",
+                "averagePlacement": 5.333333333333333,
+                "wins": 1
+              },
+              {
+                "policy": "stabilize",
+                "averagePlacement": 5.833333333333333,
+                "wins": 1
+              }
+            ]
+          },
+          {
+            "games": 12,
+            "seeds": [
+              16139,
+              16140,
+              16141,
+              16142,
+              16143,
+              16144,
+              16145,
+              16146,
+              16147,
+              16148,
+              16149,
+              16150
+            ],
+            "standings": [
+              {
+                "policy": "g1-m1",
+                "averagePlacement": 3.6666666666666665,
+                "wins": 4
+              },
+              {
+                "policy": "parent",
+                "averagePlacement": 4,
+                "wins": 1
+              },
+              {
+                "policy": "bank-search",
+                "averagePlacement": 4.166666666666667,
+                "wins": 2
+              },
+              {
+                "policy": "baseline",
+                "averagePlacement": 4.416666666666667,
+                "wins": 1
+              },
+              {
+                "policy": "g1-m3",
+                "averagePlacement": 4.5,
+                "wins": 1
+              },
+              {
+                "policy": "bank-xp",
+                "averagePlacement": 4.583333333333333,
+                "wins": 1
+              },
+              {
+                "policy": "g1-m2",
+                "averagePlacement": 5.166666666666667,
+                "wins": 1
+              },
+              {
+                "policy": "g1-m0",
+                "averagePlacement": 5.5,
+                "wins": 1
+              }
+            ]
+          },
+          {
+            "games": 12,
+            "seeds": [
+              16151,
+              16152,
+              16153,
+              16154,
+              16155,
+              16156,
+              16157,
+              16158,
+              16159,
+              16160,
+              16161,
+              16162
+            ],
+            "standings": [
+              {
+                "policy": "g2-m1",
+                "averagePlacement": 3.25,
+                "wins": 3
+              },
+              {
+                "policy": "parent",
+                "averagePlacement": 3.5,
+                "wins": 4
+              },
+              {
+                "policy": "baseline",
+                "averagePlacement": 4.416666666666667,
+                "wins": 1
+              },
+              {
+                "policy": "g2-m2",
+                "averagePlacement": 4.666666666666667,
+                "wins": 1
+              },
+              {
+                "policy": "g2-m3",
+                "averagePlacement": 4.75,
+                "wins": 1
+              },
+              {
+                "policy": "g2-m0",
+                "averagePlacement": 4.833333333333333,
+                "wins": 1
+              },
+              {
+                "policy": "g1-m1",
+                "averagePlacement": 5.25,
+                "wins": 1
+              },
+              {
+                "policy": "bank-search",
+                "averagePlacement": 5.333333333333333,
+                "wins": 0
+              }
+            ]
+          }
+        ],
+        "validationGames": 32,
+        "validation": [
+          {
+            "profile": {
+              "freeSpendUntil": 7,
+              "earlyReserve": 3,
+              "healthyReserve": 38,
+              "lateReserve": 0,
+              "healthToRollDown": 36,
+              "midRolls": 9,
+              "lateRolls": 26,
+              "levelPace": -2,
+              "levelNineStage": 24,
+              "xpReserve": 11,
+              "pairValue": 6,
+              "traitValue": 11,
+              "carryItems": 0,
+              "componentHoldUntil": 7,
+              "searchDepth": 0,
+              "carouselPreference": 0,
+              "saveForNine": 0
+            },
+            "seeds": [
+              1016127,
+              1016128,
+              1016129,
+              1016130,
+              1016131,
+              1016132,
+              1016133,
+              1016134
+            ],
+            "games": 16,
+            "placementScore": 0.57421875,
+            "comparison": "parent / baseline",
+            "averagePlacements": {
+              "parent": 4.203125,
+              "baseline": 4.796875
+            }
+          },
+          {
+            "profile": {
+              "freeSpendUntil": 7,
+              "earlyReserve": 11,
+              "healthyReserve": 38,
+              "lateReserve": 0,
+              "healthToRollDown": 28,
+              "midRolls": 9,
+              "lateRolls": 26,
+              "levelPace": -2,
+              "levelNineStage": 24,
+              "xpReserve": 11,
+              "pairValue": 3,
+              "traitValue": 9,
+              "carryItems": 0,
+              "componentHoldUntil": 7,
+              "searchDepth": 0,
+              "carouselPreference": 0,
+              "saveForNine": 1
+            },
+            "seeds": [
+              1016127,
+              1016128,
+              1016129,
+              1016130,
+              1016131,
+              1016132,
+              1016133,
+              1016134
+            ],
+            "games": 16,
+            "placementScore": 0.48046875,
+            "comparison": "baseline / g2-m1",
+            "averagePlacements": {
+              "baseline": 4.421875,
+              "g2-m1": 4.578125
+            }
+          }
+        ]
+      },
+      {
+        "name": "Roll-versus-level search versus first finalist",
+        "trainingGames": 0,
+        "generations": [],
+        "validationGames": 16,
+        "validation": [
+          {
+            "profile": {
+              "carouselPreference": 0,
+              "saveForNine": 0,
+              "economySearch": 1,
+              "freeSpendUntil": 7,
+              "earlyReserve": 3,
+              "healthyReserve": 38,
+              "lateReserve": 0,
+              "healthToRollDown": 36,
+              "midRolls": 9,
+              "lateRolls": 26,
+              "levelPace": -2,
+              "levelNineStage": 24,
+              "xpReserve": 11,
+              "pairValue": 6,
+              "traitValue": 11,
+              "carryItems": 0,
+              "componentHoldUntil": 7,
+              "searchDepth": 0
+            },
+            "seeds": [
+              1048119,
+              1048120,
+              1048121,
+              1048122,
+              1048123,
+              1048124,
+              1048125,
+              1048126
+            ],
+            "games": 16,
+            "placementScore": 0.53125,
+            "comparison": "challenger / incumbent",
+            "averagePlacements": {
+              "challenger": 4.375,
+              "incumbent": 4.625
+            }
+          }
+        ]
+      },
+      {
+        "name": "Roll-versus-level search on new paired seeds",
+        "trainingGames": 0,
+        "generations": [],
+        "validationGames": 48,
+        "validation": [
+          {
+            "profile": {
+              "carouselPreference": 0,
+              "saveForNine": 0,
+              "economySearch": 1,
+              "freeSpendUntil": 7,
+              "earlyReserve": 3,
+              "healthyReserve": 38,
+              "lateReserve": 0,
+              "healthToRollDown": 36,
+              "midRolls": 9,
+              "lateRolls": 26,
+              "levelPace": -2,
+              "levelNineStage": 24,
+              "xpReserve": 11,
+              "pairValue": 6,
+              "traitValue": 11,
+              "carryItems": 0,
+              "componentHoldUntil": 7,
+              "searchDepth": 0
+            },
+            "seeds": [
+              1059201,
+              1059202,
+              1059203,
+              1059204,
+              1059205,
+              1059206,
+              1059207,
+              1059208,
+              1059209,
+              1059210,
+              1059211,
+              1059212,
+              1059213,
+              1059214,
+              1059215,
+              1059216,
+              1059217,
+              1059218,
+              1059219,
+              1059220,
+              1059221,
+              1059222,
+              1059223,
+              1059224
+            ],
+            "games": 48,
+            "placementScore": 0.49609375,
+            "comparison": "incumbent / challenger",
+            "averagePlacements": {
+              "incumbent": 4.484375,
+              "challenger": 4.515625
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "humanBenchmark": {
+    "source": "20 held-out public human ranked finish lineups, 1100\u20131195 Elo",
+    "limitation": "Human final positions and elimination stages are unavailable. This is a comparison against reconstructed final boards, not a full-game Elo estimate.",
+    "tests": {
+      "baselineStage24": {
+        "expectedAtTarget": 0.5038217277017385,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "codex",
+        "policyCalls": [
+          {
+            "seed": 700,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6
+            }
+          },
+          {
+            "seed": 701,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 7
+            }
+          }
+        ],
+        "benchmarkEstimate": 588,
+        "score": 0.03068181818181818,
+        "samples": 440,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 24,
+            "samples": 440,
+            "score": 0.03068181818181818,
+            "referenceElo": 1147.3
+          }
+        ]
+      },
+      "firstFinalistStage24": {
+        "expectedAtTarget": 0.5038217277017395,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "codex",
+        "policyCalls": [
+          {
+            "seed": 700,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 6,
+              "22": 5
+            }
+          },
+          {
+            "seed": 701,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 4
+            }
+          }
+        ],
+        "benchmarkEstimate": 639,
+        "score": 0.040625,
+        "samples": 320,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 24,
+            "samples": 320,
+            "score": 0.040625,
+            "referenceElo": 1147.3
+          }
+        ]
+      },
+      "baselineStage24Repeat": {
+        "expectedAtTarget": 0.5038217277017388,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "codex",
+        "policyCalls": [
+          {
+            "seed": 704,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 5
+            }
+          },
+          {
+            "seed": 705,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 6,
+              "22": 6
+            }
+          },
+          {
+            "seed": 706,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6
+            }
+          },
+          {
+            "seed": 707,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6
+            }
+          }
+        ],
+        "benchmarkEstimate": 614,
+        "score": 0.03916666666666667,
+        "samples": 600,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 24,
+            "samples": 600,
+            "score": 0.03916666666666667,
+            "referenceElo": 1147.3
+          }
+        ]
+      },
+      "firstFinalistStage24Repeat": {
+        "expectedAtTarget": 0.5038217277017383,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "codex",
+        "policyCalls": [
+          {
+            "seed": 704,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6
+            }
+          },
+          {
+            "seed": 705,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 5
+            }
+          },
+          {
+            "seed": 706,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6
+            }
+          },
+          {
+            "seed": 707,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6
+            }
+          }
+        ],
+        "benchmarkEstimate": 656,
+        "score": 0.05197368421052632,
+        "samples": 760,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 24,
+            "samples": 760,
+            "score": 0.05197368421052632,
+            "referenceElo": 1147.3
+          }
+        ]
+      },
+      "wideFinalistStage24": {
+        "expectedAtTarget": 0.5038217277017386,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "codex",
+        "policyCalls": [
+          {
+            "seed": 700,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6
+            }
+          },
+          {
+            "seed": 701,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 7
+            }
+          }
+        ],
+        "benchmarkEstimate": 504,
+        "score": 0.015,
+        "samples": 400,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 24,
+            "samples": 400,
+            "score": 0.015,
+            "referenceElo": 1147.3
+          }
+        ]
+      },
+      "endgameFinalistStage24": {
+        "expectedAtTarget": 0.5038217277017395,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "codex",
+        "policyCalls": [
+          {
+            "seed": 700,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6
+            }
+          },
+          {
+            "seed": 701,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 5
+            }
+          }
+        ],
+        "benchmarkEstimate": 534,
+        "score": 0.0171875,
+        "samples": 320,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 24,
+            "samples": 320,
+            "score": 0.0171875,
+            "referenceElo": 1147.3
+          }
+        ]
+      },
+      "rollVersusLevelStage24": {
+        "expectedAtTarget": 0.5038217277017382,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "codex",
+        "policyCalls": [
+          {
+            "seed": 700,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 7
+            }
+          },
+          {
+            "seed": 701,
+            "codexStages": [
+              1,
+              5,
+              10,
+              15,
+              20
+            ],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6
+            }
+          }
+        ],
+        "benchmarkEstimate": 551,
+        "score": 0.0225,
+        "samples": 400,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 24,
+            "samples": 400,
+            "score": 0.0225,
+            "referenceElo": 1147.3
+          }
+        ]
+      },
+      "baselineStage28Local": {
+        "expectedAtTarget": 0.5038217277017377,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "local",
+        "policyCalls": [
+          {
+            "seed": 740,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 7
+            }
+          },
+          {
+            "seed": 741,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6,
+              "27": 3
+            }
+          },
+          {
+            "seed": 742,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 6,
+              "22": 6,
+              "27": 3
+            }
+          },
+          {
+            "seed": 743,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 5,
+              "27": 2
+            }
+          },
+          {
+            "seed": 744,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 5,
+              "27": 3
+            }
+          },
+          {
+            "seed": 745,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6,
+              "27": 3
+            }
+          },
+          {
+            "seed": 746,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 7,
+              "27": 4
+            }
+          },
+          {
+            "seed": 747,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 7,
+              "27": 3
+            }
+          }
+        ],
+        "benchmarkEstimate": 827,
+        "score": 0.135,
+        "samples": 800,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 28,
+            "samples": 800,
+            "score": 0.135,
+            "referenceElo": 1147.3
+          }
+        ]
+      },
+      "firstFinalistStage28Local": {
+        "expectedAtTarget": 0.503821727701738,
+        "target": 1150,
+        "referenceSet": "finish-history",
+        "humanBoards": 20,
+        "policy": "local",
+        "policyCalls": [
+          {
+            "seed": 740,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 5,
+              "27": 2
+            }
+          },
+          {
+            "seed": 741,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 6,
+              "22": 6,
+              "27": 3
+            }
+          },
+          {
+            "seed": 742,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 6,
+              "27": 4
+            }
+          },
+          {
+            "seed": 743,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 7,
+              "27": 2
+            }
+          },
+          {
+            "seed": 744,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 7,
+              "27": 3
+            }
+          },
+          {
+            "seed": 745,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 7,
+              "27": 3
+            }
+          },
+          {
+            "seed": 746,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 5,
+              "27": 2
+            }
+          },
+          {
+            "seed": 747,
+            "codexStages": [],
+            "fallbackStages": [],
+            "townClaims": {
+              "0": 7,
+              "4": 7,
+              "10": 7,
+              "12": 7,
+              "17": 7,
+              "20": 7,
+              "22": 5,
+              "27": 4
+            }
+          }
+        ],
+        "benchmarkEstimate": 780,
+        "score": 0.10568181818181818,
+        "samples": 880,
+        "reference": "Public human ranked end-of-game lineups with reconstructed positioning",
+        "referenceElo": 1147.3,
+        "referenceRange": [
+          1100,
+          1195
+        ],
+        "byStage": [
+          {
+            "stage": 28,
+            "samples": 880,
+            "score": 0.10568181818181818,
+            "referenceElo": 1147.3
+          }
+        ]
+      }
+    },
+    "matchedSeedComparison": {
+      "seeds": [
+        700,
+        701,
+        704,
+        705,
+        706,
+        707
+      ],
+      "baseline": {
+        "trials": 1040,
+        "combatScore": 0.035576923076923075
+      },
+      "firstTrainedCheckpoint": {
+        "trials": 1080,
+        "combatScore": 0.04861111111111111
+      },
+      "repeatNote": "The endgame league selected the same checkpoint as the initial league. Its additional two-lobby repeat scored 1.72%, illustrating Codex plan variation across runs."
+    }
+  },
+  "lowerRatedHeldOutReplay": {
+    "baseline": {
+      "expectedAtTarget": 0.7722210301754412,
+      "target": 1150,
+      "referenceSet": "holdout",
+      "humanBoards": 8,
+      "policy": "local",
+      "policyCalls": [
+        {
+          "seed": 500,
+          "codexStages": [],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 6,
+            "22": 6
+          }
+        },
+        {
+          "seed": 501,
+          "codexStages": [],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 5
+          }
+        },
+        {
+          "seed": 502,
+          "codexStages": [],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 6,
+            "22": 6
+          }
+        }
+      ],
+      "benchmarkEstimate": 817,
+      "score": 0.3323170731707317,
+      "samples": 328,
+      "reference": "Human ladder boards from local replays",
+      "referenceElo": 936.3170731707318,
+      "referenceRange": [
+        908,
+        983
+      ],
+      "byStage": [
+        {
+          "stage": 6,
+          "samples": 84,
+          "score": 0.20238095238095238,
+          "referenceElo": 945.5
+        },
+        {
+          "stage": 10,
+          "samples": 84,
+          "score": 0.44642857142857145,
+          "referenceElo": 920.5
+        },
+        {
+          "stage": 15,
+          "samples": 84,
+          "score": 0.31547619047619047,
+          "referenceElo": 945.5
+        },
+        {
+          "stage": 20,
+          "samples": 76,
+          "score": 0.3684210526315789,
+          "referenceElo": 933.5
+        }
+      ]
+    },
+    "trained": {
+      "expectedAtTarget": 0.7722620082556021,
+      "target": 1150,
+      "referenceSet": "holdout",
+      "humanBoards": 8,
+      "policy": "local",
+      "policyCalls": [
+        {
+          "seed": 500,
+          "codexStages": [],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 7
+          }
+        },
+        {
+          "seed": 501,
+          "codexStages": [],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 7,
+            "22": 5
+          }
+        },
+        {
+          "seed": 502,
+          "codexStages": [],
+          "fallbackStages": [],
+          "townClaims": {
+            "0": 7,
+            "4": 7,
+            "10": 7,
+            "12": 7,
+            "17": 7,
+            "20": 6,
+            "22": 6
+          }
+        }
+      ],
+      "benchmarkEstimate": 922,
+      "score": 0.4789156626506024,
+      "samples": 332,
+      "reference": "Human ladder boards from local replays",
+      "referenceElo": 936.2831325301205,
+      "referenceRange": [
+        908,
+        983
+      ],
+      "byStage": [
+        {
+          "stage": 6,
+          "samples": 84,
+          "score": 0.5238095238095238,
+          "referenceElo": 945.5
+        },
+        {
+          "stage": 10,
+          "samples": 84,
+          "score": 0.5595238095238095,
+          "referenceElo": 920.5
+        },
+        {
+          "stage": 15,
+          "samples": 84,
+          "score": 0.4107142857142857,
+          "referenceElo": 945.5
+        },
+        {
+          "stage": 20,
+          "samples": 80,
+          "score": 0.41875,
+          "referenceElo": 933.5
+        }
+      ]
+    }
+  },
+  "practice": {
+    "profileChanged": false,
+    "completedGames": 0,
+    "reason": "The trained checkpoint improved the lower-rated replay sample and remained well below the target on human finish lineups. The optional searches did not pass the wider validation."
+  },
+  "verification": {
+    "fullMatchServerSmoke": "Passed with the trained checkpoint and seven opponents.",
+    "parallelCalibration": "Completed comparison seeds with Codex plans and no fallbacks.",
+    "repositoryTypecheck": "Pre-existing upstream asset and room type errors remain."
+  }
+}

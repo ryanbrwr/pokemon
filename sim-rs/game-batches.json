@@ -1,0 +1,115 @@
+{
+  "doc": "Work breakdown for the Rust whole-game port (sim-rs/GAME.md section 7). Sizes are upstream bytes the batch must port: 'reachedBytes' = bytes of upstream functions self-play executed (game-parity-survey.json, named functions; anonymous closures are inside them), 'scopeBytes' = everything the batch owns including unreached branches that the same functions contain. 'selfMs' = CPU self time of those upstream functions in the 10-game survey (563 s busy CPU across 3+5 processes). Every batch owns whole files; framework files are frozen (integrator).",
+  "framework": {
+    "owner": "integrator",
+    "files": ["src/game/mod.rs", "src/game/state.rs", "src/game/enums.rs", "src/game/clock.rs", "src/game/lockstep.rs", "src/game/commands/mod.rs", "src/game/io/decision.rs", "src/game/tests.rs"],
+    "status": "implemented (clock, lockstep swap, dispatcher, decision-log parser/applier); lockstep verified bit-identical to the standalone runner on 4148/4148 parity cases"
+  },
+  "batches": [
+    {
+      "id": "shop",
+      "title": "Shop, pool, precomputed lists, game data export",
+      "files": ["src/game/shop.rs", "src/game/precomputed.rs", "src/game/data.rs", "parity/export-game-data.ts (new)", "data/game.json (generated)"],
+      "upstream": ["models/shop.ts", "models/precomputed/*.ts", "config/game/*.ts (constants: StageDuration, ExpTable, PoolSize, RarityProbabilityPerLevel, carousel/additional-pick stages, prices, SHOP_SIZE, ...)", "types/enum/Pokemon.ts:isRegionalVariant/PkmDuos/PkmRegionalVariants"],
+      "reachedBytes": 24979, "scopeBytes": 45000, "selfMs": 7712,
+      "depends": [],
+      "order": 1,
+      "notes": "Hottest non-combat code (getRandomPokemonFromPool / filterCandidates / getPokemonData = 7.7 s self). Do data/game.json FIRST: every other batch reads it. Pools are Vec<Pkm> with upstream index order (pickRandomIn on the candidate array)."
+    },
+    {
+      "id": "room",
+      "title": "Room creation, room methods, seats, snapshot + driver + bindings",
+      "files": ["src/game/room.rs", "src/game/utils.rs", "src/game/io/snapshot.rs", "src/game/driver.rs", "node/src (new fns later)", "cabi/src (new fns later)"],
+      "upstream": ["rooms/game-room.ts (onCreate, spawnOnBench, checkEvolutionsAfter*, getTeamSize, pickChoice, computeRoundDamage, rankPlayers, pickGift)", "rooms/states/game-state.ts", "player.ts constructor (game half)", "full-match/room.ts TrainingRoom.onCreate seating", "utils/board.ts, utils/array.ts, utils/schemas.ts"],
+      "reachedBytes": 29021, "scopeBytes": 38000, "selfMs": 446,
+      "depends": ["shop (assignShop at seating)", "player"],
+      "order": 1,
+      "notes": "Owns the decision-log/snapshot contract with sim-rs/game-parity (format changes are coordinated, decision.rs itself is frozen). First milestone: room creation snapshot equal to the oracle (players, shops, rng/uuid counters)."
+    },
+    {
+      "id": "player",
+      "title": "Player economy and models",
+      "files": ["src/game/models/player.rs", "src/game/models/synergies.rs", "src/game/models/experience.rs", "src/game/models/effects.rs", "src/game/models/titles.rs", "src/game/models/customs.rs", "src/game/models/schema.rs"],
+      "upstream": ["models/colyseus-models/player.ts (minus what core ports: addMoney, updateSynergies + inventory updaters)", "models/colyseus-models/{synergies,experience-manager,pokemon-customs,history-item,player-choice,wanderer,game-stats}.ts", "models/effects.ts", "models/titles.ts", "utils/avatar.ts"],
+      "reachedBytes": 46582, "scopeBytes": 36000, "selfMs": 989,
+      "depends": ["shop (updateRegionalPool uses pools)"],
+      "order": 1,
+      "notes": "Reuse core src/models/player.rs (update_synergies covers ~12 KB of player.ts). Materialize wand PlayerChoice objects after core update_synergies (core request R8)."
+    },
+    {
+      "id": "phase",
+      "title": "Phase machine, fight rounds, income, death, end game",
+      "files": ["src/game/commands/update.rs", "src/game/fight.rs"],
+      "upstream": ["game-commands.ts OnUpdateCommand / OnUpdatePhaseCommand and all phase helpers (lines 1160-2449)", "core/simulation.ts onFinish (game half) + stop"],
+      "reachedBytes": 34662, "scopeBytes": 42000, "selfMs": 258,
+      "depends": ["room", "player", "shop", "matchmaking (selectMatchups, PvE boards)", "core R1/R3 for in-fight room callbacks"],
+      "order": 2,
+      "notes": "on_update / on_update_phase are already ported (reference). initializeFightingPhase must set state.time before constructing fights (the lockstep test showed every fight diverges otherwise: fight code reads room_time at construction). PvP simulation.start() runs from a 2500 ms game-clock timer."
+    },
+    {
+      "id": "actions",
+      "title": "Player-action commands",
+      "files": ["src/game/commands/actions.rs"],
+      "upstream": ["game-commands.ts lines 155-1130 + onPokemonChangePosition (2450+): buy, remove, catch, drag-drop pokemon/item/combine, switch, sell, use item, reroll, lock, level up, pick berry"],
+      "reachedBytes": 23730, "scopeBytes": 30000, "selfMs": 119,
+      "depends": ["shop", "player", "evolution", "pokemon (OnItemDropped / OnChangePosition effects)"],
+      "order": 2,
+      "notes": "Mostly validation + state edits; drag-drop item (OnDragDropItemCommand, ~11 KB) is the big one (item recipes, flower pots, berry trees, consumables)."
+    },
+    {
+      "id": "evolution",
+      "title": "Evolution manager, handlers, per-class acquire/sell hooks",
+      "files": ["src/game/evolution/manager.rs", "src/game/evolution/handlers.rs", "src/game/pokemon/hooks.rs", "src/game/pokemon/mod.rs"],
+      "upstream": ["core/evolution-logic/*.ts (all 7 handlers + hatch-time)", "pokemon.ts base getters/addItems/removeItems", "pokemon.ts per-class onAcquired (52), afterSell (27), onItemRemoved (2), divergentEvolution (33)"],
+      "reachedBytes": 11656, "scopeBytes": 40000, "selfMs": 161,
+      "depends": ["player"],
+      "order": 1,
+      "notes": "Count evolution (3-merge) is the common path (canEvolveIfGettingOne 128k calls). data/unit-hooks.json already says which classes override which hook."
+    },
+    {
+      "id": "pokemon",
+      "title": "Factory, alt forms, regions, game-time item/passive effects",
+      "files": ["src/game/pokemon/factory.rs", "src/game/pokemon/regions.rs", "src/game/pokemon/effects.rs"],
+      "upstream": ["models/pokemon-factory.ts (createPokemonFromName custom, getPokemonBaseline, isSameFamily)", "config/game/pokemons.ts (getAltFormForPlayer, getBaseAltForm)", "pokemon.ts isInRegion x107 (22 KB; export a truth table)", "core/effects/{items,passives,synergies}.ts game-time entries: OnStageStart / OnItemDropped / OnChangePosition / OnEvolution / OnSpotlightChange / OnGroundDigging (52 entries, ~28 KB)"],
+      "reachedBytes": 33337, "scopeBytes": 50000, "selfMs": 1358,
+      "depends": ["player"],
+      "order": 2,
+      "notes": "getPokemonBaseline is called 15M times (switch; make it a table). The combat effect registries keep these entries inert; port them here, never in src/effects."
+    },
+    {
+      "id": "matchmaking",
+      "title": "Matchmaking, PvE stages, side systems",
+      "files": ["src/game/matchmaking.rs", "src/game/pve.rs", "src/game/side/bots.rs", "src/game/side/eggs.rs", "src/game/side/flower_pots.rs", "src/game/side/scribbles.rs"],
+      "upstream": ["core/matchmaking.ts", "models/pve-stages.ts", "PokemonFactory.makePveBoard", "core/{eggs,flower-pots,buried-items,scribbles,bot-manager,bot-logic}.ts"],
+      "reachedBytes": 12814, "scopeBytes": 32000, "selfMs": 652,
+      "depends": ["shop (data)"],
+      "order": 1,
+      "notes": "completeMatchupCombination is recursive and hot (843k calls); keep iteration and sort order exact. Dojo/expeditions/town-encounter rewards are not reached in self-play: stub with markers."
+    },
+    {
+      "id": "town",
+      "title": "Town mini-game (carousels, portals, avatars)",
+      "files": ["src/game/mini_game/mod.rs"],
+      "upstream": ["core/mini-game.ts", "models/colyseus-models/{pokemon-avatar,floating-item,portal}.ts", "config town encounters"],
+      "reachedBytes": 30524, "scopeBytes": 36000, "selfMs": 774,
+      "depends": ["matter", "player", "shop (portal propositions)"],
+      "order": 2,
+      "notes": "Event handlers are TownEvents (EngineEvents impl) called from matter::engine::update at the upstream trigger points."
+    },
+    {
+      "id": "matter",
+      "title": "matter-js 0.20.0 subset (bit-exact)",
+      "files": ["src/game/mini_game/matter/*.rs"],
+      "upstream": ["node_modules/matter-js/build/matter.js: Common, Vector, Vertices, Bounds, Axes, Body, Bodies, Composite, Constraint, Detector, Collision, Pair, Pairs, Contact, Resolver, Sleeping, Engine (96 functions reached)"],
+      "reachedBytes": 82257, "scopeBytes": 82257, "selfMs": 6464,
+      "depends": [],
+      "order": 1,
+      "notes": "Bytes include JSDoc comments (code is ~40%). Independent of everything; test against a node harness that steps a matter engine with recorded inputs. Common._nextId / Common._seed are process-global upstream (see GAME.md 5.4)."
+    }
+  ],
+  "suggestedWaves": [
+    {"wave": 1, "batches": ["shop", "room", "player", "evolution", "matchmaking", "matter"], "goal": "data export; lobby creation + first PICK phase snapshots equal; matter engine unit parity"},
+    {"wave": 2, "batches": ["phase", "actions", "pokemon", "town"], "goal": "full rounds: PvE 1-3, first carousel, PvP rounds through the lockstep fights; then whole games"}
+  ],
+  "coreRequests": "GAME.md section 3.3 (R1-R8); none blocks wave 1"
+}

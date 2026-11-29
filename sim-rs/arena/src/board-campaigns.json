@@ -1,0 +1,270 @@
+{
+  "item-effects": {
+    "seed": 2900000001,
+    "bands": {
+      "replays": [
+        "replay-boards.json",
+        "unused"
+      ]
+    }
+  },
+  "item-effects-v5": {
+    "seed": 3700000001,
+    "bands": {
+      "replays": [
+        "replay-boards.json",
+        "unused"
+      ]
+    }
+  },
+  "unit-effects": {
+    "seed": 3400000001,
+    "bands": {
+      "replays": [
+        "replay-boards.json",
+        "unused"
+      ]
+    }
+  },
+  "unit-effects-v5": {
+    "seed": 3800000001,
+    "bands": {
+      "replays": [
+        "replay-boards.json",
+        "unused"
+      ]
+    }
+  },
+  "item-study": {
+    "seed": 2700000001,
+    "bands": {
+      "replays": [
+        "replay-boards.json",
+        "unused"
+      ]
+    }
+  },
+  "board-profile": {
+    "seed": 2200000001,
+    "stats": [
+      "level",
+      "field",
+      "stars",
+      "completedItems",
+      "maxItems",
+      "threeItemUnits",
+      "unitsWithItems",
+      "legendary",
+      "tiers"
+    ]
+  },
+  "gap": {
+    "seed": 2000000001,
+    "arms": {
+      "gold1": [
+        "craft.json",
+        [
+          "--oracle-gold=1"
+        ],
+        512
+      ],
+      "gold2": [
+        "craft.json",
+        [
+          "--oracle-gold=2"
+        ],
+        512
+      ],
+      "gold4": [
+        "craft.json",
+        [
+          "--oracle-gold=4"
+        ],
+        512
+      ],
+      "gold8": [
+        "craft.json",
+        [
+          "--oracle-gold=8"
+        ],
+        512
+      ],
+      "craft-v2": [
+        "craft-v2.json",
+        [],
+        1024
+      ]
+    },
+    "fields": [
+      "score",
+      "level",
+      "stars",
+      "completedItems",
+      "field",
+      "legendary",
+      "tiers",
+      "life"
+    ]
+  },
+  "vertical": {
+    "seed": 2300000001,
+    "arms": {
+      "vertical": [
+        "vertical.json",
+        [],
+        1024
+      ],
+      "vertical-traits15": [
+        "vertical-traits.json",
+        [],
+        1024
+      ],
+      "v2-vertical": [
+        "v2-vertical.json",
+        [],
+        1024
+      ]
+    },
+    "fields": [
+      "score",
+      "level",
+      "stars",
+      "completedItems",
+      "field",
+      "legendary",
+      "tiers",
+      "deepTraits",
+      "life"
+    ]
+  },
+  "final-brackets": {
+    "seed": 2500000001,
+    "bands": {
+      "1400-1449": [
+        "training.json",
+        "1400,1450"
+      ],
+      "1100-1195": [
+        "low-band.json",
+        "1100,1200"
+      ]
+    }
+  },
+  "ladder": {
+    "prices": {
+      "gold1": [
+        "--oracle-gold=1"
+      ],
+      "gold2": [
+        "--oracle-gold=2"
+      ],
+      "gold4": [
+        "--oracle-gold=4"
+      ],
+      "gold2-early": [
+        "--oracle-gold=2",
+        "--oracle-through=9"
+      ],
+      "gold2-mid": [
+        "--oracle-gold=2",
+        "--oracle-from=10",
+        "--oracle-through=19"
+      ],
+      "gold2-late": [
+        "--oracle-gold=2",
+        "--oracle-from=20"
+      ],
+      "life10": [
+        "--oracle-life=10"
+      ],
+      "items3": [
+        "--oracle-items=1"
+      ],
+      "level-at-10": [
+        "--oracle-level-stage=10"
+      ]
+    },
+    "tunable": {
+      "freeSpendUntil": [
+        4,
+        8
+      ],
+      "earlyReserve": [
+        0,
+        24
+      ],
+      "healthyReserve": [
+        18,
+        50
+      ],
+      "lateReserve": [
+        0,
+        46
+      ],
+      "healthToRollDown": [
+        24,
+        58
+      ],
+      "midRolls": [
+        2,
+        13
+      ],
+      "lateRolls": [
+        7,
+        27
+      ],
+      "levelPace": [
+        -2,
+        2
+      ],
+      "levelNineStage": [
+        21,
+        28
+      ],
+      "xpReserve": [
+        0,
+        20
+      ],
+      "pairValue": [
+        3,
+        20
+      ],
+      "traitValue": [
+        3,
+        15
+      ],
+      "carryItems": [
+        0,
+        7
+      ],
+      "componentHoldUntil": [
+        2,
+        8
+      ],
+      "saveForNine": [
+        0,
+        1
+      ],
+      "lateBank": [
+        0,
+        3
+      ],
+      "lateMarket": [
+        0,
+        2
+      ],
+      "marketDiscipline": [
+        0,
+        2
+      ],
+      "tempoRepair": [
+        0,
+        1
+      ],
+      "inspectShopBeforeRolling": [
+        0,
+        1
+      ]
+    }
+  }
+}

@@ -1,0 +1,352 @@
+{
+ "baseline": "craft-v11.json",
+ "baselineSha256": "73d066c4283743928cfd9471ab7610d9c8ba69876a2f174699f3af21eb98440d",
+ "previous": "craft-v10.json",
+ "previousSha256": "be89563207c8ad06257c1ea320ce97aa8bb4818f7ced4589873fcfdd3a364eff",
+ "adopted": "2026-11-26",
+ "use": "Opponent and teacher for new experiments. practice-policy.json stays in place so earlier reports and the protected Wave 122 benchmark still verify.",
+ "changesFromPrevious": {
+  "lateDraft": [
+   0,
+   1
+  ],
+  "traitWeightGround": [
+   0,
+   117
+  ],
+  "carryItems": [
+   0,
+   1
+  ],
+  "midRolls": [
+   7,
+   2
+  ],
+  "traitWeightFossil": [
+   33,
+   163
+  ],
+  "xpReserve": [
+   15,
+   18
+  ],
+  "earlyReserve": [
+   5,
+   9
+  ]
+ },
+ "requires": "full-match/benchmark/item-effects.json and unit-effects-3.json, the measured tables the policy reads. The trait table is compiled into the Rust policy (TRAIT_TABLE in sim-rs/src/policy/scoring.rs).",
+ "evidence": {
+  "freshSealedSeeds": {
+   "firstSeed": 301000100001,
+   "games": 8192,
+   "scoreVsPrevious": 0.521484375,
+   "interval95": [
+    0.5168989181518555,
+    0.5261310577392578
+   ],
+   "tool": "rl.craft_loop confirm cycle 1"
+  },
+  "note": "Found and adopted by rl.craft_loop (search craft-search-v10)."
+ },
+ "history": [
+  {
+   "baseline": "craft-v10.json",
+   "baselineSha256": "be89563207c8ad06257c1ea320ce97aa8bb4818f7ced4589873fcfdd3a364eff",
+   "previous": "craft-v9.json",
+   "previousSha256": "5279ddd8714c5e1d5a67a4b467c4c5a3a48028e484e619bbf66351ad661d469c",
+   "adopted": "2026-11-25",
+   "use": "Opponent and teacher for new experiments. practice-policy.json stays in place so earlier reports and the protected Wave 122 benchmark still verify.",
+   "changesFromPrevious": {
+    "traitTable": [
+     0,
+     3
+    ]
+   },
+   "requires": "full-match/benchmark/item-effects.json and unit-effects-3.json, the measured tables the policy reads. The trait table is compiled into the Rust policy (TRAIT_TABLE in sim-rs/src/policy/scoring.rs).",
+   "evidence": {
+    "freshSealedSeeds": {
+     "firstSeed": 9300000001,
+     "games": 4096,
+     "scoreVsPrevious": 0.609649658203125,
+     "interval95": [
+      0.6033477783203125,
+      0.6159214019775391
+     ],
+     "tool": "pac-arena arena --name confirm-v10-candidate"
+    },
+    "note": "Trait weights measured by trait-arms-v9 (one arm per trait, 1,024 games each, placement against v9). Strength chosen on trait-table-v9 (fresh seeds), confirmed on a third set of seeds.",
+    "pool": {
+     "vsCraftV6": {
+      "v9": 0.5509,
+      "v10": 0.6712
+     },
+     "vsOriginalCraft": {
+      "v9": 0.816,
+      "v10": 0.8708
+     }
+    },
+    "benchmark1450Finals": {
+     "boards": 78,
+     "file": ".full-build/experiments/elite-boards.json",
+     "note": "Readout only. Final boards of 1450+ rated players with reconstructed positions, fought at stages 24, 26 and 28.",
+     "v9": {
+      "24": 0.062,
+      "26": 0.099,
+      "28": 0.159
+     },
+     "v10": {
+      "24": 0.081,
+      "26": 0.131,
+      "28": 0.189
+     }
+    }
+   }
+  },
+  {
+   "baseline": "craft-v9.json",
+   "baselineSha256": "5279ddd8714c5e1d5a67a4b467c4c5a3a48028e484e619bbf66351ad661d469c",
+   "previous": "craft-v8.json",
+   "previousSha256": "19dd7789a8fa98a1e50e37e88e1f2e83826377b37e41589a7cf45fb39b7ed1fb",
+   "adopted": "2026-11-25",
+   "use": "Opponent and teacher for new experiments. practice-policy.json stays in place so earlier reports and the protected Wave 122 benchmark still verify.",
+   "changesFromPrevious": {
+    "midRolls": [
+     13,
+     7
+    ],
+    "traitDepth": [
+     3,
+     2
+    ],
+    "pairValue": [
+     6,
+     19
+    ],
+    "traitValue": [
+     15,
+     18
+    ],
+    "componentHoldUntil": [
+     8,
+     6
+    ],
+    "lineupProgression": [
+     0,
+     1
+    ],
+    "earlyReserve": [
+     3,
+     5
+    ],
+    "tempoRepair": [
+     0,
+     1
+    ],
+    "xpReserve": [
+     11,
+     15
+    ]
+   },
+   "requires": "full-match/benchmark/item-effects.json and unit-effects-3.json, the measured tables the policy reads.",
+   "evidence": {
+    "freshSealedSeeds": {
+     "firstSeed": 4888000001,
+     "games": 4096,
+     "scoreVsPrevious": 0.5071258544921875,
+     "interval95": [
+      0.5009609222412109,
+      0.5134738922119141
+     ],
+     "tool": "pac-arena arena --name confirm-v9-candidate"
+    },
+    "note": "Found by rl.search (craft-search-v8, 10 generations). The margin is small; the search's own estimates were about four times larger.",
+    "lateFightRateStage26": {
+     "v8": 0.355,
+     "v9": 0.367
+    }
+   }
+  },
+  {
+   "baseline": "craft-v8.json",
+   "baselineSha256": "19dd7789a8fa98a1e50e37e88e1f2e83826377b37e41589a7cf45fb39b7ed1fb",
+   "previous": "craft-v7.json",
+   "previousSha256": "55a7963297387b0cc8d4a9265aa469079af9ad09c09f678dc819480e443abf0c",
+   "adopted": "2026-11-25",
+   "use": "Opponent and teacher for new experiments. practice-policy.json stays in place so earlier reports and the protected Wave 122 benchmark still verify.",
+   "changesFromPrevious": {
+    "healthyReserve": [
+     38,
+     18
+    ],
+    "traitValue": [
+     11,
+     15
+    ],
+    "healthToRollDown": [
+     36,
+     44
+    ],
+    "midRolls": [
+     9,
+     13
+    ]
+   },
+   "requires": "full-match/benchmark/item-effects.json and unit-effects-3.json, the measured tables the policy reads.",
+   "evidence": {
+    "freshSealedSeeds": {
+     "firstSeed": 4666000001,
+     "games": 4096,
+     "scoreVsPrevious": 0.5318145751953125,
+     "interval95": [
+      0.5257106781005859,
+      0.5380558013916016
+     ],
+     "tool": "pac-arena arena --name confirm-v8-candidate"
+    },
+    "developmentPairedDifferenceVsPrevious": 0.0343,
+    "developmentExperiment": "v7-reserve18 (2,048 games per arm), v7-reserve-low"
+   }
+  },
+  {
+   "baseline": "craft-v7.json",
+   "baselineSha256": "55a7963297387b0cc8d4a9265aa469079af9ad09c09f678dc819480e443abf0c",
+   "previous": "craft-v6.json",
+   "previousSha256": "921130ce15ec8eacf66a03eec87ec2daafa9c87997f8f4747b17708a16d1e809",
+   "adopted": "2026-11-25",
+   "use": "Opponent and teacher for new experiments. practice-policy.json stays in place so earlier reports and the protected Wave 122 benchmark still verify.",
+   "changesFromPrevious": {
+    "traitDepth": [
+     0,
+     3
+    ]
+   },
+   "requires": "full-match/benchmark/item-effects.json and unit-effects-3.json, the measured tables the policy reads.",
+   "evidence": {
+    "freshSealedSeeds": {
+     "firstSeed": 4555000001,
+     "games": 4096,
+     "scoreVsPrevious": 0.5152587890625,
+     "interval95": [
+      0.5102531433105468,
+      0.5201568603515625
+     ],
+     "tool": "pac-arena arena --name confirm-trait-depth-3"
+    },
+    "developmentPairedDifferenceVsPrevious": 0.0140380859375,
+    "report": "trait-depth-evaluation.json"
+   },
+   "limits": "Measured against Craft v4. Against real replay boards it is about level through stage 20 and still behind after."
+  },
+  {
+   "baseline": "craft-v6.json",
+   "evidence": {
+    "freshSealedSeeds": {
+     "firstSeed": 4444000001,
+     "games": 1024,
+     "scoreVsPrevious": 0.5313720703125,
+     "interval95": [
+      0.5189208984375,
+      0.543701171875
+     ],
+     "tool": "rl.arena confirm-craft-v6"
+    },
+    "developmentPairedDifferenceVsPrevious": 0.027
+   },
+   "changesFromPrevious": {
+    "unitRound": [
+     0,
+     2
+    ],
+    "unitTable": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "baseline": "craft-v5.json",
+   "evidence": {
+    "freshSealedSeeds": {
+     "firstSeed": 3666000001,
+     "games": 1024,
+     "scoreVsPrevious": 0.637451171875,
+     "interval95": [
+      0.624755859375,
+      0.64971923828125
+     ]
+    },
+    "developmentScoreVsPrevious": 0.6486
+   },
+   "changesFromPrevious": {
+    "unitTable": [
+     0,
+     2
+    ]
+   }
+  },
+  {
+   "baseline": "craft-v4.json",
+   "evidence": {
+    "freshSealedSeeds": {
+     "firstSeed": 3333000001,
+     "games": 1024,
+     "scoreVsPrevious": 0.57550048828125,
+     "interval95": [
+      0.5626220703125,
+      0.58782958984375
+     ]
+    },
+    "developmentScoreVsPrevious": 0.5633
+   },
+   "changesFromPrevious": {
+    "carouselPreference": [
+     0,
+     3
+    ],
+    "itemTable": [
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "baseline": "craft-v3.json",
+   "evidence": {
+    "sealedSelectionSeeds": {
+     "firstSeed": 1279149313,
+     "games": 512,
+     "scoreVsPrevious": 0.5556640625,
+     "interval95": [
+      0.538330078125,
+      0.5731201171875
+     ]
+    },
+    "developmentScoreVsPrevious": 0.5637,
+    "scoreVs1400to1449LineupsAtStage28": {
+     "baseline": 0.165,
+     "previous": 0.162,
+     "breakEven": 0.5
+    }
+   },
+   "changesFromPrevious": {
+    "combatLineup": [
+     0,
+     2
+    ],
+    "componentHoldUntil": [
+     7,
+     8
+    ],
+    "levelPace": [
+     -2,
+     -1
+    ],
+    "verticalPlan": [
+     0,
+     1
+    ]
+   }
+  }
+ ]
+}

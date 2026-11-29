@@ -1,3 +1,4 @@
+import { runNativeTrainer } from "./native-train"
 import { readFileSync } from "node:fs"
 import { fight } from "../engine"
 import type { Scenario, Side } from "../types"
@@ -63,4 +64,5 @@ function main() {
     fullLobbies: results.length, rows
   }))
 }
-main()
+if (process.env.PAC_FLEET_REFERENCE !== "1") runNativeTrainer("--final-rank-holdout", process.argv.slice(2))
+else main()

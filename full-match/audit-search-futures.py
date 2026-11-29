@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Retest a selected search action on future seeds unused for selecting it."""
 
+if __name__ == "__main__":
+    from native_fleet import dispatch_controller
+    dispatch_controller("audit-search-futures")
+
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256

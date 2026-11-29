@@ -1,0 +1,41 @@
+{
+  "policies": [
+    {
+      "name": "incumbent",
+      "captures": [
+        ".full-build/elite-anchor-holdout/incumbent-92511.json",
+        ".full-build/elite-anchor-holdout/incumbent-92512.json",
+        ".full-build/elite-anchor-holdout/incumbent-92513.json",
+        ".full-build/elite-anchor-holdout/incumbent-92514.json"
+      ]
+    },
+    {
+      "name": "two-swap",
+      "captures": [
+        ".full-build/elite-anchor-holdout/two-swap-92511.json",
+        ".full-build/elite-anchor-holdout/two-swap-92512.json",
+        ".full-build/elite-anchor-holdout/two-swap-92513.json",
+        ".full-build/elite-anchor-holdout/two-swap-92514.json"
+      ]
+    }
+  ],
+  "bands": [
+    {
+      "name": "1150",
+      "file": "full-match/benchmark/ranked-finish-lineups.json",
+      "min": 1100,
+      "max": 1195
+    },
+    {
+      "name": "1450–1495",
+      "file": "full-match/benchmark/elite-coach-lineups.json",
+      "min": 1450,
+      "max": 1495
+    }
+  ],
+  "stages": [
+    24,
+    28
+  ],
+  "seedReplicates": 3
+}

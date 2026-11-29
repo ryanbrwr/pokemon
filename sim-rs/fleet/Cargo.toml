@@ -1,0 +1,13 @@
+[package]
+name = "pac-fleet"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.10"
+serde = "1"
+ryu-js = "1.0"
+indexmap = "2"
+flate2 = "1.0.35"
+base64 = "0.22"

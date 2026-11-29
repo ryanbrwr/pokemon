@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+if [ "${PAC_FLEET_REFERENCE:-0}" != 1 ]; then
+  controller="${PAC_FLEET_BIN:-sim-rs/target/release/pac-fleet}"
+  if [ -x "$controller" ]; then exec "$controller" boat-validation "$@"; fi
+  exec cargo run --quiet --release --manifest-path sim-rs/fleet/Cargo.toml -- boat-validation "$@"
+fi
 mode=validation
 case "${1:-}" in
   --league) mode=league; shift ;;
@@ -39,6 +44,7 @@ trap 'rm -rf "$bundle"' EXIT HUP INT TERM
 
 mkdir -p "$bundle/full-match/benchmark"
 cp engine.ts preparation.ts replays.ts types.ts tsconfig.full.json setup.sh "$bundle/"
+cp full-match/benchmark/policy-schema.json "$bundle/full-match/benchmark/"
 cp full-match/*.ts full-match/coach.mjs full-match/run-native.sh full-match/validation-finish-manifest.mjs "$bundle/full-match/"
 if [ "$mode" != rl-train ]; then
   cp full-match/benchmark/trained-policy.json full-match/benchmark/elite-coach-lineups.json full-match/benchmark/ranked-finish-lineups.json "$bundle/full-match/benchmark/"
