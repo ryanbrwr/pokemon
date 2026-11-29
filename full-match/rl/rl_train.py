@@ -18,6 +18,7 @@ import copy
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -95,10 +96,10 @@ class RolloutBuffer:
         self.T = horizon
         self.B = num_envs
         self.global_obs = np.zeros((horizon, num_envs, cfg.global_dim), dtype=np.float32)
-        self.entities = np.zeros((horizon, num_envs, 128, cfg.entity_dim), dtype=np.float16)
+        self.entities = np.zeros((horizon, num_envs, 128, cfg.entity_dim), dtype=np.float32)
         self.entity_group = np.full((horizon, num_envs, 128), -1, dtype=np.int8)
         self.entity_count = np.zeros((horizon, num_envs), dtype=np.int16)
-        self.action_feats = np.zeros((horizon, num_envs, 384, cfg.action_feat_dim), dtype=np.float16)
+        self.action_feats = np.zeros((horizon, num_envs, 384, cfg.action_feat_dim), dtype=np.float32)
         self.action_kind = np.full((horizon, num_envs, 384), -1, dtype=np.int8)
         self.action_entity_idx = np.full((horizon, num_envs, 384), -1, dtype=np.int16)
         self.action_target_hex = np.full((horizon, num_envs, 384), -1, dtype=np.int8)
@@ -127,15 +128,17 @@ class RolloutBuffer:
         value: np.ndarray,
         move_capped: np.ndarray,
     ) -> None:
+        max_e = max(1, int(obs.entity_count.max()))
+        max_a = max(1, int(obs.action_count.max()))
         self.global_obs[t] = obs.global_obs
-        self.entities[t] = obs.entities.astype(np.float16, copy=False)
-        self.entity_group[t] = obs.entity_group.astype(np.int8, copy=False)
-        self.entity_count[t] = obs.entity_count.astype(np.int16, copy=False)
-        self.action_feats[t] = obs.action_feats.astype(np.float16, copy=False)
-        self.action_kind[t] = obs.action_kind.astype(np.int8, copy=False)
-        self.action_entity_idx[t] = obs.action_entity_idx.astype(np.int16, copy=False)
-        self.action_target_hex[t] = obs.action_target_hex.astype(np.int8, copy=False)
-        self.action_count[t] = obs.action_count.astype(np.int16, copy=False)
+        self.entities[t, :, :max_e, :] = obs.entities[:, :max_e, :]
+        self.entity_group[t, :, :max_e] = obs.entity_group[:, :max_e]
+        self.entity_count[t] = obs.entity_count
+        self.action_feats[t, :, :max_a, :] = obs.action_feats[:, :max_a, :]
+        self.action_kind[t, :, :max_a] = obs.action_kind[:, :max_a]
+        self.action_entity_idx[t, :, :max_a] = obs.action_entity_idx[:, :max_a]
+        self.action_target_hex[t, :, :max_a] = obs.action_target_hex[:, :max_a]
+        self.action_count[t] = obs.action_count
         self.action[t] = act
         self.old_log_prob[t] = log_prob
         self.value[t] = value
@@ -286,10 +289,12 @@ def evaluate_policy(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Milestone 2: Online AlphaStar RL (PPO + UPGO + KL-to-BC).")
-    parser.add_argument("--init-checkpoint", type=str, required=True, help="Milestone 1 BC/DAgger checkpoint.")
+    parser.add_argument("--init-checkpoint", type=str, required=True, help="Checkpoint to load weights from (M1 BC or M2 resume).")
+    parser.add_argument("--bc-ref-checkpoint", type=str, default=None, help="Frozen BC reference for KL anchor (defaults to --init-checkpoint).")
+    parser.add_argument("--start-update", type=int, default=1, help="Starting update number when resuming.")
     parser.add_argument("--out-dir", type=str, default=".full-build/runpod-m2")
     parser.add_argument("--updates", type=int, default=200)
-    parser.add_argument("--envs", type=int, default=64, help="Total parallel envs (split 50/50 across opponents).")
+    parser.add_argument("--envs", type=int, default=128, help="Total parallel envs (split 50/50 across opponents).")
     parser.add_argument("--threads", type=int, default=32)
     parser.add_argument("--horizon", type=int, default=64, help="Rollout steps per env per update.")
     parser.add_argument("--ppo-epochs", type=int, default=3)
@@ -323,13 +328,20 @@ def main() -> None:
     model = EntityPolicy(cfg).to(device)
     model.load_state_dict(ckpt["model_state"])
 
-    bc_ref = copy.deepcopy(model).to(device).eval()
+    if args.bc_ref_checkpoint:
+        ref_ckpt = torch.load(args.bc_ref_checkpoint, map_location=device, weights_only=False)
+        bc_ref = EntityPolicy(ModelConfig.from_dict(ref_ckpt["config"])).to(device).eval()
+        bc_ref.load_state_dict(ref_ckpt["model_state"])
+    else:
+        bc_ref = copy.deepcopy(model).to(device).eval()
     for p in bc_ref.parameters():
         p.requires_grad_(False)
 
+    start_update = max(1, int(args.start_update))
+    remaining_updates = max(1, args.updates - start_update + 1)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
-        optimizer, T_max=args.updates, eta_min=args.lr * 0.1
+        optimizer, T_max=remaining_updates, eta_min=args.lr * 0.1
     )
     use_amp = device.type == "cuda"
     amp_dtype = torch.bfloat16 if use_amp else torch.float32
@@ -343,30 +355,43 @@ def main() -> None:
     print(
         f"Milestone 2 RL | params={count_parameters(model):,} device={device} amp={use_amp} "
         f"| envs={envs_a}({args.opponent_a})+{envs_b}({args.opponent_b}) threads={args.threads} "
-        f"| horizon={args.horizon} batch={args.horizon * args.envs:,} updates={args.updates} "
+        f"| horizon={args.horizon} batch={args.horizon * args.envs:,} updates={start_update}..{args.updates} "
         f"| lr={args.lr} kl={args.kl_coef} upgo={args.upgo_coef}"
     )
 
     recent_places_a: List[int] = []
     recent_places_b: List[int] = []
     best_eval_wr = -1.0
-    rng = np.random.default_rng(args.seed)
+    best_path = out_dir / "best_rl.pt"
+    if best_path.exists():
+        try:
+            prev_best = torch.load(best_path, map_location="cpu", weights_only=False)
+            if "eval_practice" in prev_best and "eval_craft" in prev_best:
+                best_eval_wr = 0.5 * (
+                    prev_best["eval_practice"]["winrate"] + prev_best["eval_craft"]["winrate"]
+                )
+        except Exception:
+            pass
+    rng = np.random.default_rng(args.seed + start_update)
     total_decisions = 0
     t_start = time.perf_counter()
+    step_pool = ThreadPoolExecutor(max_workers=2)
 
     with BatchEnv(
         envs_a, threads_a, opponent_policy=args.opponent_a, auto_reset=True, record_teacher=False
     ) as env_a, BatchEnv(
         envs_b, threads_b, opponent_policy=args.opponent_b, auto_reset=True, record_teacher=False
     ) as env_b:
-        obs_a = env_a.reset(np.arange(args.seed, args.seed + envs_a, dtype=np.int64))
-        obs_b = env_b.reset(np.arange(args.seed + 100000, args.seed + 100000 + envs_b, dtype=np.int64))
-        obs = merge_obs(obs_a, obs_b)
+        fa = step_pool.submit(env_a.reset, np.arange(args.seed, args.seed + envs_a, dtype=np.int64))
+        fb = step_pool.submit(
+            env_b.reset, np.arange(args.seed + 100000, args.seed + 100000 + envs_b, dtype=np.int64)
+        )
+        obs = merge_obs(fa.result(), fb.result())
         move_budget = np.zeros(args.envs, dtype=np.int32)
         last_stage = obs.stage.copy()
         env_arange = np.arange(args.envs)
 
-        for update in range(1, args.updates + 1):
+        for update in range(start_update, args.updates + 1):
             t_u0 = time.perf_counter()
             shape_scale = max(0.1, 1.0 - 0.9 * (update - 1) / max(1, args.updates - 1))
 
@@ -406,9 +431,9 @@ def main() -> None:
                     if args.max_moves_per_stage > 0:
                         move_budget[obs.action_kind[env_arange, act_np] == 5] += 1
 
-                    obs_a = env_a.step(act_np[:envs_a], steer_np[:envs_a])
-                    obs_b = env_b.step(act_np[envs_a:], steer_np[envs_a:])
-                    obs = merge_obs(obs_a, obs_b)
+                    fa = step_pool.submit(env_a.step, act_np[:envs_a], steer_np[:envs_a])
+                    fb = step_pool.submit(env_b.step, act_np[envs_a:], steer_np[envs_a:])
+                    obs = merge_obs(fa.result(), fb.result())
                     total_decisions += args.envs
 
                     fin_p, fin_idx = buf.store_outcome(t, obs, shape_scale)
@@ -563,14 +588,21 @@ def main() -> None:
 
             if update % args.eval_every == 0 or update == args.updates:
                 n_ev = args.final_eval_games if update == args.updates else args.eval_games
-                ev_p = evaluate_policy(
-                    model, device, args.opponent_a, n_ev, min(64, n_ev), args.threads,
-                    args.seed + 500000, args.max_moves_per_stage, greedy=True,
+                ev_envs = min(64, n_ev)
+                ev_threads_a = max(1, args.threads // 2)
+                ev_threads_b = max(1, args.threads - ev_threads_a)
+                fe_p = step_pool.submit(
+                    evaluate_policy,
+                    model, device, args.opponent_a, n_ev, ev_envs, ev_threads_a,
+                    args.seed + 500000, args.max_moves_per_stage, True,
                 )
-                ev_c = evaluate_policy(
-                    model, device, args.opponent_b, n_ev, min(64, n_ev), args.threads,
-                    args.seed + 600000, args.max_moves_per_stage, greedy=True,
+                fe_c = step_pool.submit(
+                    evaluate_policy,
+                    model, device, args.opponent_b, n_ev, ev_envs, ev_threads_b,
+                    args.seed + 600000, args.max_moves_per_stage, True,
                 )
+                ev_p = fe_p.result()
+                ev_c = fe_c.result()
                 avg_wr = 0.5 * (ev_p["winrate"] + ev_c["winrate"])
                 print(
                     f"[EVAL upd={update:03d} n={n_ev}] "
@@ -590,6 +622,7 @@ def main() -> None:
                     torch.save(save_payload, out_dir / "best_rl.pt")
                     print(f"  -> Saved new best_rl.pt (avg_wr={avg_wr*100:.1f}%)")
 
+    step_pool.shutdown(wait=False)
     total_min = (time.perf_counter() - t_start) / 60.0
     print(f"Milestone 2 complete in {total_min:.1f} min ({total_decisions:,} decisions) | best avg_wr={best_eval_wr*100:.1f}%")
 
