@@ -62,7 +62,8 @@ def load_rl_shard_to_device(shard_dir: Path, device: torch.device) -> Dict[str, 
     hidden_p = shard_dir / "hidden.npy"
     if hidden_p.exists():
         out["hidden"] = torch.from_numpy(np.load(hidden_p)).to(device)
-    out["advantages"] = out["advantages"].float()
+    adv = out["advantages"].float()
+    out["advantages"] = (adv - adv.mean()) / (adv.std(unbiased=False) + 1e-8)
     out["action_count_np"] = np.load(shard_dir / "action_count.npy")
     out["episode_id_np"] = np.load(shard_dir / "episode_id.npy")
     return out
@@ -98,15 +99,6 @@ def _sequence_batches(
         flat_idx = (init_idx[:, None] + offsets).reshape(-1)
         out.append((flat_idx, init_idx))
     return out
-
-
-def normalize_advantages_jointly(shards: List[Dict[str, torch.Tensor]]) -> None:
-    """Normalize advantages across all shards together so craft and self-play share one scale."""
-    all_adv = torch.cat([s["advantages"] for s in shards], dim=0)
-    mean = all_adv.mean()
-    std = all_adv.std(unbiased=False) + 1e-8
-    for s in shards:
-        s["advantages"] = (s["advantages"] - mean) / std
 
 
 def _csr_rows(
@@ -636,7 +628,6 @@ def main() -> None:
             roll = pending.result()
             t_wait = time.perf_counter() - t_w0
             shards = [load_rl_shard_to_device(d, device) for d in roll["dirs"]]
-            normalize_advantages_jointly(shards)
             for d in roll["dirs"]:
                 shutil.rmtree(d, ignore_errors=True)
             step_decisions = sum(int(s["action"].shape[0]) for s in shards)
