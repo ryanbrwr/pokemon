@@ -149,8 +149,8 @@ class RolloutBuffer:
     ) -> Tuple[List[int], List[int]]:
         term_r = np.where(next_obs.done == 1, next_obs.reward, 0.0).astype(np.float32)
         shaping = shape_scale * (
-            0.015 * np.clip(next_obs.round_hp_delta, -30.0, 30.0)
-            + 0.04 * next_obs.round_result.astype(np.float32)
+            0.003 * np.clip(next_obs.round_hp_delta, -30.0, 30.0)
+            + 0.01 * next_obs.round_result.astype(np.float32)
         )
         self.reward[t] = term_r + shaping.astype(np.float32)
         self.done[t] = next_obs.done.astype(np.float32)
@@ -294,15 +294,16 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=64, help="Rollout steps per env per update.")
     parser.add_argument("--ppo-epochs", type=int, default=3)
     parser.add_argument("--minibatch-size", type=int, default=512)
-    parser.add_argument("--lr", type=float, default=1.5e-4)
-    parser.add_argument("--gamma", type=float, default=0.995)
+    parser.add_argument("--lr", type=float, default=3e-5)
+    parser.add_argument("--gamma", type=float, default=0.999)
     parser.add_argument("--gae-lambda", type=float, default=0.95)
-    parser.add_argument("--clip-eps", type=float, default=0.2)
+    parser.add_argument("--clip-eps", type=float, default=0.15)
     parser.add_argument("--upgo-coef", type=float, default=0.25)
     parser.add_argument("--vf-coef", type=float, default=0.5)
-    parser.add_argument("--ent-coef", type=float, default=0.01)
-    parser.add_argument("--kl-coef", type=float, default=0.05, help="KL(pi_bc || pi) anchor weight.")
-    parser.add_argument("--temperature", type=float, default=0.85, help="Rollout sampling temperature.")
+    parser.add_argument("--ent-coef", type=float, default=0.001)
+    parser.add_argument("--kl-coef", type=float, default=0.25, help="KL(pi_bc || pi) anchor weight.")
+    parser.add_argument("--critic-warmup", type=int, default=15, help="Updates to train value/aux heads before actor.")
+    parser.add_argument("--temperature", type=float, default=0.7, help="Rollout sampling temperature.")
     parser.add_argument("--max-moves-per-stage", type=int, default=4)
     parser.add_argument("--opponent-a", type=str, default="practice-policy.json")
     parser.add_argument("--opponent-b", type=str, default="craft-v11.json")
@@ -520,14 +521,17 @@ def main() -> None:
                         cur_probs = F.softmax(jlp, dim=-1) * mb["action_mask"].float()
                         ent = -(cur_probs * jlp.clamp(min=-20.0)).sum(dim=-1).mean()
 
-                        loss = (
-                            pg_loss
-                            + args.upgo_coef * upgo_loss
-                            + args.vf_coef * vf_loss
-                            + aux_loss
-                            + args.kl_coef * kl
-                            - args.ent_coef * ent
-                        )
+                        if update <= args.critic_warmup:
+                            loss = args.vf_coef * vf_loss + aux_loss
+                        else:
+                            loss = (
+                                pg_loss
+                                + args.upgo_coef * upgo_loss
+                                + args.vf_coef * vf_loss
+                                + aux_loss
+                                + args.kl_coef * kl
+                                - args.ent_coef * ent
+                            )
 
                     optimizer.zero_grad(set_to_none=True)
                     loss.backward()
