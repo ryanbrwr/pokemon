@@ -44,7 +44,7 @@ echo "=== RunPod Milestone 2 (Pure-Rust Actors) | threads=$THREADS (cpu quota=$Q
   --selfplay-games "$SELFPLAY_GAMES" \
   --craft-games "$CRAFT_GAMES" \
   --threads "$THREADS" \
-  --ppo-epochs 2 \
+  --ppo-epochs "${PAC_EPOCHS:-2}" \
   --batch-size "${PAC_BATCH:-1024}" \
   --lr 6e-5 \
   --kl-start 0.12 \
