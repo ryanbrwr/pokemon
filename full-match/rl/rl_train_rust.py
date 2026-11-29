@@ -480,6 +480,7 @@ def main() -> None:
     parser.add_argument("--max-moves-per-stage", type=int, default=4)
     parser.add_argument("--stateless", action="store_true")
     parser.add_argument("--seq-len", type=int, default=1, help="Truncated BPTT sequence length for recurrent GRU training (use >1 without --stateless).")
+    parser.add_argument("--init-recurrent", action="store_true", help="Zero gru.weight_hh and bias update gate closed when warming up recurrent RL from a stateless checkpoint.")
     parser.add_argument("--eval-every", type=int, default=5)
     parser.add_argument("--eval-games", type=int, default=128)
     parser.add_argument("--seed", type=int, default=800001)
@@ -515,6 +516,12 @@ def main() -> None:
     cfg = ModelConfig.from_dict(init_ckpt["config"])
     model = EntityPolicy(cfg).to(device)
     model.load_state_dict(init_ckpt["model_state"])
+    if args.init_recurrent and resume_ckpt is None:
+        with torch.no_grad():
+            d = cfg.d_model
+            model.gru.weight_hh.zero_()
+            model.gru.bias_hh[d : 2 * d].fill_(-4.0)
+        print("Initialized GRU recurrence cleanly from stateless checkpoint (weight_hh=0, z_bias=-4.0)")
 
     ref_path = args.bc_ref_checkpoint or args.init_checkpoint
     ref_ckpt = torch.load(ref_path, map_location=device, weights_only=False)
