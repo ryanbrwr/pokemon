@@ -1,3 +1,4 @@
+import { runNativeTrainer } from "./native-train"
 import { fork } from "node:child_process"
 import { readFile, writeFile } from "node:fs/promises"
 import { fight } from "../engine"
@@ -167,4 +168,5 @@ async function main() {
 }
 
 if (process.argv[2] === "--worker") worker()
+else if (process.env.PAC_FLEET_REFERENCE !== "1") runNativeTrainer("--finish-sweep", process.argv.slice(2))
 else void main().catch(error => { console.error(error); process.exitCode = 1 })

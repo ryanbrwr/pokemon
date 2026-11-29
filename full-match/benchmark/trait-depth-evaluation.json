@@ -1,0 +1,85 @@
+{
+  "opponent": "craft-v6.json",
+  "opponentSha256": "921130ce15ec8eacf66a03eec87ec2daafa9c87997f8f4747b17708a16d1e809",
+  "development": {
+    "name": "trait-depth",
+    "gamesPerArm": 1024,
+    "firstSeed": 1650000001,
+    "lastSeed": 1650000512,
+    "scores": {
+      "v6": {
+        "mean": 0.5,
+        "low": 0.5,
+        "high": 0.5,
+        "n": 512
+      },
+      "depth-1": {
+        "mean": 0.511474609375,
+        "low": 0.50311279296875,
+        "high": 0.51971435546875,
+        "n": 512,
+        "difference": {
+          "mean": 0.011474609375,
+          "low": 0.00311279296875,
+          "high": 0.01971435546875,
+          "n": 512
+        }
+      },
+      "depth-2": {
+        "mean": 0.51092529296875,
+        "low": 0.50177001953125,
+        "high": 0.5199600219726562,
+        "n": 512,
+        "difference": {
+          "mean": 0.01092529296875,
+          "low": 0.00177001953125,
+          "high": 0.019960021972656228,
+          "n": 512
+        }
+      },
+      "depth-3": {
+        "mean": 0.5140380859375,
+        "low": 0.5045166015625,
+        "high": 0.5238037109375,
+        "n": 512,
+        "difference": {
+          "mean": 0.0140380859375,
+          "low": 0.0045166015625,
+          "high": 0.0238037109375,
+          "n": 512
+        }
+      },
+      "depth-4": {
+        "mean": 0.5125732421875,
+        "low": 0.5031112670898438,
+        "high": 0.52203369140625,
+        "n": 512,
+        "difference": {
+          "mean": 0.0125732421875,
+          "low": 0.0031112670898437566,
+          "high": 0.02203369140625,
+          "n": 512
+        }
+      }
+    },
+    "secondsReportedByArena": 186.0
+  },
+  "selected": {
+    "traitDepth": 3,
+    "criterion": "Highest development score against v6"
+  },
+  "confirmation": {
+    "name": "confirm-trait-depth-3",
+    "games": 4096,
+    "firstSeed": 4555000001,
+    "lastSeed": 4555002048,
+    "pairedSeeds": 2048,
+    "score": 0.5152587890625,
+    "interval95": [
+      0.5102531433105468,
+      0.5201568603515625
+    ],
+    "disjointFromDevelopment": true
+  },
+  "passed": true
+}

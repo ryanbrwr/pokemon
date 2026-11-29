@@ -1,3 +1,4 @@
+import { runNativeTrainer } from "./native-train"
 import { fork } from "node:child_process"
 import { readFileSync, writeFileSync, renameSync } from "node:fs"
 import PokemonFactory from "../.full-upstream/app/models/pokemon-factory"
@@ -82,7 +83,9 @@ function estimate(rows: Result[]) {
     highBoards: high.length, lowBoards: low.length, boardPairs: rows.length, bouts: rows.length * 4 }
 }
 
-if (process.argv.includes("--worker")) {
+if (process.env.PAC_TRAIN_REFERENCE !== "1") {
+  runNativeTrainer("--board-calibration", process.argv.slice(2))
+} else if (process.argv.includes("--worker")) {
   process.once("message", (jobs: Job[]) => {
     try { process.send!({ results: jobs.map(simulate) }, () => process.disconnect()) }
     catch (error) { process.send!({ error: String(error) }, () => process.disconnect()) }

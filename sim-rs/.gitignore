@@ -1,0 +1,13 @@
+target/
+parity/data/*
+!parity/data/rng-2026.txt
+!parity/data/pow-sample.bin
+!parity/data/smoke.jsonl
+!parity/data/coverage-cases.jsonl
+game-parity/data/
+node/*.node
+cabi/*.dylib
+cabi/*.so
+parity/.capture.cjs
+target-linux/
+fleet/dist/

@@ -1,0 +1,5 @@
+# Runtime image matching the Boat workers' Node: v24.22.1 linux-x64 (PAC_VM log lines).
+# Used to (a) regenerate V8 float samples with the worker's Node and (b) run the TS oracle on Linux.
+FROM --platform=linux/amd64 node:24.22.1-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+WORKDIR /src

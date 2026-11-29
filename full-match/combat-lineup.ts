@@ -10,15 +10,28 @@ import { PVEStages } from "../.full-upstream/app/models/pve-stages"
 import type { IPokemon } from "../.full-upstream/app/types"
 import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
 import { Ability } from "../.full-upstream/app/types/enum/Ability"
+import { GamePhaseState } from "../.full-upstream/app/types/enum/Game"
 import { Item, ItemComponents, RemovableItems, Scarves, SynergyGivenByItem, UnholdableItems } from "../.full-upstream/app/types/enum/Item"
 import { Pkm } from "../.full-upstream/app/types/enum/Pokemon"
 import { SpecialGameRule } from "../.full-upstream/app/types/enum/SpecialGameRule"
 import { Synergy } from "../.full-upstream/app/types/enum/Synergy"
-import { applyMove, fight } from "../engine"
+import { applyMove } from "../engine"
+import { comparing, nativeLineup, PlanningSims, PRIMARY, recordDecision, SPECULATE, type FightJob } from "./rust-combat"
 import { captureSide } from "../replays"
 import type { Scenario, Side, Unit } from "../types"
 import type { TrainingRoom } from "./room"
 import type { OpponentForecast } from "./matchup-forecast"
+
+export type LineupProposal = Readonly<{
+  initialGain: number
+  confirmationGain: number
+  swapCount: number
+  positionChangeCount: number
+  forecastCoverage: number
+  formation?: readonly number[]
+}>
+// Zero keeps the prepared board. Positive indices are one-based proposal choices.
+export type LineupSelector = (proposals: readonly LineupProposal[]) => number
 
 type Reclaim = { item: Item; to: string }
 type Swap = { enter: string; leave: string; x: number; y: number; reclaim: Reclaim[] }
@@ -155,21 +168,107 @@ function alternateFormations(layout: Layout, player: Player): Layout[] {
   return options
 }
 
+function combatSignature(board: Side) {
+  return JSON.stringify(board.units.filter(unit => unit.y > 0)
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+    .map(({ id: _id, ...unit }) => unit))
+}
+
+function projectsNativeFormation(board: Side, layout: Layout, player: Player) {
+  let projected = board
+  for (const swap of layout.swaps) projected = applyMove(projected, { unit: swap.enter, x: swap.x, y: swap.y })
+  for (const { id, x, y } of layout.final) {
+    const source = projected.units.find(unit => unit.id === id)
+    if (!source || !source.y) return false
+    if (source.x === x && source.y === y) continue
+    const target = projected.units.find(unit => unit.x === x && unit.y === y)
+    if (!player.board.get(id)?.canBePlaced || target && !player.board.get(target.id)?.canBeBenched) return false
+    projected = applyMove(projected, { unit: id, x, y })
+  }
+  return projected.units.every((unit, index) => unit.x === layout.board.units[index].x && unit.y === layout.board.units[index].y)
+}
+
+function formationDetails(board: Side) {
+  const field = board.units.filter(unit => unit.y > 0)
+  const columns = field.map(unit => unit.x)
+  const carry = field.filter(isRanged).sort((a, b) => b.items.length - a.items.length || strength(b) - strength(a))[0]
+  return [
+    columns.reduce((sum, x) => sum + x, 0) / (7 * field.length),
+    field.filter(unit => unit.y === 3).length / field.length,
+    (Math.max(...columns) - Math.min(...columns)) / 7,
+    carry ? carry.x / 7 : 0.5,
+    carry ? (carry.y - 1) / 2 : 0.5,
+  ]
+}
+
+type LineupPlan =
+  | { kind: "select"; layouts: Layout[]; proposals: LineupProposal[] }
+  | { kind: "accept"; chosen: Layout; proposal: LineupProposal }
+
 export function improveCombatLineup(
-  room: TrainingRoom, player: Player, scouts: Scouts, mode = 1, forecast?: OpponentForecast[]
+  room: TrainingRoom, player: Player, scouts: Scouts, mode = 1, forecast?: OpponentForecast[],
+  accept?: (proposal: LineupProposal) => boolean, select?: LineupSelector
 ): boolean {
+  let sims: PlanningSims | undefined
+  const plan = planCombatLineup(room, player, scouts, mode, forecast, !!select, scenario => sims = new PlanningSims(scenario))
+  if (comparing && sims) {
+    // Validation: the same decision on the other engine, over the same cached fights.
+    const shadow = planCombatLineup(room, player, scouts, mode, forecast, !!select, () => sims!.view(PRIMARY === "rust" ? "ts" : "rust"))
+    recordDecision(select ? "lineup-select" : "lineup", lineupPlanSignature(plan), lineupPlanSignature(shadow), sims.touched)
+  }
+  if (!plan) return false
+  let chosen: Layout
+  if (plan.kind === "select") {
+    // The selector reserves zero for keeping the original lineup.
+    const selected = plan.layouts[select!(plan.proposals) - 1]
+    if (!selected) return false
+    chosen = selected
+  } else {
+    if (accept && !accept(plan.proposal)) return false
+    chosen = plan.chosen
+  }
+
+  const client = room.fakeClient(player.id)
+  for (const swap of chosen.swaps) {
+    room.move(client, swap.enter, swap.x, swap.y)
+    if (player.board.get(swap.enter)?.positionY === 0) return false
+  }
+  for (const desired of chosen.final) {
+    const live = player.board.get(desired.id)
+    if (live && (live.positionX !== desired.x || live.positionY !== desired.y)) room.move(client, live.id, desired.x, desired.y)
+  }
+  for (const transfer of chosen.swaps.flatMap(swap => swap.reclaim)) {
+    const holder = player.board.get(transfer.to)
+    if (holder && holder.positionY > 0 && player.items.includes(transfer.item)) room.equip(client, transfer.item, holder.positionX, holder.positionY)
+  }
+  return true
+}
+
+function lineupPlanSignature(plan: LineupPlan | undefined) {
+  const layout = (record: Layout) => record.swaps.map(swap => swap.enter + ">" + swap.leave).join(",") + "@" +
+    record.final.map(({ id, x, y }) => id + "/" + x + "/" + y).join(",")
+  if (!plan) return "keep"
+  return plan.kind === "select" ? "select:" + plan.layouts.map(layout).join(" ; ") : "accept:" + layout(plan.chosen)
+}
+
+// Everything up to the decision: pure apart from planning fights, which run on `simsFor(scenario)`.
+function planCombatLineup(
+  room: TrainingRoom, player: Player, scouts: Scouts, mode: number, forecast: OpponentForecast[] | undefined,
+  select: boolean, simsFor: (scenario: Scenario) => PlanningSims
+): LineupPlan | undefined {
   const { stageLevel: stage, specialGameRule } = room.state
   const joint = mode >= 2
-  if (stage in PVEStages || stage < (mode === 3 ? 13 : joint ? 17 : 20) ||
-      !joint && stage < 24 && player.life > 65) return false
+  if (select && room.state.phase !== GamePhaseState.PICK ||
+      stage in PVEStages || stage < (mode === 3 ? 13 : joint ? 17 : 20) ||
+      !joint && stage < 24 && player.life > 65) return
   const board = scouts.get(player.id)
-  if (!board) return false
+  if (!board) return
 
   const bench = board.units.filter(unit => {
     const live = player.board.get(unit.id)
     return unit.y === 0 && live?.canBePlaced && live.doesCountForTeamSize && ordinaryMove(live)
   }).sort((a, b) => strength(b) - strength(a)).slice(0, 4)
-  if (!joint && !bench.length) return false
+  if (!joint && !bench.length) return
   const field = board.units.filter(unit => {
     const live = player.board.get(unit.id)
     return unit.y > 0 && live?.canBeBenched && live.doesCountForTeamSize && ordinaryMove(live)
@@ -178,7 +277,7 @@ export function improveCombatLineup(
     const reclaim = reclaimItems(player.board.get(enter.id)!, player.board.get(leave.id)!, specialGameRule ?? null)
     return reclaim ? [{ enter: enter.id, leave: leave.id, x: leave.x, y: leave.y, reclaim }] : []
   }))
-  if (!joint && !swaps.length) return false
+  if (!joint && !swaps.length) return
 
   const equipment = evaluateTraits(board.units.filter(unit => unit.y > 0), player).equipment
   const base = planLayout(board, [], player, equipment)!
@@ -202,14 +301,15 @@ export function improveCombatLineup(
     distinct.set(signature, layout)
   }
   let threats: { board: Side; ghost: boolean; probability: number }[]
+  let forecastCoverage = 0
   if (joint) {
     const possible = (forecast ?? []).flatMap(({ player: enemy, ghost, probability }) => {
       const board = scouts.get(enemy.id)
       return board ? [{ board, ghost, probability }] : []
     }).slice(0, 3)
-    const covered = possible.reduce((sum, threat) => sum + threat.probability, 0)
-    if (covered < 0.6) return false
-    threats = possible.map(threat => ({ ...threat, probability: threat.probability / covered }))
+    forecastCoverage = possible.reduce((sum, threat) => sum + threat.probability, 0)
+    if (forecastCoverage < 0.6) return
+    threats = possible.map(threat => ({ ...threat, probability: threat.probability / forecastCoverage }))
     for (const alternative of [base, singles[0], paired[0]].filter(Boolean)) {
       const variants = alternateFormations(alternative, player)
       for (const layout of alternative === base ? variants : variants.slice(0, 3)) {
@@ -222,19 +322,68 @@ export function improveCombatLineup(
       .sort((a, b) => (player.opponents.get(a.id) ?? 0) - (player.opponents.get(b.id) ?? 0) || b.life - a.life)
       .slice(0, 2).map(enemy => ({ board: scouts.get(enemy.id)!, ghost: false, probability: 0.5 }))
   }
-  if (!distinct.size || !threats.length) return false
+  if (!distinct.size || !threats.length) return
 
   const scenario: Scenario = {
     id: "bench-replacement", label: "", stage, hp: player.life, gold: player.money, shop: [],
     xp: 0, freeRolls: 0, additions: [], player: board, opponent: threats[0].board, original: "", weather: "",
     rule: specialGameRule ?? null, playerWasRed: false
   }
+  const sims = simsFor(scenario)
   const initial: Trial[] = (joint ? threats : [threats[0], threats[1] ?? threats[0]])
     .map((threat, index) => ({
       opponent: threat.board, seed: stage * 541 + index * 59 + player.life * 17,
       ghost: threat.ghost, red: !threat.ghost && index % 2 === 1, probability: threat.probability
     }))
   const confirm = initial.map(trial => ({ ...trial, seed: trial.seed + 307, red: !trial.ghost && !trial.red }))
+  const swapsLegal = (layout: Layout) => layout.swaps.every(swap =>
+    player.board.get(swap.enter)?.positionY === 0 && player.getPokemonAt(swap.x, swap.y)?.id === swap.leave)
+  const describe = (layout: Layout, initialGain: number, confirmationGain: number): LineupProposal => {
+    const positionChangeCount = layout.final.filter(({ id, x, y }) => {
+      const live = player.board.get(id)
+      return live && (live.positionX !== x || live.positionY !== y)
+    }).length
+    return { initialGain, confirmationGain, swapCount: layout.swaps.length, positionChangeCount, forecastCoverage }
+  }
+
+  const records = [...distinct.values()]
+  type Pick = { index: number; initialGain: number; confirmationGain: number }
+  const makePlan = (picks: Pick[]): LineupPlan | undefined => {
+    if (!picks.length) return
+    const layouts = picks.map(pick => records[pick.index])
+    const proposals = picks.map(({ index, initialGain, confirmationGain }) => describe(records[index], initialGain, confirmationGain))
+    if (!select) return { kind: "accept", chosen: layouts[0], proposal: proposals[0] }
+    const current = formationDetails(board)
+    return { kind: "select", layouts, proposals: proposals.map((proposal, i) => ({
+      ...proposal, formation: formationDetails(layouts[i].board).map((value, index) => value - current[index])
+    })) }
+  }
+
+  const native = nativeLineup(() => {
+    const signatures = new Map<string, number>()
+    if (select) signatures.set(combatSignature(board), 0)
+    const layouts = records.map(layout => {
+      const legal = swapsLegal(layout) && (!select || projectsNativeFormation(board, layout, player))
+      let signature = 0
+      if (select && legal) {
+        const key = combatSignature(layout.board)
+        signature = signatures.get(key) ?? signatures.size
+        signatures.set(key, signature)
+      }
+      // applyMove leaves unit order intact. Reclaiming held items is the only
+      // board change besides coordinates, so send each original side just once.
+      const changes = layout.board.units.flatMap((unit, i) => {
+        const prior = board.units[i]
+        return prior.x === unit.x && prior.y === unit.y && prior.items === unit.items ? []
+          : [[i, unit.x, unit.y, prior.items === unit.items ? null : unit.items]]
+      })
+      return { changes, legal, signature }
+    })
+    return { player: board, stage, life: player.life, rule: scenario.rule, joint, select, layouts,
+      trials: initial.map(trial => ({ ...trial, ghost: !!trial.ghost, probability: trial.probability ?? 0 })) }
+  })
+  if (native) return makePlan(native.proposals)
+
   const weighted = (reference: Result[], candidate: Result[], samples: Trial[]) => {
     if (!joint) return margin(reference, candidate)
     let gain = 0, knockouts = 0
@@ -246,45 +395,61 @@ export function improveCombatLineup(
     }
     return knockouts > 0.05 ? -Infinity : gain - 18 * knockouts
   }
+  const jobs = (team: Side, samples: Trial[]): FightJob[] => samples.map(({ opponent, seed, red, ghost }) =>
+    [team, opponent, seed, red, "player", joint ? { ghost, life: player.life, tickMs: 16 } : undefined])
   const score = (team: Side, samples: Trial[]): Result[] | undefined => {
     try {
-      return samples.map(({ opponent, seed, red, ghost }) => {
-        const result = fight(scenario, team, opponent, seed, red, "player",
-          joint ? { ghost, life: player.life, tickMs: 16 } : undefined)
+      return jobs(team, samples).map(job => {
+        const result = sims.fight(...job)
+        const ghost = job[5]?.ghost
         return { margin: (ghost && result.outcome === "win" ? 2 : result.hpSwing) + (result.remaining[0] - result.remaining[1]) * 0.35,
           lethal: result.outcome !== "win" && -result.hpSwing >= player.life,
           outcome: result.outcome === "win" ? 1 : result.outcome === "draw" ? 0 : -1 }
       })
     } catch { return }
   }
+  // Every fight of the initial ranking runs, so batch them (a no-op on engine.ts).
+  sims.prefetch([board, ...records.map(record => record.board)].flatMap(team => jobs(team, initial)))
   const before = score(board, initial)
-  if (!before) return false
-  const ranked = [...distinct.values()].flatMap(record => {
+  if (!before) return
+  const ranked = records.flatMap((record, index) => {
     const result = score(record.board, initial)
     const improvement = result ? weighted(before, result, initial) : -Infinity
-    return improvement >= 2.7 ? [{ record, improvement }] : []
+    return improvement >= 2.7 ? [{ record, improvement, index }] : []
   }).sort((a, b) => b.improvement - a.improvement)
-  const chosen = ranked[0]?.record
-  if (!chosen) return false
+  const best = ranked[0]
+  if (!best) return
+  // Confirmation always plays the baseline; without a selector it plays exactly the best record.
+  sims.prefetch([board, ...(!select ? [best.record.board] : SPECULATE ? ranked.slice(0, 4).map(({ record }) => record.board) : [])]
+    .flatMap(team => jobs(team, confirm)))
   const baseline = score(board, confirm)
-  const checked = score(chosen.board, confirm)
-  if (!baseline || !checked || weighted(baseline, checked, confirm) < 1.5) return false
-
-  const client = room.fakeClient(player.id)
-  for (const swap of chosen.swaps) {
-    if (player.board.get(swap.enter)?.positionY !== 0 || player.getPokemonAt(swap.x, swap.y)?.id !== swap.leave) return false
+  if (!baseline) return
+  const confirmedGain = (layout: Layout) => {
+    const checked = score(layout.board, confirm)
+    return checked ? weighted(baseline, checked, confirm) : -Infinity
   }
-  for (const swap of chosen.swaps) {
-    room.move(client, swap.enter, swap.x, swap.y)
-    if (player.board.get(swap.enter)?.positionY === 0) return false
+  if (select) {
+    const signatures = new Set([combatSignature(board)])
+    const picks: Pick[] = []
+    let confirmations = 0
+    for (const { record, improvement, index } of ranked) {
+      if (!swapsLegal(record)) continue
+      const signature = combatSignature(record.board)
+      if (signatures.has(signature)) continue
+      // Replay the native move order on the snapshot to verify the fitted formation.
+      if (!projectsNativeFormation(board, record, player)) continue
+      signatures.add(signature)
+      confirmations++
+      const gain = confirmedGain(record)
+      if (gain >= 1.5) {
+        picks.push({ index, initialGain: improvement, confirmationGain: gain })
+      }
+      if (picks.length === 2 || confirmations === 4) break
+    }
+    return makePlan(picks)
   }
-  for (const desired of chosen.final) {
-    const live = player.board.get(desired.id)
-    if (live && (live.positionX !== desired.x || live.positionY !== desired.y)) room.move(client, live.id, desired.x, desired.y)
-  }
-  for (const transfer of chosen.swaps.flatMap(swap => swap.reclaim)) {
-    const holder = player.board.get(transfer.to)
-    if (holder && holder.positionY > 0 && player.items.includes(transfer.item)) room.equip(client, transfer.item, holder.positionX, holder.positionY)
-  }
-  return true
+  const chosen = best.record
+  const gain = confirmedGain(chosen)
+  if (gain < 1.5 || !swapsLegal(chosen)) return
+  return makePlan([{ index: best.index, initialGain: best.improvement, confirmationGain: gain }])
 }

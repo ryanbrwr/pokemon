@@ -1,0 +1,21 @@
+{
+  "methodology": "Cross-band human finish controls using the same reconstruction convention as the bot sweeps. Both orientations, recorded final rosters, positions reconstructed.",
+  "lowerAnchorCount": 20,
+  "higherAnchorCount": 14,
+  "stages": [
+    {
+      "stage": 24,
+      "lowerWins": 208,
+      "higherWins": 349,
+      "draws": 3,
+      "errors": 0
+    },
+    {
+      "stage": 28,
+      "lowerWins": 216,
+      "higherWins": 342,
+      "draws": 2,
+      "errors": 0
+    }
+  ]
+}

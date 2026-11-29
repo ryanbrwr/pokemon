@@ -1,0 +1,169 @@
+{
+  "purpose": "Frozen external evaluation only",
+  "source": "https://www.pokemon-auto-chess.com",
+  "sourceCode": {
+    "publicHistory": "https://github.com/keldaanCommunity/pokemonAutoChess/blob/5fb68163dcc19f1d43dbcc711ad5b88f694c1560/app/app.config.ts#L575",
+    "recordedFinalCompositionAndPostMatchElo": "https://github.com/keldaanCommunity/pokemonAutoChess/blob/5fb68163dcc19f1d43dbcc711ad5b88f694c1560/app/rooms/game-room.ts#L995"
+  },
+  "fixtureSha256": "d04010558b8fda835ce4ec8339c84e5e4efadf7209b47c86f570e120a9eedcfa",
+  "batchQueryProvenance": [
+    {
+      "purpose": "Frozen external evaluation only",
+      "fetchedAtUtc": "2026-11-23T09:12:57.685370+00:00",
+      "publicSource": "https://www.pokemon-auto-chess.com",
+      "leaderboard": "/leaderboards/elo",
+      "history": "/game-history/{publicLeaderboardAccountId}?gameMode=RANKED&page={page}",
+      "queryAccounts": 18,
+      "maximumPagesPerAccount": 7,
+      "successfulHistoryRecords": 962,
+      "failedHistoryRequests": 0,
+      "recentRankedHistoryRecords": 665,
+      "recentHighestRecordedRating": 1516,
+      "minimumRecordedRating": 1500,
+      "days": 14,
+      "boards": 2,
+      "sourceAccountsRepresented": 1,
+      "deduplicated": {
+        "existing benchmark boards": 1
+      },
+      "comparedExistingFixtures": [
+        "full-match/benchmark/elite-coach-lineups.json",
+        "full-match/benchmark/fresh-ranked-elite-finishes.json",
+        "full-match/benchmark/ranked-finish-lineups.json"
+      ],
+      "identity": "recordId is a content hash, since the public response omits a match or lobby ID",
+      "limitations": "Positions, elimination stage and in-combat attributes are absent. No public account identifiers, avatars, usernames or private credentials were retained."
+    },
+    {
+      "purpose": "Frozen external evaluation only",
+      "fetchedAtUtc": "2026-11-23T09:13:20.240366+00:00",
+      "publicSource": "https://www.pokemon-auto-chess.com",
+      "leaderboards": [
+        "/leaderboards/elo",
+        "/leaderboards/level"
+      ],
+      "history": "/game-history/{publicLeaderboardAccountId}?gameMode=RANKED&page={page}",
+      "queryAccounts": 25,
+      "maximumPagesPerAccount": 10,
+      "successfulHistoryRecords": 1692,
+      "failedHistoryRequests": 0,
+      "recentRankedHistoryRecords": 1382,
+      "recentHighestRecordedRating": 1516,
+      "minimumRecordedRating": 1500,
+      "maximumRecordedRating": 2000,
+      "recentRecordsInBand": 9,
+      "recentSourceAccountsInBand": 1,
+      "days": 21,
+      "boards": 5,
+      "sourceAccountsRepresented": 1,
+      "deduplicated": {
+        "existing benchmark boards": 24
+      },
+      "comparedExistingFixtures": [
+        "full-match/benchmark/elite-coach-lineups.json",
+        "full-match/benchmark/fresh-ranked-elite-finishes.json",
+        "full-match/benchmark/holdout-public-1500.json",
+        "full-match/benchmark/ranked-finish-lineups.json"
+      ],
+      "identity": "recordId is a content hash, since the public response omits a match or lobby ID",
+      "limitations": "Positions, elimination stage and in-combat attributes are absent. Public timestamps may differ per placement and do not establish independence at the lobby level. No public account identifiers, avatars, usernames or private credentials were retained."
+    },
+    {
+      "purpose": "Frozen external evaluation only",
+      "fetchedAtUtc": "2026-11-23T09:13:20.240366+00:00",
+      "publicSource": "https://www.pokemon-auto-chess.com",
+      "leaderboards": [
+        "/leaderboards/elo",
+        "/leaderboards/level"
+      ],
+      "history": "/game-history/{publicLeaderboardAccountId}?gameMode=RANKED&page={page}",
+      "queryAccounts": 25,
+      "maximumPagesPerAccount": 10,
+      "successfulHistoryRecords": 1692,
+      "failedHistoryRequests": 0,
+      "recentRankedHistoryRecords": 1382,
+      "recentHighestRecordedRating": 1516,
+      "minimumRecordedRating": 1450,
+      "maximumRecordedRating": 1499,
+      "recentRecordsInBand": 162,
+      "recentSourceAccountsInBand": 9,
+      "days": 21,
+      "boards": 30,
+      "sourceAccountsRepresented": 9,
+      "deduplicated": {
+        "existing benchmark boards": 24
+      },
+      "comparedExistingFixtures": [
+        "full-match/benchmark/elite-coach-lineups.json",
+        "full-match/benchmark/fresh-ranked-elite-finishes.json",
+        "full-match/benchmark/holdout-public-1500.json",
+        "full-match/benchmark/ranked-finish-lineups.json"
+      ],
+      "identity": "recordId is a content hash, since the public response omits a match or lobby ID",
+      "limitations": "Positions, elimination stage and in-combat attributes are absent. Public timestamps may differ per placement and do not establish independence at the lobby level. No public account identifiers, avatars, usernames or private credentials were retained."
+    }
+  ],
+  "duplicateExactBoardsAgainstFrozenFixtures": 0,
+  "duplicateRecordIds": 0,
+  "deduplicatedAgainst": [
+    "elite-coach-lineups.json",
+    "fresh-ranked-elite-finishes.json",
+    "ranked-finish-lineups.json"
+  ],
+  "bands": [
+    {
+      "filter": [
+        1500,
+        2000
+      ],
+      "boards": 7,
+      "sourceAccountsRepresented": 1,
+      "ratingRange": [
+        1500,
+        1516
+      ],
+      "placements": {
+        "2": 2,
+        "3": 3,
+        "4": 1,
+        "6": 1
+      },
+      "recordTimeRangeUtc": [
+        "2026-11-13T03:40:24.265+00:00",
+        "2026-11-19T06:02:30.863+00:00"
+      ]
+    },
+    {
+      "filter": [
+        1450,
+        1499
+      ],
+      "boards": 30,
+      "sourceAccountsRepresented": 9,
+      "ratingRange": [
+        1450,
+        1496
+      ],
+      "placements": {
+        "1": 9,
+        "2": 6,
+        "3": 4,
+        "4": 7,
+        "5": 2,
+        "6": 1,
+        "8": 1
+      },
+      "recordTimeRangeUtc": [
+        "2026-11-02T15:00:18.462+00:00",
+        "2026-11-22T03:15:14.482+00:00"
+      ]
+    }
+  ],
+  "limitations": [
+    "Elo is the post-match rating in the official history. Placements are the recorded places.",
+    "The 1500+ records come from one current public leaderboard source account. The 1450\u20131499 band comes from nine and should be reported separately.",
+    "The public history has no match ID, full lobby, original positions, elimination stage, or in-combat attributes. recordId is a local content hash derived from the timestamp, Elo, place and order-independent Pok\u00e9mon and items.",
+    "Synthetic combat against these real recorded boards cannot calibrate full-match player Elo.",
+    "No account IDs, names, avatars, Twitch data, cookies or private credentials were stored."
+  ]
+}

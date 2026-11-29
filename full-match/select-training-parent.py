@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Select an experimental training parent from one shared screening run."""
 
+if __name__ == "__main__":
+    from native_fleet import dispatch_controller
+    dispatch_controller("select-training-parent")
+
 import argparse
 from hashlib import sha256
 import json

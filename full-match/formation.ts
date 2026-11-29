@@ -1,6 +1,7 @@
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
 import { captureSide } from "../replays"
-import { applyMove, fight } from "../engine"
+import { applyMove } from "../engine"
+import { comparing, nativeFormation, PlanningSims, PRIMARY, recordDecision, type FightJob } from "./rust-combat"
 import type { Scenario, Side, Unit } from "../types"
 import type { TrainingRoom } from "./room"
 import { lateCombatEvaluator } from "./late-combat"
@@ -69,6 +70,36 @@ function searchBench(room: TrainingRoom, player: Player) {
 
 export function improveFormation(room: TrainingRoom, player: Player, depth = 0) {
   if (depth === 4) return searchBench(room, player)
+  let sims: PlanningSims | undefined
+  const choice = chooseFormation(room, player, depth, scenario => sims = new PlanningSims(scenario))
+  if (comparing && sims) {
+    // Validation: the same decision on the other engine, over the same cached fights.
+    const shadow = chooseFormation(room, player, depth, () => sims!.view(PRIMARY === "rust" ? "ts" : "rust"))
+    const signature = (chosen?: { best: Side; side: Side }) => !chosen || chosen.best === chosen.side ? "keep"
+      : chosen.best.units.filter(unit => unit.y > 0).map(unit => unit.id + "/" + unit.x + "/" + unit.y).sort().join(",")
+    recordDecision("formation-" + Math.min(depth, 2), signature(choice), signature(shadow), sims.touched)
+  }
+  if (!choice) return
+  const { best, side } = choice
+  if (best === side) return
+  const client = room.fakeClient(player.id)
+  const entering = best.units.find(unit => unit.y > 0 && player.board.get(unit.id)?.positionY === 0)
+  const outgoing = best.units.find(unit => unit.y === 0 && (player.board.get(unit.id)?.positionY ?? 0) > 0)
+  if (entering && outgoing) {
+    const position = player.board.get(outgoing.id)!
+    room.move(client, entering.id, position.positionX, position.positionY)
+    if (player.board.get(entering.id)?.positionY === 0) return
+  }
+  for (const desired of best.units.filter(unit => unit.y > 0)) {
+    const actual = player.board.get(desired.id)
+    if (actual && (actual.positionX !== desired.x || actual.positionY !== desired.y)) {
+      room.move(client, desired.id, desired.x, desired.y)
+    }
+  }
+}
+
+// The decision: pure apart from planning fights, which run on `simsFor(scenario)`.
+function chooseFormation(room: TrainingRoom, player: Player, depth: number, simsFor: (scenario: Scenario) => PlanningSims) {
   const stage = room.state.stageLevel
   if (stage < 10 || room.getTeamSize(player.board) < 4) return
   const side = captureSide(player)
@@ -85,6 +116,7 @@ export function improveFormation(room: TrainingRoom, player: Player, depth = 0) 
     id: "formation", label: "", stage, hp: player.life, gold: player.money, shop: [], xp: 0, freeRolls: 0, additions: [],
     player: side, opponent: threats[0], original: "", weather: "", rule: room.state.specialGameRule || null, playerWasRed: false
   }
+  const sims = simsFor(scenario)
   const layouts: { offset: number; mirror: boolean }[] = [
     { offset: 0, mirror: false }, { offset: 0, mirror: true },
     { offset: -1, mirror: false }, { offset: 1, mirror: false }
@@ -94,15 +126,24 @@ export function improveFormation(room: TrainingRoom, player: Player, depth = 0) 
   const remap = (layout: typeof layouts[number]): Side => ({
     ...side, units: side.units.map(p => p.y > 0 ? { ...p, x: coordinate(p.x, layout) } : p)
   })
-  const ev = (candidate: Side) => samples.reduce((sum, sample) =>
-    sum + fight(scenario, candidate, sample.opponent, sample.seed, sample.red).hpSwing, 0) / samples.length
+  const jobs = (candidate: Side): FightJob[] => samples.map(sample => [candidate, sample.opponent, sample.seed, sample.red])
+  // Batches the fights of candidates that are all evaluated in order (a no-op on engine.ts).
+  const prefetch = (candidates: Side[]) => sims.prefetch(candidates.flatMap(jobs))
+  const ev = (candidate: Side) => jobs(candidate).reduce((sum, job) =>
+    sum + sims.fight(...job).hpSwing, 0) / samples.length
 
   let value = -Infinity
   const winner = cachedFormation(scenario, threats, depth, () => {
+    if (depth === 0) {
+      const native = nativeFormation(scenario, threats)
+      if (native !== undefined) return native
+    }
+    const remapped = layouts.map((layout, index) => index ? remap(layout) : side)
+    prefetch(remapped)
     let best = 0
     value = ev(side)
     for (let index = 1; index < layouts.length; index++) {
-      const score = ev(remap(layouts[index]))
+      const score = ev(remapped[index])
       if (score >= value + 2) {
         best = index
         value = score
@@ -125,8 +166,9 @@ export function improveFormation(room: TrainingRoom, player: Player, depth = 0) 
     // Evaluate grouped flanks and moving a carry independently of the frontline.
     const columns = [...new Set(field.map(unit => unit.x))].sort((a, b) => a - b)
     const selection = best
+    const candidates: Side[] = []
     for (const right of [false, true]) {
-      consider({
+      candidates.push({
         ...selection,
         units: selection.units.map(unit => unit.y === 0 ? unit : {
           ...unit, x: right ? 7 - columns.indexOf(unit.x) : columns.indexOf(unit.x)
@@ -136,37 +178,27 @@ export function improveFormation(room: TrainingRoom, player: Player, depth = 0) 
     const carry = field.filter(unit => (unit.stats?.range ?? 1) > 1)
       .sort((a, b) => b.items.length - a.items.length)[0]
     if (carry) {
-      for (const x of [0, 7]) if (x !== carry.x) consider(applyMove(selection, { unit: carry.id, x, y: 1 }))
+      for (const x of [0, 7]) if (x !== carry.x) candidates.push(applyMove(selection, { unit: carry.id, x, y: 1 }))
     }
+    prefetch(candidates)
+    candidates.forEach(consider)
     if (depth > 1) {
       const strength = (unit: Unit) => (unit.stats?.maxHP ?? 0) / 22 + (unit.stars ?? 1) * 5 + unit.items.length * 6
       const bench = best.units.filter(unit => unit.y === 0 && player.board.get(unit.id)?.canBePlaced
         && player.board.get(unit.id)?.doesCountForTeamSize).sort((a, b) => strength(b) - strength(a)).slice(0, 2)
       const lineup = best
+      const swaps: Side[] = []
       for (const unit of bench) {
         const swap = lineup.units.filter(other => other.y > 0 && player.board.get(other.id)?.canBeBenched
           && ((other.stats?.range ?? 1) > 1) === ((unit.stats?.range ?? 1) > 1))
           .sort((a, b) => strength(a) - strength(b))[0]
         if (swap && strength(unit) + 6 >= strength(swap)) {
-          consider(applyMove(lineup, { unit: unit.id, x: swap.x, y: swap.y }))
+          swaps.push(applyMove(lineup, { unit: unit.id, x: swap.x, y: swap.y }))
         }
       }
+      prefetch(swaps)
+      swaps.forEach(consider)
     }
   }
-
-  if (best === side) return
-  const client = room.fakeClient(player.id)
-  const entering = best.units.find(unit => unit.y > 0 && player.board.get(unit.id)?.positionY === 0)
-  const outgoing = best.units.find(unit => unit.y === 0 && (player.board.get(unit.id)?.positionY ?? 0) > 0)
-  if (entering && outgoing) {
-    const position = player.board.get(outgoing.id)!
-    room.move(client, entering.id, position.positionX, position.positionY)
-    if (player.board.get(entering.id)?.positionY === 0) return
-  }
-  for (const desired of best.units.filter(unit => unit.y > 0)) {
-    const actual = player.board.get(desired.id)
-    if (actual && (actual.positionX !== desired.x || actual.positionY !== desired.y)) {
-      room.move(client, desired.id, desired.x, desired.y)
-    }
-  }
+  return { best, side }
 }

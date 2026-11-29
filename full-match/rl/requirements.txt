@@ -1,0 +1,7 @@
+arch==7.2.0
+duckdb==2.0.1
+numpy==2.5.5
+pandas==2.3.3
+pyarrow==26.0.1
+rliable==1.2.0
+wandb==0.31.2

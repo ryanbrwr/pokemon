@@ -1,0 +1,225 @@
+{
+  "methodology": "Agreement of the production Codex selector with observed expert moves on transcribed video state and curated legal alternatives. No raw replay state, combat simulations, or labels were sent to the model. Agreement is descriptive, and selected clips and repeat queries are not independent.",
+  "repeats": 2,
+  "totals": {
+    "economy": {
+      "cases": 5,
+      "agreements": 10,
+      "valid": 10,
+      "trials": 10
+    },
+    "item": {
+      "cases": 2,
+      "agreements": 4,
+      "valid": 4,
+      "trials": 4
+    },
+    "legendary-limited-alternatives": {
+      "cases": 1,
+      "agreements": 2,
+      "valid": 2,
+      "trials": 2
+    },
+    "legendary": {
+      "cases": 1,
+      "agreements": 2,
+      "valid": 2,
+      "trials": 2
+    },
+    "item-limited-alternatives": {
+      "cases": 2,
+      "agreements": 4,
+      "valid": 4,
+      "trials": 4
+    }
+  },
+  "rows": [
+    {
+      "id": "weff-level-six",
+      "player": "big weff",
+      "patch": "2025 historical",
+      "category": "economy",
+      "url": "https://www.youtube.com/watch?v=0KfGIUefJaE&t=709s",
+      "partialOptions": false,
+      "human": "Spend 4g to reach level 6 and field Relicanth.",
+      "coach": [
+        "Spend 4g to reach level 6 and field Relicanth.",
+        "Spend 4g to reach level 6 and field Relicanth."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "Stage 10. Relicanth is on the bench at 11:49, and is fielded with level 6 and Water 6 by the next fight."
+    },
+    {
+      "id": "weff-soul-dew",
+      "player": "big weff",
+      "patch": "2025 historical",
+      "category": "item",
+      "url": "https://www.youtube.com/watch?v=0KfGIUefJaE&t=745s",
+      "partialOptions": false,
+      "human": "Put Soul Dew on Wartortle.",
+      "coach": [
+        "Put Soul Dew on Wartortle.",
+        "Put Soul Dew on Wartortle."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "The player explicitly names Wartortle as the recipient. The clip shows the completed Soul Dew. The item target comparison contains the two identified roles."
+    },
+    {
+      "id": "weff-clawitzer-roll",
+      "player": "big weff",
+      "patch": "2025 historical",
+      "category": "economy",
+      "url": "https://www.youtube.com/watch?v=0KfGIUefJaE&t=902s",
+      "partialOptions": false,
+      "human": "Make a short roll-down for Clauncher copies.",
+      "coach": [
+        "Make a short roll-down for Clauncher copies.",
+        "Make a short roll-down for Clauncher copies."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "The player spends gold rolling for the itemized carry and evolves Clawitzer. The recording does not establish a predetermined budget or the exact pair count."
+    },
+    {
+      "id": "weff-keldeo",
+      "player": "big weff",
+      "patch": "2025 historical",
+      "category": "legendary",
+      "url": "https://www.youtube.com/watch?v=0KfGIUefJaE&t=1174s",
+      "partialOptions": true,
+      "human": "Pick Keldeo.",
+      "coach": [
+        "Pick Keldeo.",
+        "Pick Keldeo."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "The menu is visible at 19:34 and Keldeo is fielded immediately afterward. Four of the six menu portraits were transcribed, so this case is excluded from complete-menu accuracy."
+    },
+    {
+      "id": "meza-pve-roll",
+      "player": "Mezameru",
+      "patch": "6.11",
+      "category": "economy",
+      "url": "https://www.youtube.com/watch?v=WpZBZjhb7Mk&t=437s",
+      "partialOptions": false,
+      "human": "Reroll for cheap evolutions while preserving 50g.",
+      "coach": [
+        "Reroll for cheap evolutions while preserving 50g.",
+        "Reroll for cheap evolutions while preserving 50g."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "Stage 14 PvE footage and commentary confirm rerolling for evolutions while keeping 50g. The exact count of rerolls and all shop slots are unverified."
+    },
+    {
+      "id": "meza-cresselia",
+      "player": "Mezameru",
+      "patch": "6.11",
+      "category": "legendary",
+      "url": "https://www.youtube.com/watch?v=WpZBZjhb7Mk&t=622s",
+      "partialOptions": false,
+      "human": "Pick Cresselia.",
+      "coach": [
+        "Pick Cresselia.",
+        "Pick Cresselia."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "All six offers are visible just before the pick. Cresselia is visible on the bench immediately after."
+    },
+    {
+      "id": "meza-shiny-charm",
+      "player": "Mezameru",
+      "patch": "6.11",
+      "category": "item",
+      "url": "https://www.youtube.com/watch?v=WpZBZjhb7Mk&t=644s",
+      "partialOptions": false,
+      "human": "Put Shiny Charm on Cresselia.",
+      "coach": [
+        "Put Shiny Charm on Cresselia.",
+        "Put Shiny Charm on Cresselia."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "The commentary confirms Shiny Charm goes on front-row Cresselia to help it survive long enough to cast."
+    },
+    {
+      "id": "meza-hold-at-eight-hp",
+      "player": "Mezameru",
+      "patch": "6.11",
+      "category": "economy",
+      "url": "https://www.youtube.com/watch?v=WpZBZjhb7Mk&t=841s",
+      "partialOptions": false,
+      "human": "Hold your gold this round to work toward level 9.",
+      "coach": [
+        "Hold your gold this round to work toward level 9.",
+        "Hold your gold this round to work toward level 9."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "Stage 25 prep visibly shows 8 HP and 50g. Level 9 is 60g away. The commentary confirms he declined to roll and survived the fight."
+    },
+    {
+      "id": "meza-level-nine",
+      "player": "Mezameru",
+      "patch": "6.11",
+      "category": "economy",
+      "url": "https://www.youtube.com/watch?v=WpZBZjhb7Mk&t=887s",
+      "partialOptions": false,
+      "human": "Spend 28g to reach level 9 and field Shellos.",
+      "coach": [
+        "Spend 28g to reach level 9 and field Shellos.",
+        "Spend 28g to reach level 9 and field Shellos."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "Mid-spend frame at 14:47 shows 32g and 44/72 XP. At 14:52 the board is level 9 with Shellos and Amorphous 5."
+    },
+    {
+      "id": "meza-late-soul-dew",
+      "player": "Mezameru",
+      "patch": "6.11",
+      "category": "item",
+      "url": "https://www.youtube.com/watch?v=WpZBZjhb7Mk&t=954s",
+      "partialOptions": true,
+      "human": "Put Soul Dew on Cresselia.",
+      "coach": [
+        "Put Soul Dew on Cresselia.",
+        "Put Soul Dew on Cresselia."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "Stage 27 prep at 15:54 shows the available items before the final Cresselia build. The item is visible on Cresselia by 16:04. This is an equip-or-hold comparison with other eligible holders unscored."
+    },
+    {
+      "id": "meza-late-max-revive",
+      "player": "Mezameru",
+      "patch": "6.11",
+      "category": "item",
+      "url": "https://www.youtube.com/watch?v=WpZBZjhb7Mk&t=954s",
+      "partialOptions": true,
+      "human": "Put Max Revive on Cresselia.",
+      "coach": [
+        "Put Max Revive on Cresselia.",
+        "Put Max Revive on Cresselia."
+      ],
+      "agrees": 2,
+      "valid": 2,
+      "trials": 2,
+      "observed": "Stage 27 prep at 15:54 shows the available items before the final Cresselia build. The item is visible on Cresselia by 16:30. This is an equip-or-hold comparison with other eligible holders unscored."
+    }
+  ]
+}

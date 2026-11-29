@@ -1,0 +1,38 @@
+{
+  "purpose": "Frozen external evaluation only",
+  "fetchedAtUtc": "2026-11-23T09:24:50.634588+00:00",
+  "publicSource": "https://www.pokemon-auto-chess.com",
+  "leaderboards": [
+    "/leaderboards/elo",
+    "/leaderboards/level"
+  ],
+  "history": "/game-history/{publicLeaderboardAccountId}?gameMode=RANKED&page={page}",
+  "queryAccounts": 117,
+  "maximumPagesPerAccount": 11,
+  "successfulHistoryRecords": 7236,
+  "failedHistoryRequests": 0,
+  "recentRankedHistoryRecords": 1164,
+  "recentHighestRecordedRating": 1529,
+  "minimumRecordedRating": 1350,
+  "maximumRecordedRating": 2000,
+  "recentRecordsInBand": 447,
+  "recentSourceAccountsInBand": 54,
+  "days": 120,
+  "boards": 256,
+  "requiredPlacement": 1,
+  "sourceAccountsRepresented": 53,
+  "deduplicated": {
+    "existing benchmark boards": 24
+  },
+  "comparedExistingFixtures": [
+    "full-match/benchmark/elite-coach-lineups.json",
+    "full-match/benchmark/fresh-ranked-elite-finishes.json",
+    "full-match/benchmark/holdout-public-elite-2026-11-23.json",
+    "full-match/benchmark/ranked-finish-lineups.json"
+  ],
+  "identity": "recordId is a content hash, since the public response omits a match or lobby ID",
+  "limitations": "Positions, elimination stage and in-combat attributes are absent. Public timestamps may differ per placement and do not establish independence at the lobby level. No public account identifiers, avatars, usernames or private credentials were retained.",
+  "fixtureSha256": "ae06807733471aba817ad92ca76667db43fc68617241b1e250b83bb601c878a3",
+  "boardCount": 256,
+  "sourceCode": "https://github.com/keldaanCommunity/pokemonAutoChess/blob/5fb68163dcc19f1d43dbcc711ad5b88f694c1560/app/app.config.ts#L575"
+}

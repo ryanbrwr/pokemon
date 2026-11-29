@@ -1,15 +1,26 @@
 import Simulation from './.upstream/app/core/simulation'
+import { AbilityStrategies } from './.upstream/app/core/abilities/abilities'
+import { AbilityStrategy } from './.upstream/app/core/abilities/ability-strategy'
 import Player from './.upstream/app/models/colyseus-models/player'
 import PokemonFactory from './.upstream/app/models/pokemon-factory'
 import { Pkm } from './.upstream/app/types/enum/Pokemon'
 import { GameMode } from './.upstream/app/types/enum/Game'
 import { Passive } from './.upstream/app/types/enum/Passive'
+import { Ability } from './.upstream/app/types/enum/Ability'
 import { Item, TMs, AbilityPerTM } from './.upstream/app/types/enum/Item'
 import { Synergy } from './.upstream/app/types/enum/Synergy'
 import { EffectEnum } from './.upstream/app/types/enum/Effect'
 import { FAIRY_WANDS_BY_SYNERGY_LEVEL, FIGHTING_PHASE_DURATION } from './.upstream/app/config'
 import { getWeather } from './.upstream/app/utils/weather'
 import type { Bot, Scenario, Side, Unit } from './types'
+
+// Entrainment can reach an inanimate unit, whose idle state casts without a target.
+const entrainment = AbilityStrategies[Ability.ENTRAINMENT]
+const processEntrainment = entrainment.process.bind(entrainment)
+entrainment.process = (pokemon, board, target, crit, preventDefaultAnim) => {
+  if (target) processEntrainment(pokemon, board, target, crit, preventDefaultAnim)
+  else AbilityStrategy.prototype.process.call(entrainment, pokemon, board, target, crit, preventDefaultAnim)
+}
 
 export const TICK_MS = 25
 export type Move = { unit: string; x: number; y: number }
@@ -23,6 +34,8 @@ export type FightResult = {
   red: { name: string; damage: number; diedAt: number | null }[]
   casts: { t: number; ability: string }[]
 }
+type FightSummary = Pick<FightResult, 'outcome' | 'weather' | 'seconds' | 'hpSwing' | 'remaining'>
+type FightOptions = { ghost?: boolean; life?: number; tickMs?: number }
 
 export function seededRandom(seed: number) {
   return () => {
@@ -134,10 +147,20 @@ function roundDamage(team: Map<string, any>, stage: number) {
   return Math.ceil(stage / 2) + [...team.values()].filter(p => !p.isSpawn && p.passive !== Passive.INANIMATE).length
 }
 
-export function fight(scenario: Scenario, player: Side, opponent: Side, seed: number, playerWasRed = false, opponentKind: "player" | "pve" = "player", options?: { ghost?: boolean; life?: number; tickMs?: number }): FightResult {
+export function fight(scenario: Scenario, player: Side, opponent: Side, seed: number, playerWasRed = false, opponentKind: "player" | "pve" = "player", options?: FightOptions): FightResult {
+  return simulateFight(scenario, player, opponent, seed, playerWasRed, opponentKind, options, true)
+}
+
+export function fightSummary(scenario: Scenario, player: Side, opponent: Side, seed: number, playerWasRed = false, opponentKind: "player" | "pve" = "player", options?: FightOptions): FightSummary {
+  return simulateFight(scenario, player, opponent, seed, playerWasRed, opponentKind, options, false)
+}
+
+function simulateFight(scenario: Scenario, player: Side, opponent: Side, seed: number, playerWasRed: boolean, opponentKind: "player" | "pve", options: FightOptions | undefined, captureDetails: true): FightResult
+function simulateFight(scenario: Scenario, player: Side, opponent: Side, seed: number, playerWasRed: boolean, opponentKind: "player" | "pve", options: FightOptions | undefined, captureDetails: false): FightSummary
+function simulateFight(scenario: Scenario, player: Side, opponent: Side, seed: number, playerWasRed: boolean, opponentKind: "player" | "pve", options: FightOptions | undefined, captureDetails: boolean): FightSummary | FightResult {
   let elapsed = 0
   const timers: { at: number; run: () => void }[] = []
-  const casts: FightResult['casts'] = []
+  const casts: FightResult['casts'] | undefined = captureDetails ? [] : undefined
   const savedRandom = Math.random
   const savedNow = Date.now
   const savedTimeout = globalThis.setTimeout
@@ -151,7 +174,7 @@ export function fight(scenario: Scenario, player: Side, opponent: Side, seed: nu
     clients: [],
     clock: { setTimeout: schedule },
     broadcast(type: string, data: { skill?: string }) {
-      if (type === 'ABILITY' && data?.skill) casts.push({ t: elapsed / 1000, ability: data.skill })
+      if (casts && type === 'ABILITY' && data?.skill) casts.push({ t: elapsed / 1000, ability: data.skill })
     },
     computeRoundDamage: roundDamage,
     rankPlayers() {},
@@ -179,8 +202,8 @@ export function fight(scenario: Scenario, player: Side, opponent: Side, seed: nu
     const mineMeter = mineIsRed ? sim.redDpsMeter : sim.blueDpsMeter
     const theirMeter = mineIsRed ? sim.blueDpsMeter : sim.redDpsMeter
     const capture = (team: typeof sim.blueTeam) => new Map(Array.from(team.entries()).map(([id, p]) => [id, { name: p.name, diedAt: null as number | null }]))
-    const mineTracked = capture(mineTeam)
-    const theirTracked = capture(theirTeam)
+    const mineTracked = captureDetails ? capture(mineTeam) : undefined
+    const theirTracked = captureDetails ? capture(theirTeam) : undefined
     function track(team: typeof sim.blueTeam, tracking: ReturnType<typeof capture>) {
       for (const [id, info] of tracking) {
         if (!team.has(id) && info.diedAt === null) info.diedAt = elapsed / 1000
@@ -190,13 +213,17 @@ export function fight(scenario: Scenario, player: Side, opponent: Side, seed: nu
     const tickMs = options?.tickMs ?? TICK_MS
     while (!sim.finished && elapsed < FIGHTING_PHASE_DURATION) {
       elapsed += tickMs
-      for (const timer of timers.filter(timer => timer.at <= elapsed)) {
-        timers.splice(timers.indexOf(timer), 1)
-        timer.run()
+      if (timers.length) {
+        for (const timer of timers.filter(timer => timer.at <= elapsed)) {
+          timers.splice(timers.indexOf(timer), 1)
+          timer.run()
+        }
       }
       sim.update(tickMs)
-      track(mineTeam, mineTracked)
-      track(theirTeam, theirTracked)
+      if (mineTracked && theirTracked) {
+        track(mineTeam, mineTracked)
+        track(theirTeam, theirTracked)
+      }
     }
 
     const outcome = sim.winnerId === mine.id ? 'win' : sim.winnerId === theirs.id ? 'loss' : 'draw'
@@ -206,13 +233,15 @@ export function fight(scenario: Scenario, player: Side, opponent: Side, seed: nu
         return { ...info, damage: (data?.physicalDamage ?? 0) + (data?.specialDamage ?? 0) + (data?.trueDamage ?? 0) }
       }).sort((a, b) => b.damage - a.damage)
     }
-    return {
+    const summary: FightSummary = {
       outcome, weather, seconds: elapsed / 1000,
       hpSwing: outcome === 'win' ? roundDamage(mineTeam as any, scenario.stage)
         : -roundDamage(outcome === 'loss' ? theirTeam as any : new Map(), scenario.stage),
       remaining: [mineTeam.size, theirTeam.size],
-      blue: report(mineTracked, mineMeter), red: report(theirTracked, theirMeter), casts
     }
+    return casts && mineTracked && theirTracked
+      ? { ...summary, blue: report(mineTracked, mineMeter), red: report(theirTracked, theirMeter), casts }
+      : summary
   } finally {
     Math.random = savedRandom
     Date.now = savedNow

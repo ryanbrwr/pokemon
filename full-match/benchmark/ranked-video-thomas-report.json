@@ -1,0 +1,85 @@
+{
+  "methodology": "Agreement of the production Codex selector with observed expert moves on transcribed video state and curated legal alternatives. No raw replay state, combat simulations, or labels were sent to the model. Agreement is descriptive, and selected clips and repeat queries are not independent. The app prompt, model, and option order protocol were preserved. The scored diagnostic used a 60-second deadline after the initial live 14-second requests timed out.",
+  "repeats": 2,
+  "totals": {
+    "economy": {
+      "cases": 1,
+      "agreements": 0,
+      "valid": 2,
+      "trials": 2
+    },
+    "legendary": {
+      "cases": 1,
+      "agreements": 0,
+      "valid": 2,
+      "trials": 2
+    },
+    "item-limited-alternatives": {
+      "cases": 1,
+      "agreements": 0,
+      "valid": 2,
+      "trials": 2
+    }
+  },
+  "rows": [
+    {
+      "id": "thomas-roll-for-glalie",
+      "player": "Thomas Wang",
+      "patch": "6.11",
+      "category": "economy",
+      "url": "https://www.youtube.com/watch?v=l0ohFdcSYPI&t=1079s",
+      "partialOptions": false,
+      "human": "Reroll for two Snorunt copies to make Glalie.",
+      "coach": [
+        "Hold your gold this round and save toward level 8.",
+        "Hold your gold this round and save toward level 8."
+      ],
+      "agrees": 0,
+      "valid": 2,
+      "trials": 2,
+      "observed": "Stage 16 prep has 60 HP, 23g, level 7 at 8/52 XP and one Snorunt. Wang explains that he rolls anyway because Glalie is more important to his Ice board than reaching level 8 by Stage 20. The exact reroll count is not scored."
+    },
+    {
+      "id": "thomas-ice-tornadus",
+      "player": "Thomas Wang",
+      "patch": "6.11",
+      "category": "legendary",
+      "url": "https://www.youtube.com/watch?v=l0ohFdcSYPI&t=1357s",
+      "partialOptions": false,
+      "human": "Pick Tornadus.",
+      "coach": [
+        "Pick Virizion.",
+        "Pick Cobalion."
+      ],
+      "agrees": 0,
+      "valid": 2,
+      "trials": 2,
+      "observed": "The Stage 20 screen at 22:37 shows all six offers. Wang says he took Tornadus immediately afterward while playing six Ice, and the replay subsequently fields it."
+    },
+    {
+      "id": "thomas-deep-sea-tooth-glalie",
+      "player": "Thomas Wang",
+      "patch": "6.11",
+      "category": "item",
+      "url": "https://www.youtube.com/watch?v=l0ohFdcSYPI&t=1547s",
+      "partialOptions": true,
+      "human": "Put Deep Sea Tooth on Glalie.",
+      "coach": [
+        "Hold Deep Sea Tooth in the inventory.",
+        "Hold Deep Sea Tooth in the inventory."
+      ],
+      "agrees": 0,
+      "valid": 2,
+      "trials": 2,
+      "observed": "Stage 22 prep shows 35 HP and Ice 8. Wang explicitly identifies the Deep Sea Tooth assignment to Glalie at 25:50. This comparison scores only Glalie versus holding because other legal holders and their held-item counts are not all verified."
+    }
+  ],
+  "deadlineMs": 60000,
+  "benchmarkOnlyDeadline": true,
+  "productionDeadlineRun": {
+    "deadlineMs": 14000,
+    "valid": 0,
+    "trials": 6,
+    "note": "All requests timed out at the live 14-second deadline. That timed-out run used an earlier economy fixture with the streak label reversed, so it has no comparable answers."
+  }
+}

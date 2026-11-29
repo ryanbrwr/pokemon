@@ -1,0 +1,202 @@
+[
+  {
+    "source": "l0ohFdcSYPI",
+    "player": "Thomas Wang",
+    "patch": "6.11",
+    "id": "thomas-roll-for-glalie",
+    "seconds": 1079,
+    "kind": "economy",
+    "state": {
+      "stage": 16,
+      "projectedInterestCap": 5,
+      "player": {
+        "hp": 60,
+        "gold": 23,
+        "level": 7,
+        "xp": 8,
+        "xpNeeded": 52,
+        "active": 7,
+        "capacity": 7,
+        "winStreak": 3,
+        "traits": {
+          "ICE": 7,
+          "FIGHTING": 2,
+          "AQUATIC": 2
+        },
+        "knownBoard": [
+          {
+            "name": "AURORUS",
+            "role": "stabilizing evolved unit"
+          },
+          {
+            "name": "IRON_BUNDLE",
+            "role": "early carry"
+          },
+          {
+            "name": "SNORUNT",
+            "ownedCopies": 1,
+            "role": "prospective physical carry after evolving into Glalie"
+          }
+        ]
+      }
+    },
+    "options": [
+      {
+        "kind": "hold",
+        "move": "Hold your gold this round and save toward level 8.",
+        "evidence": {
+          "nextLevelCost": 44,
+          "cannotLevelNow": true
+        }
+      },
+      {
+        "kind": "roll",
+        "move": "Reroll for two Snorunt copies to make Glalie.",
+        "evidence": {
+          "requiresAdditionalCopies": 2,
+          "unit": "GLALIE"
+        }
+      }
+    ],
+    "actual": 1,
+    "observed": "Stage 16 prep has 60 HP, 23g, level 7 at 8/52 XP and one Snorunt. Wang explains that he rolls anyway because Glalie is more important to his Ice board than reaching level 8 by Stage 20. The exact reroll count is not scored."
+  },
+  {
+    "id": "thomas-ice-tornadus",
+    "source": "l0ohFdcSYPI",
+    "seconds": 1357,
+    "player": "Thomas Wang",
+    "patch": "6.11",
+    "kind": "legendary",
+    "state": {
+      "stage": 20,
+      "player": {
+        "hp": 49,
+        "gold": 16,
+        "level": 7,
+        "active": 7,
+        "capacity": 7,
+        "traits": {
+          "ICE": 6,
+          "WATER": 2,
+          "AQUATIC": 1,
+          "FIGHTING": 1,
+          "GHOST": 1,
+          "MONSTER": 1,
+          "AMORPHOUS": 1,
+          "GOURMET": 1,
+          "FOSSIL": 1
+        },
+        "knownBoard": [
+          "AURORUS",
+          "GLALIE",
+          "IRON_BUNDLE",
+          "CRABOMINABLE"
+        ]
+      }
+    },
+    "options": [
+      {
+        "kind": "draft",
+        "move": "Pick Tornadus.",
+        "evidence": {
+          "pokemon": "TORNADUS"
+        }
+      },
+      {
+        "kind": "draft",
+        "move": "Pick Silvally.",
+        "evidence": {
+          "pokemon": "SILVALLY"
+        }
+      },
+      {
+        "kind": "draft",
+        "move": "Pick Cobalion.",
+        "evidence": {
+          "pokemon": "COBALION"
+        }
+      },
+      {
+        "kind": "draft",
+        "move": "Pick Okidogi.",
+        "evidence": {
+          "pokemon": "OKIDOGI"
+        }
+      },
+      {
+        "kind": "draft",
+        "move": "Pick Virizion.",
+        "evidence": {
+          "pokemon": "VIRIZION"
+        }
+      },
+      {
+        "kind": "draft",
+        "move": "Pick Spectrier.",
+        "evidence": {
+          "pokemon": "SPECTRIER"
+        }
+      }
+    ],
+    "actual": 0,
+    "observed": "The Stage 20 screen at 22:37 shows all six offers. Wang says he took Tornadus immediately afterward while playing six Ice, and the replay subsequently fields it."
+  },
+  {
+    "source": "l0ohFdcSYPI",
+    "player": "Thomas Wang",
+    "patch": "6.11",
+    "id": "thomas-deep-sea-tooth-glalie",
+    "seconds": 1547,
+    "kind": "item",
+    "partialOptions": true,
+    "state": {
+      "stage": 22,
+      "player": {
+        "hp": 35,
+        "gold": 10,
+        "level": 8,
+        "active": 8,
+        "capacity": 8,
+        "traits": {
+          "ICE": 8,
+          "FIGHTING": 2,
+          "AQUATIC": 2
+        },
+        "knownBoard": [
+          {
+            "name": "GLALIE",
+            "role": "physical damage carry"
+          },
+          {
+            "name": "TORNADUS",
+            "role": "ability damage carry"
+          },
+          {
+            "name": "AURORUS",
+            "role": "frontline"
+          }
+        ],
+        "items": [
+          "DEEP_SEA_TOOTH"
+        ]
+      }
+    },
+    "options": [
+      {
+        "kind": "hold",
+        "move": "Hold Deep Sea Tooth in the inventory."
+      },
+      {
+        "kind": "equip",
+        "move": "Put Deep Sea Tooth on Glalie.",
+        "evidence": {
+          "item": "DEEP_SEA_TOOTH",
+          "unit": "GLALIE"
+        }
+      }
+    ],
+    "actual": 1,
+    "observed": "Stage 22 prep shows 35 HP and Ice 8. Wang explicitly identifies the Deep Sea Tooth assignment to Glalie at 25:50. This comparison scores only Glalie versus holding because other legal holders and their held-item counts are not all verified."
+  }
+]

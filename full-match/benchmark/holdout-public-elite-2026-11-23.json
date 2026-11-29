@@ -1,0 +1,2177 @@
+[
+  {
+    "recordId": "public-ranked-cd4776f337a37d3369b5",
+    "elo": 1458,
+    "place": 2,
+    "timeUtc": "2026-11-22T03:15:14.482+00:00",
+    "units": [
+      {
+        "name": "LATIOS",
+        "items": []
+      },
+      {
+        "name": "LATIAS",
+        "items": []
+      },
+      {
+        "name": "DRAGALGE",
+        "items": []
+      },
+      {
+        "name": "GYARADOS",
+        "items": [
+          "ASSAULT_VEST",
+          "POWER_LENS",
+          "ROCKY_HELMET"
+        ]
+      },
+      {
+        "name": "PALKIA",
+        "items": [
+          "HEAVY_DUTY_BOOTS",
+          "SAFETY_GOGGLES",
+          "SHELL_BELL"
+        ]
+      },
+      {
+        "name": "SLOWBRO",
+        "items": [
+          "SHELL_BELL"
+        ]
+      },
+      {
+        "name": "KINGDRA",
+        "items": [
+          "DAWN_STONE",
+          "DEEP_SEA_TOOTH",
+          "PROTECTIVE_PADS"
+        ]
+      },
+      {
+        "name": "ARCTIBAX",
+        "items": [
+          "ABILITY_SHIELD",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "STARMIE",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-ef51987e614951a3e1cd",
+    "elo": 1453,
+    "place": 1,
+    "timeUtc": "2026-11-22T00:34:22.740+00:00",
+    "units": [
+      {
+        "name": "CAPSAKID",
+        "items": [
+          "GREEN_ORB"
+        ]
+      },
+      {
+        "name": "SPINDA",
+        "items": [
+          "LEAF_STONE"
+        ]
+      },
+      {
+        "name": "SCEPTILE",
+        "items": [
+          "FLAME_ORB",
+          "SAFETY_GOGGLES",
+          "WIDE_LENS"
+        ]
+      },
+      {
+        "name": "PRIMAL_GROUDON",
+        "items": [
+          "MUSCLE_BAND",
+          "RED_ORB",
+          "SHELL_BELL"
+        ]
+      },
+      {
+        "name": "HARIYAMA",
+        "items": [
+          "LEAF_STONE"
+        ]
+      },
+      {
+        "name": "STEENEE",
+        "items": [
+          "CHEF_HAT"
+        ]
+      },
+      {
+        "name": "POLTEAGEIST",
+        "items": [
+          "CHEF_HAT",
+          "GRACIDEA_FLOWER"
+        ]
+      },
+      {
+        "name": "TORTERRA",
+        "items": [
+          "MAX_REVIVE"
+        ]
+      },
+      {
+        "name": "DOLLIV",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-49d675cd458aea8a17ed",
+    "elo": 1450,
+    "place": 4,
+    "timeUtc": "2026-11-20T20:09:20.135+00:00",
+    "units": [
+      {
+        "name": "LUVDISC",
+        "items": [
+          "ABILITY_SHIELD"
+        ]
+      },
+      {
+        "name": "DOUBLADE",
+        "items": [
+          "MAX_REVIVE",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "ELECTABUZZ",
+        "items": [
+          "MAX_ELIXIR",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "STAKATAKA",
+        "items": [
+          "GREEN_ORB"
+        ]
+      },
+      {
+        "name": "PORYGON",
+        "items": [
+          "LOADED_DICE",
+          "METAL_COAT",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "BELDUM",
+        "items": []
+      },
+      {
+        "name": "BISHARP",
+        "items": [
+          "FLAME_ORB",
+          "MACHO_BRACE"
+        ]
+      },
+      {
+        "name": "REVAVROOM",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-8401d2325a16b7923148",
+    "elo": 1455,
+    "place": 5,
+    "timeUtc": "2026-11-20T10:14:04.136+00:00",
+    "units": [
+      {
+        "name": "JOLTIK",
+        "items": []
+      },
+      {
+        "name": "ELECTRODE",
+        "items": []
+      },
+      {
+        "name": "GENESECT",
+        "items": [
+          "RED_ORB",
+          "THUNDER_STONE",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "MAREEP",
+        "items": []
+      },
+      {
+        "name": "MAGNETON",
+        "items": [
+          "POKERUS_VIAL",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "WORMADAM_TRASH",
+        "items": []
+      },
+      {
+        "name": "ELECTABUZZ",
+        "items": [
+          "CHOICE_SPECS",
+          "MAX_ELIXIR",
+          "MAX_REVIVE"
+        ]
+      },
+      {
+        "name": "LUXIO",
+        "items": [
+          "MAX_REVIVE",
+          "ROCKY_HELMET",
+          "SHINY_CHARM"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-a1fdc81aee5a6a77e7f2",
+    "elo": 1458,
+    "place": 1,
+    "timeUtc": "2026-11-20T05:53:10.463+00:00",
+    "units": [
+      {
+        "name": "HYDRAPPLE",
+        "items": [
+          "CHOICE_SPECS",
+          "SOUL_DEW",
+          "WATER_STONE"
+        ]
+      },
+      {
+        "name": "VIBRAVA",
+        "items": []
+      },
+      {
+        "name": "GYARADOS",
+        "items": [
+          "GREEN_ORB",
+          "KINGS_ROCK",
+          "SAFETY_GOGGLES"
+        ]
+      },
+      {
+        "name": "PALKIA",
+        "items": [
+          "AQUA_EGG",
+          "PROTECTIVE_PADS",
+          "WIDE_LENS"
+        ]
+      },
+      {
+        "name": "SEADRA",
+        "items": []
+      },
+      {
+        "name": "MILOTIC",
+        "items": [
+          "ROCKY_HELMET",
+          "SAFETY_GOGGLES"
+        ]
+      },
+      {
+        "name": "DRIZZILE",
+        "items": [
+          "SCOPE_LENS"
+        ]
+      },
+      {
+        "name": "DRAGALGE",
+        "items": []
+      },
+      {
+        "name": "DRAGONAIR",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-3df244e6256bb2e2b154",
+    "elo": 1496,
+    "place": 3,
+    "timeUtc": "2026-11-20T03:38:45.160+00:00",
+    "units": [
+      {
+        "name": "GALARIAN_FARFETCH_D",
+        "items": [
+          "MAX_REVIVE",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "MACHAMP",
+        "items": [
+          "KINGS_ROCK",
+          "MUSCLE_BAND",
+          "SOUL_DEW"
+        ]
+      },
+      {
+        "name": "HISUIAN_LILLIGANT",
+        "items": []
+      },
+      {
+        "name": "OKIDOGI",
+        "items": [
+          "ASSAULT_VEST",
+          "MUSCLE_BAND",
+          "SAFETY_GOGGLES"
+        ]
+      },
+      {
+        "name": "BOUNSWEET",
+        "items": []
+      },
+      {
+        "name": "LUCARIO",
+        "items": []
+      },
+      {
+        "name": "CHIMCHAR",
+        "items": []
+      },
+      {
+        "name": "HAKAMO_O",
+        "items": [
+          "SOUL_DEW"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-bfea3d4b7425dbc2f832",
+    "elo": 1495,
+    "place": 4,
+    "timeUtc": "2026-11-20T00:01:04.527+00:00",
+    "units": [
+      {
+        "name": "DHELMISE",
+        "items": [
+          "SHINY_CHARM",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "POLTEAGEIST",
+        "items": []
+      },
+      {
+        "name": "BLACEPHALON",
+        "items": [
+          "METAL_COAT",
+          "RED_ORB",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "GASTLY",
+        "items": [
+          "PROTECTIVE_PADS"
+        ]
+      },
+      {
+        "name": "YAMASK",
+        "items": []
+      },
+      {
+        "name": "BANETTE",
+        "items": [
+          "ABILITY_SHIELD",
+          "MIRACLE_SEED",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "CROCALOR",
+        "items": [
+          "ELECTIRIZER"
+        ]
+      },
+      {
+        "name": "AEGISLASH",
+        "items": [
+          "POKE_DOLL",
+          "SHINY_CHARM",
+          "SMOKE_BALL"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-5cf255b21083ab180429",
+    "elo": 1494,
+    "place": 1,
+    "timeUtc": "2026-11-19T23:10:16.174+00:00",
+    "units": [
+      {
+        "name": "DONDOZO",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "SCEPTILE",
+        "items": [
+          "FLAME_ORB",
+          "SAFETY_GOGGLES",
+          "WIDE_LENS"
+        ]
+      },
+      {
+        "name": "GUZZLORD",
+        "items": [
+          "POKE_DOLL",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "TORTERRA",
+        "items": [
+          "HEAVY_DUTY_BOOTS",
+          "KINGS_ROCK"
+        ]
+      },
+      {
+        "name": "BEHEEYEM",
+        "items": [
+          "GRACIDEA_FLOWER"
+        ]
+      },
+      {
+        "name": "ARBOLIVA",
+        "items": [
+          "AQUA_EGG",
+          "BLUE_ORB",
+          "GRACIDEA_FLOWER"
+        ]
+      },
+      {
+        "name": "BOUNSWEET",
+        "items": [
+          "CHEF_HAT"
+        ]
+      },
+      {
+        "name": "ABOMASNOW",
+        "items": []
+      },
+      {
+        "name": "THWACKEY",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-336bb60de7322cf044c2",
+    "elo": 1485,
+    "place": 6,
+    "timeUtc": "2026-11-19T06:45:01.423+00:00",
+    "units": [
+      {
+        "name": "AZELF",
+        "items": [
+          "BIG_EATER_BELT",
+          "LOADED_DICE",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "TOGETIC",
+        "items": []
+      },
+      {
+        "name": "JIGGLYPUFF",
+        "items": []
+      },
+      {
+        "name": "FEZANDIPITI",
+        "items": [
+          "HEAVY_DUTY_BOOTS",
+          "KINGS_ROCK",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "GROOKEY",
+        "items": [
+          "MOON_STONE"
+        ]
+      },
+      {
+        "name": "KIRLIA",
+        "items": []
+      },
+      {
+        "name": "PRIMARINA",
+        "items": []
+      },
+      {
+        "name": "HATENNA",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-4980655ffa188c74c28e",
+    "elo": 1500,
+    "place": 4,
+    "timeUtc": "2026-11-19T06:02:30.863+00:00",
+    "units": [
+      {
+        "name": "FLAFFY",
+        "items": [
+          "ABILITY_SHIELD",
+          "BLUE_ORB"
+        ]
+      },
+      {
+        "name": "RAIKOU",
+        "items": [
+          "MUSCLE_BAND",
+          "SCOPE_LENS",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "ELECTABUZZ",
+        "items": []
+      },
+      {
+        "name": "BOLTUND",
+        "items": []
+      },
+      {
+        "name": "WHIRLIPEDE",
+        "items": [
+          "RAZOR_FANG",
+          "RED_ORB",
+          "THUNDER_STONE"
+        ]
+      },
+      {
+        "name": "ESPURR",
+        "items": []
+      },
+      {
+        "name": "LUXIO",
+        "items": [
+          "AQUA_EGG",
+          "CHOICE_SPECS"
+        ]
+      },
+      {
+        "name": "MAGNEMITE",
+        "items": []
+      },
+      {
+        "name": "ROGGENROLA",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-efe07909cf5aef5f4cc9",
+    "elo": 1462,
+    "place": 1,
+    "timeUtc": "2026-11-18T06:55:34.708+00:00",
+    "units": [
+      {
+        "name": "VAROOM",
+        "items": [
+          "GRACIDEA_FLOWER"
+        ]
+      },
+      {
+        "name": "REGISTEEL",
+        "items": [
+          "MAX_REVIVE",
+          "RED_ORB",
+          "THUNDER_STONE"
+        ]
+      },
+      {
+        "name": "MAGNETON",
+        "items": [
+          "ABILITY_SHIELD",
+          "BLUE_ORB",
+          "POKEMONOMICON"
+        ]
+      },
+      {
+        "name": "METANG",
+        "items": []
+      },
+      {
+        "name": "ELECTABUZZ",
+        "items": [
+          "METAL_COAT"
+        ]
+      },
+      {
+        "name": "DOUBLADE",
+        "items": []
+      },
+      {
+        "name": "TINKATINK",
+        "items": []
+      },
+      {
+        "name": "KINGAMBIT",
+        "items": [
+          "FLAME_ORB",
+          "MAGMARIZER",
+          "THUNDER_STONE"
+        ]
+      },
+      {
+        "name": "GASTLY",
+        "items": [
+          "DEEP_SEA_TOOTH",
+          "THUNDER_STONE"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-3a31b4002cead0054b1d",
+    "elo": 1452,
+    "place": 2,
+    "timeUtc": "2026-11-18T06:27:53.079+00:00",
+    "units": [
+      {
+        "name": "GRAVELER",
+        "items": []
+      },
+      {
+        "name": "ORTHWORM",
+        "items": [
+          "KINGS_ROCK",
+          "SHELL_BELL",
+          "SOUL_DEW"
+        ]
+      },
+      {
+        "name": "ZYGARDE_10",
+        "items": [
+          "SAFETY_GOGGLES",
+          "SHELL_BELL",
+          "STICKY_BARB"
+        ]
+      },
+      {
+        "name": "GROTLE",
+        "items": [
+          "SPELL_TAG"
+        ]
+      },
+      {
+        "name": "CAMERUPT",
+        "items": []
+      },
+      {
+        "name": "MUDSDALE",
+        "items": [
+          "AQUA_EGG",
+          "GRACIDEA_FLOWER"
+        ]
+      },
+      {
+        "name": "GOLETT",
+        "items": []
+      },
+      {
+        "name": "RHYDON",
+        "items": [
+          "RAZOR_FANG",
+          "SCOPE_LENS"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-bdee74b1ffb7e8d28c34",
+    "elo": 1451,
+    "place": 8,
+    "timeUtc": "2026-11-16T21:22:25.484+00:00",
+    "units": [
+      {
+        "name": "CLEFAIRY",
+        "items": []
+      },
+      {
+        "name": "JIGGLYPUFF",
+        "items": []
+      },
+      {
+        "name": "TOGETIC",
+        "items": [
+          "COVER_BAND",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "PORYGON_2",
+        "items": []
+      },
+      {
+        "name": "BRIONNE",
+        "items": [
+          "LOADED_DICE",
+          "RED_ORB",
+          "REPEAT_BALL"
+        ]
+      },
+      {
+        "name": "KOMALA",
+        "items": [
+          "MIRACLE_SEED"
+        ]
+      },
+      {
+        "name": "HAPPINY",
+        "items": []
+      },
+      {
+        "name": "THWACKEY",
+        "items": [
+          "AQUA_EGG",
+          "EFFICIENT_BANDANNA",
+          "SOUL_DEW"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-7b64f1499fe4dc06fcb8",
+    "elo": 1456,
+    "place": 1,
+    "timeUtc": "2026-11-16T19:21:05.504+00:00",
+    "units": [
+      {
+        "name": "DOUBLADE",
+        "items": [
+          "BLACK_GLASSES"
+        ]
+      },
+      {
+        "name": "DECIDUEYE",
+        "items": [
+          "CHOICE_SPECS",
+          "PROTECTIVE_PADS",
+          "SOUL_DEW"
+        ]
+      },
+      {
+        "name": "MARSHADOW",
+        "items": [
+          "ASSAULT_VEST",
+          "POWER_LENS",
+          "SHELL_BELL"
+        ]
+      },
+      {
+        "name": "GLALIE",
+        "items": [
+          "PROTECTIVE_PADS",
+          "UPGRADE"
+        ]
+      },
+      {
+        "name": "ALOLAN_MAROWAK",
+        "items": [
+          "MAX_REVIVE",
+          "POKE_DOLL",
+          "ROCKY_HELMET"
+        ]
+      },
+      {
+        "name": "CURSOLA",
+        "items": [
+          "SMOKE_BALL",
+          "TRASH"
+        ]
+      },
+      {
+        "name": "HAUNTER",
+        "items": []
+      },
+      {
+        "name": "PALOSSAND",
+        "items": []
+      },
+      {
+        "name": "QUAXLY",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-d0ab9e6760f9d9e643da",
+    "elo": 1456,
+    "place": 1,
+    "timeUtc": "2026-11-16T06:31:06.879+00:00",
+    "units": [
+      {
+        "name": "IRON_HANDS",
+        "items": [
+          "ASSAULT_VEST",
+          "MUSCLE_BAND",
+          "SHELL_BELL"
+        ]
+      },
+      {
+        "name": "REGIELEKI",
+        "items": [
+          "PROTECTIVE_PADS",
+          "RED_ORB",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "DRAGAPULT",
+        "items": [
+          "DEEP_SEA_TOOTH",
+          "PUNCHING_GLOVE",
+          "THUNDER_STONE"
+        ]
+      },
+      {
+        "name": "POLTEAGEIST",
+        "items": [
+          "ELECTIRIZER"
+        ]
+      },
+      {
+        "name": "DOUBLADE",
+        "items": []
+      },
+      {
+        "name": "PAWMOT",
+        "items": [
+          "SPELL_TAG"
+        ]
+      },
+      {
+        "name": "MAGNEZONE",
+        "items": []
+      },
+      {
+        "name": "ELECTIVIRE",
+        "items": [
+          "AQUA_EGG",
+          "CHOICE_SPECS",
+          "KINGS_ROCK"
+        ]
+      },
+      {
+        "name": "LUXIO",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-4bdbbeb27acb77b6299b",
+    "elo": 1475,
+    "place": 1,
+    "timeUtc": "2026-11-16T06:24:12.948+00:00",
+    "units": [
+      {
+        "name": "TOGETIC",
+        "items": [
+          "BLUE_ORB"
+        ]
+      },
+      {
+        "name": "AUDINO",
+        "items": [
+          "EFFICIENT_BANDANNA",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "WAILORD",
+        "items": [
+          "MAX_REVIVE",
+          "POKE_DOLL",
+          "SILK_SCARF"
+        ]
+      },
+      {
+        "name": "MELOETTA",
+        "items": [
+          "EFFICIENT_BANDANNA",
+          "WATER_STONE"
+        ]
+      },
+      {
+        "name": "HAPPINY",
+        "items": [
+          "SMOKE_BALL"
+        ]
+      },
+      {
+        "name": "LOUDRED",
+        "items": [
+          "FLAME_ORB"
+        ]
+      },
+      {
+        "name": "JIGGLYPUFF",
+        "items": []
+      },
+      {
+        "name": "THWACKEY",
+        "items": [
+          "AQUA_EGG",
+          "CHOICE_SPECS",
+          "WATER_STONE"
+        ]
+      },
+      {
+        "name": "CLEFAIRY",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-361a2f800530d9f4c68c",
+    "elo": 1464,
+    "place": 4,
+    "timeUtc": "2026-11-16T05:43:25.771+00:00",
+    "units": [
+      {
+        "name": "ORTHWORM",
+        "items": [
+          "KINGS_ROCK",
+          "MUSCLE_BAND",
+          "SOUL_DEW"
+        ]
+      },
+      {
+        "name": "NIDORINO",
+        "items": []
+      },
+      {
+        "name": "GABITE",
+        "items": [
+          "ASSAULT_VEST",
+          "POWER_LENS"
+        ]
+      },
+      {
+        "name": "PILOSWINE",
+        "items": []
+      },
+      {
+        "name": "DITTO",
+        "items": []
+      },
+      {
+        "name": "LANDORUS",
+        "items": [
+          "PROTECTOR",
+          "RED_ORB",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "NUMEL",
+        "items": []
+      },
+      {
+        "name": "GRAVELER",
+        "items": []
+      },
+      {
+        "name": "TORTERRA",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-413e87cd0e4d8196672a",
+    "elo": 1463,
+    "place": 2,
+    "timeUtc": "2026-11-16T04:49:45.947+00:00",
+    "units": [
+      {
+        "name": "SMOLIV",
+        "items": [
+          "ABILITY_SHIELD",
+          "GRACIDEA_FLOWER"
+        ]
+      },
+      {
+        "name": "GLAMEOW",
+        "items": []
+      },
+      {
+        "name": "LICKITUNG",
+        "items": [
+          "SMOKE_BALL"
+        ]
+      },
+      {
+        "name": "FARFETCH_D",
+        "items": [
+          "CHEF_HAT",
+          "DUSK_STONE",
+          "KINGS_ROCK"
+        ]
+      },
+      {
+        "name": "STEENEE",
+        "items": [
+          "CHEF_HAT",
+          "DUSK_STONE"
+        ]
+      },
+      {
+        "name": "HAPPINY",
+        "items": []
+      },
+      {
+        "name": "GUZZLORD",
+        "items": [
+          "AQUA_EGG",
+          "LOADED_DICE",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "BISHARP",
+        "items": [
+          "BIG_EATER_BELT",
+          "BLACK_BELT",
+          "FLAME_ORB"
+        ]
+      },
+      {
+        "name": "HONEDGE",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-f8a5e656bceece1ff4a7",
+    "elo": 1502,
+    "place": 3,
+    "timeUtc": "2026-11-14T15:59:48.096+00:00",
+    "units": [
+      {
+        "name": "MAGNETON",
+        "items": []
+      },
+      {
+        "name": "FLAFFY",
+        "items": []
+      },
+      {
+        "name": "ELECTABUZZ",
+        "items": [
+          "MAX_REVIVE",
+          "POKE_DOLL",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "ALAKAZAM",
+        "items": [
+          "PUNCHING_GLOVE",
+          "THUNDER_STONE",
+          "UPGRADE"
+        ]
+      },
+      {
+        "name": "RAIKOU",
+        "items": [
+          "MAX_REVIVE",
+          "PUNCHING_GLOVE",
+          "SAFETY_GOGGLES"
+        ]
+      },
+      {
+        "name": "RALTS",
+        "items": [
+          "LIGHT_BALL"
+        ]
+      },
+      {
+        "name": "LANTURN",
+        "items": []
+      },
+      {
+        "name": "LUXIO",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-887871b132a46b4dc1c7",
+    "elo": 1451,
+    "place": 1,
+    "timeUtc": "2026-11-14T10:41:46.373+00:00",
+    "units": [
+      {
+        "name": "AUDINO",
+        "items": [
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "JIGGLYPUFF",
+        "items": [
+          "AQUA_EGG",
+          "EFFICIENT_BANDANNA"
+        ]
+      },
+      {
+        "name": "SNORLAX",
+        "items": [
+          "MAX_REVIVE",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "SEISMITOAD",
+        "items": []
+      },
+      {
+        "name": "MELOETTA",
+        "items": [
+          "AQUA_EGG",
+          "CHOICE_SPECS",
+          "EFFICIENT_BANDANNA"
+        ]
+      },
+      {
+        "name": "GROOKEY",
+        "items": [
+          "AQUA_EGG"
+        ]
+      },
+      {
+        "name": "LOUDRED",
+        "items": [
+          "BLUE_ORB",
+          "POKEMONOMICON",
+          "WIDE_LENS"
+        ]
+      },
+      {
+        "name": "TOGEKISS",
+        "items": [
+          "PROTECTIVE_PADS",
+          "RAZOR_FANG"
+        ]
+      },
+      {
+        "name": "GASTLY",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-7558992c9d26b69cb8fd",
+    "elo": 1501,
+    "place": 6,
+    "timeUtc": "2026-11-14T06:31:51.707+00:00",
+    "units": [
+      {
+        "name": "MILTANK",
+        "items": [
+          "COVER_BAND",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "SMOLIV",
+        "items": []
+      },
+      {
+        "name": "TOGETIC",
+        "items": [
+          "BIG_EATER_BELT",
+          "FLAME_ORB",
+          "SAFETY_GOGGLES"
+        ]
+      },
+      {
+        "name": "JIGGLYPUFF",
+        "items": [
+          "GRACIDEA_FLOWER",
+          "RAZOR_FANG"
+        ]
+      },
+      {
+        "name": "GREEDENT",
+        "items": [
+          "PETAYA_BERRY"
+        ]
+      },
+      {
+        "name": "GUZZLORD",
+        "items": [
+          "CHEF_HAT",
+          "SHELL_BELL",
+          "SOUL_DEW"
+        ]
+      },
+      {
+        "name": "STEENEE",
+        "items": [
+          "CHEF_HAT"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-3c1a1274a92f186df071",
+    "elo": 1516,
+    "place": 2,
+    "timeUtc": "2026-11-14T05:36:37.829+00:00",
+    "units": [
+      {
+        "name": "LUVDISC",
+        "items": [
+          "BLUE_ORB",
+          "PUNCHING_GLOVE",
+          "RED_ORB"
+        ]
+      },
+      {
+        "name": "POLIWHIRL",
+        "items": []
+      },
+      {
+        "name": "SEADRA",
+        "items": [
+          "REAPER_CLOTH"
+        ]
+      },
+      {
+        "name": "CROCONAW",
+        "items": []
+      },
+      {
+        "name": "GOOMY",
+        "items": []
+      },
+      {
+        "name": "FLOATZEL",
+        "items": [
+          "DRAGON_SCALE"
+        ]
+      },
+      {
+        "name": "DRIZZILE",
+        "items": [
+          "AQUA_EGG",
+          "PROTECTIVE_PADS",
+          "REAPER_CLOTH"
+        ]
+      },
+      {
+        "name": "MANAPHY",
+        "items": [
+          "ASSAULT_VEST",
+          "CHOICE_SPECS",
+          "HEAVY_DUTY_BOOTS"
+        ]
+      },
+      {
+        "name": "DRIZZILE",
+        "items": [
+          "PROTECTIVE_PADS",
+          "REAPER_CLOTH"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-a946fdfb8a3b3c4321bd",
+    "elo": 1512,
+    "place": 3,
+    "timeUtc": "2026-11-13T23:02:54.944+00:00",
+    "units": [
+      {
+        "name": "COMFEY",
+        "items": []
+      },
+      {
+        "name": "RAICHU",
+        "items": [
+          "MUSCLE_BAND",
+          "SHELL_BELL"
+        ]
+      },
+      {
+        "name": "CRESSELIA",
+        "items": [
+          "AQUA_EGG"
+        ]
+      },
+      {
+        "name": "FLAFFY",
+        "items": []
+      },
+      {
+        "name": "ELECTABUZZ",
+        "items": [
+          "GRACIDEA_FLOWER",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "SHINX",
+        "items": [
+          "FLAME_ORB",
+          "MAX_REVIVE",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "HELIOLISK",
+        "items": [
+          "MACH_RIBBON",
+          "RED_ORB",
+          "SCOPE_LENS"
+        ]
+      },
+      {
+        "name": "TOGEPI",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-22ce9b529e55e0b9ffdb",
+    "elo": 1511,
+    "place": 3,
+    "timeUtc": "2026-11-13T15:55:15.737+00:00",
+    "units": [
+      {
+        "name": "MIMIKYU",
+        "items": [
+          "HEAVY_DUTY_BOOTS",
+          "MAX_REVIVE",
+          "OLD_AMBER"
+        ]
+      },
+      {
+        "name": "CATERPIE",
+        "items": []
+      },
+      {
+        "name": "MANAPHY",
+        "items": [
+          "DEEP_SEA_TOOTH",
+          "PUNCHING_GLOVE",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "GOLISOPOD",
+        "items": [
+          "OLD_AMBER",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "VANILLISH",
+        "items": []
+      },
+      {
+        "name": "GLALIE",
+        "items": [
+          "MOON_STONE",
+          "UPGRADE"
+        ]
+      },
+      {
+        "name": "CLOBBOPUS",
+        "items": []
+      },
+      {
+        "name": "TOTODILE",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-b641f0b023f1ad1d13c4",
+    "elo": 1510,
+    "place": 2,
+    "timeUtc": "2026-11-13T03:40:24.265+00:00",
+    "units": [
+      {
+        "name": "VAROOM",
+        "items": []
+      },
+      {
+        "name": "KLEFKI",
+        "items": [
+          "RAZOR_CLAW",
+          "RAZOR_FANG",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "DOUBLADE",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "KLANG",
+        "items": [
+          "ELECTIRIZER",
+          "GRACIDEA_FLOWER",
+          "MAGMARIZER"
+        ]
+      },
+      {
+        "name": "MEWTWO",
+        "items": [
+          "METAL_COAT",
+          "RED_ORB",
+          "UPGRADE"
+        ]
+      },
+      {
+        "name": "KINGAMBIT",
+        "items": [
+          "MAX_REVIVE",
+          "RED_ORB",
+          "ROCKY_HELMET"
+        ]
+      },
+      {
+        "name": "BELDUM",
+        "items": []
+      },
+      {
+        "name": "TINKATINK",
+        "items": [
+          "COOKING_POT"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-a9549da0f927272a2a78",
+    "elo": 1451,
+    "place": 5,
+    "timeUtc": "2026-11-12T05:40:09.729+00:00",
+    "units": [
+      {
+        "name": "CATERPIE",
+        "items": []
+      },
+      {
+        "name": "ALCREMIE_RUBY_SWIRL",
+        "items": [
+          "AQUA_EGG",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "VANILLISH",
+        "items": [
+          "MOON_STONE"
+        ]
+      },
+      {
+        "name": "HAUNTER",
+        "items": [
+          "RED_ORB",
+          "WIDE_LENS",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "GOLISOPOD",
+        "items": [
+          "ICE_STONE",
+          "MAX_REVIVE"
+        ]
+      },
+      {
+        "name": "BOUNSWEET",
+        "items": [
+          "CHEF_HAT"
+        ]
+      },
+      {
+        "name": "MANAPHY",
+        "items": [
+          "REAPER_CLOTH"
+        ]
+      },
+      {
+        "name": "POLIWAG",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-009ed6f3404a47cf59dc",
+    "elo": 1460,
+    "place": 3,
+    "timeUtc": "2026-11-11T05:42:15.193+00:00",
+    "units": [
+      {
+        "name": "GOOMY",
+        "items": []
+      },
+      {
+        "name": "MIMIKYU",
+        "items": [
+          "KINGS_ROCK",
+          "MAX_REVIVE",
+          "ROCKY_HELMET"
+        ]
+      },
+      {
+        "name": "YANMEGA",
+        "items": [
+          "DEEP_SEA_TOOTH",
+          "LOADED_DICE",
+          "RED_ORB"
+        ]
+      },
+      {
+        "name": "WEEZING",
+        "items": [
+          "MOON_STONE"
+        ]
+      },
+      {
+        "name": "CATERPIE",
+        "items": []
+      },
+      {
+        "name": "REGIELEKI",
+        "items": [
+          "DEEP_SEA_TOOTH",
+          "RAZOR_CLAW",
+          "RED_ORB"
+        ]
+      },
+      {
+        "name": "ELECTABUZZ",
+        "items": [
+          "SPELL_TAG"
+        ]
+      },
+      {
+        "name": "MUSHARNA",
+        "items": []
+      },
+      {
+        "name": "VANILLISH",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-b5f6a69393ae9b088671",
+    "elo": 1457,
+    "place": 2,
+    "timeUtc": "2026-11-10T06:07:22.565+00:00",
+    "units": [
+      {
+        "name": "TORKOAL",
+        "items": [
+          "ASSAULT_VEST",
+          "SAFETY_GOGGLES",
+          "STICKY_BARB"
+        ]
+      },
+      {
+        "name": "ALOLAN_DUGTRIO",
+        "items": []
+      },
+      {
+        "name": "DUGTRIO",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "LANDORUS",
+        "items": [
+          "MACH_RIBBON",
+          "PROTECTIVE_PADS",
+          "UPGRADE"
+        ]
+      },
+      {
+        "name": "SANDSLASH",
+        "items": []
+      },
+      {
+        "name": "WORMADAM_SANDY",
+        "items": [
+          "RAZOR_CLAW",
+          "SCOPE_LENS",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "GLISCOR",
+        "items": [
+          "LOADED_DICE",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "CAMERUPT",
+        "items": [
+          "OLD_AMBER"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-f4bf8b3771732b79b100",
+    "elo": 1456,
+    "place": 1,
+    "timeUtc": "2026-11-08T15:16:15.462+00:00",
+    "units": [
+      {
+        "name": "MIMIKYU",
+        "items": [
+          "MAX_REVIVE",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "DOUBLADE",
+        "items": [
+          "HEART_SCALE"
+        ]
+      },
+      {
+        "name": "PALOSSAND",
+        "items": []
+      },
+      {
+        "name": "GLALIE",
+        "items": [
+          "MAGMARIZER",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "PECHARUNT",
+        "items": [
+          "LOADED_DICE",
+          "MAGMARIZER",
+          "UPGRADE"
+        ]
+      },
+      {
+        "name": "LAMPENT",
+        "items": []
+      },
+      {
+        "name": "GOLURK",
+        "items": [
+          "KINGS_ROCK",
+          "MAX_REVIVE",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "HAUNTER",
+        "items": [
+          "DEEP_SEA_TOOTH",
+          "FIRE_STONE"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-b8fe2b99a2491273adca",
+    "elo": 1457,
+    "place": 3,
+    "timeUtc": "2026-11-06T09:40:34.468+00:00",
+    "units": [
+      {
+        "name": "GOOMY",
+        "items": []
+      },
+      {
+        "name": "CROCONAW",
+        "items": []
+      },
+      {
+        "name": "LUGIA",
+        "items": [
+          "HEAVY_DUTY_BOOTS",
+          "ROCKY_HELMET",
+          "STAR_DUST"
+        ]
+      },
+      {
+        "name": "DRIZZILE",
+        "items": [
+          "CHOICE_SPECS",
+          "PROTECTIVE_PADS",
+          "SOUL_DEW"
+        ]
+      },
+      {
+        "name": "DREDNAW",
+        "items": [
+          "GREEN_ORB",
+          "KINGS_ROCK"
+        ]
+      },
+      {
+        "name": "DRAGONAIR",
+        "items": []
+      },
+      {
+        "name": "TENTACRUEL",
+        "items": []
+      },
+      {
+        "name": "GASTLY",
+        "items": []
+      },
+      {
+        "name": "HORSEA",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-6f983f727368b7ccd8f7",
+    "elo": 1456,
+    "place": 2,
+    "timeUtc": "2026-11-06T08:54:01.029+00:00",
+    "units": [
+      {
+        "name": "GOOMY",
+        "items": []
+      },
+      {
+        "name": "WHIRLIPEDE",
+        "items": [
+          "DYNAMAX_BAND",
+          "MAX_REVIVE",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "ZYGARDE_50",
+        "items": [
+          "RAZOR_CLAW",
+          "RED_ORB",
+          "XRAY_VISION"
+        ]
+      },
+      {
+        "name": "MISMAGIUS",
+        "items": [
+          "BLUE_ORB",
+          "UPGRADE"
+        ]
+      },
+      {
+        "name": "VIVILLON_JUNGLE",
+        "items": []
+      },
+      {
+        "name": "HAUNTER",
+        "items": [
+          "DEEP_SEA_TOOTH",
+          "LOADED_DICE",
+          "MOON_STONE"
+        ]
+      },
+      {
+        "name": "DRAGAPULT",
+        "items": []
+      },
+      {
+        "name": "ROSELIA",
+        "items": []
+      },
+      {
+        "name": "SWALOT",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-031a9f9cf7ff18ab8310",
+    "elo": 1452,
+    "place": 4,
+    "timeUtc": "2026-11-04T22:20:40.125+00:00",
+    "units": [
+      {
+        "name": "SEADRA",
+        "items": [
+          "GRACIDEA_FLOWER"
+        ]
+      },
+      {
+        "name": "DRAGALGE",
+        "items": []
+      },
+      {
+        "name": "CHIMECHO",
+        "items": [
+          "CHOICE_SPECS",
+          "SOUL_DEW",
+          "WATER_STONE"
+        ]
+      },
+      {
+        "name": "VIBRAVA",
+        "items": []
+      },
+      {
+        "name": "GYARADOS",
+        "items": [
+          "ASSAULT_VEST",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "WALKING_WAKE",
+        "items": [
+          "SHELL_BELL",
+          "SOUL_DEW",
+          "STAR_DUST"
+        ]
+      },
+      {
+        "name": "SOBBLE",
+        "items": []
+      },
+      {
+        "name": "GABITE",
+        "items": [
+          "ASSAULT_VEST",
+          "POKE_DOLL"
+        ]
+      },
+      {
+        "name": "ALTARIA",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-9aafed032b43ec05e1b7",
+    "elo": 1451,
+    "place": 4,
+    "timeUtc": "2026-11-04T21:43:18.219+00:00",
+    "units": [
+      {
+        "name": "DRIZZILE",
+        "items": [
+          "AQUA_EGG",
+          "EXP_SHARE",
+          "SOUL_DEW"
+        ]
+      },
+      {
+        "name": "GOLDUCK",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "MEWTWO",
+        "items": [
+          "REAPER_CLOTH",
+          "RED_ORB"
+        ]
+      },
+      {
+        "name": "METANG",
+        "items": []
+      },
+      {
+        "name": "CHANSEY",
+        "items": [
+          "DAWN_STONE",
+          "SHINY_CHARM",
+          "WATER_STONE"
+        ]
+      },
+      {
+        "name": "FARIGIRAF",
+        "items": [
+          "KINGS_ROCK",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "RALTS",
+        "items": []
+      },
+      {
+        "name": "KADABRA",
+        "items": []
+      },
+      {
+        "name": "GROOKEY",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-6442bcede238dfb4c422",
+    "elo": 1452,
+    "place": 2,
+    "timeUtc": "2026-11-04T18:48:58.965+00:00",
+    "units": [
+      {
+        "name": "ARIADOS",
+        "items": []
+      },
+      {
+        "name": "PARASECT",
+        "items": []
+      },
+      {
+        "name": "GENESECT",
+        "items": [
+          "POKERUS_VIAL",
+          "SOUL_DEW"
+        ]
+      },
+      {
+        "name": "BEAUTIFLY",
+        "items": [
+          "AQUA_EGG",
+          "BLUE_ORB",
+          "HEAVY_DUTY_BOOTS"
+        ]
+      },
+      {
+        "name": "VOLCARONA",
+        "items": [
+          "PROTECTIVE_PADS",
+          "PUNCHING_GLOVE",
+          "RAZOR_FANG"
+        ]
+      },
+      {
+        "name": "WHIRLIPEDE",
+        "items": [
+          "MAX_REVIVE",
+          "POKE_DOLL",
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "BUDEW",
+        "items": []
+      },
+      {
+        "name": "HAUNTER",
+        "items": []
+      },
+      {
+        "name": "IVYSAUR",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-865776d2645f32936380",
+    "elo": 1456,
+    "place": 3,
+    "timeUtc": "2026-11-02T16:30:10.518+00:00",
+    "units": [
+      {
+        "name": "SLIGOO",
+        "items": []
+      },
+      {
+        "name": "GYARADOS",
+        "items": [
+          "ASSAULT_VEST",
+          "MUSCLE_BAND",
+          "ROCKY_HELMET"
+        ]
+      },
+      {
+        "name": "DRIZZILE",
+        "items": [
+          "LOADED_DICE",
+          "PROTECTIVE_PADS",
+          "RED_ORB"
+        ]
+      },
+      {
+        "name": "PALKIA",
+        "items": [
+          "SOUL_DEW",
+          "WONDER_BOX"
+        ]
+      },
+      {
+        "name": "FLOATZEL",
+        "items": [
+          "DRAGON_SCALE"
+        ]
+      },
+      {
+        "name": "SEADRA",
+        "items": [
+          "MYSTIC_WATER"
+        ]
+      },
+      {
+        "name": "FRIGIBAX",
+        "items": []
+      },
+      {
+        "name": "GABITE",
+        "items": [
+          "WATER_STONE"
+        ]
+      },
+      {
+        "name": "DRAGONAIR",
+        "items": []
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-97351405edab8dcf358c",
+    "elo": 1455,
+    "place": 4,
+    "timeUtc": "2026-11-02T15:33:15.703+00:00",
+    "units": [
+      {
+        "name": "SANDYGAST",
+        "items": []
+      },
+      {
+        "name": "SLIGOO",
+        "items": []
+      },
+      {
+        "name": "SWALOT",
+        "items": [
+          "KINGS_ROCK",
+          "MOON_STONE"
+        ]
+      },
+      {
+        "name": "VANILLISH",
+        "items": []
+      },
+      {
+        "name": "KYUREM",
+        "items": [
+          "RAZOR_CLAW",
+          "RED_ORB",
+          "UPGRADE"
+        ]
+      },
+      {
+        "name": "GASTRODON_EAST_SEA",
+        "items": []
+      },
+      {
+        "name": "MISMAGIUS",
+        "items": [
+          "GRACIDEA_FLOWER",
+          "RED_ORB"
+        ]
+      },
+      {
+        "name": "CASTFORM_HAIL",
+        "items": [
+          "CHOICE_SPECS",
+          "SOUL_DEW"
+        ]
+      }
+    ]
+  },
+  {
+    "recordId": "public-ranked-ac8f0887f47ee389d189",
+    "elo": 1454,
+    "place": 4,
+    "timeUtc": "2026-11-02T15:00:18.462+00:00",
+    "units": [
+      {
+        "name": "IRON_BUNDLE",
+        "items": [
+          "SHINY_CHARM"
+        ]
+      },
+      {
+        "name": "PRINPLUP",
+        "items": []
+      },
+      {
+        "name": "GLALIE",
+        "items": [
+          "LOADED_DICE",
+          "RED_ORB",
+          "SAFETY_GOGGLES"
+        ]
+      },
+      {
+        "name": "VANILLISH",
+        "items": [
+          "GRACIDEA_FLOWER"
+        ]
+      },
+      {
+        "name": "REGICE",
+        "items": [
+          "POKEMONOMICON",
+          "SOUL_DEW",
+          "WATER_STONE"
+        ]
+      },
+      {
+        "name": "CLOYSTER",
+        "items": []
+      },
+      {
+        "name": "AURORUS",
+        "items": [
+          "MAX_REVIVE"
+        ]
+      },
+      {
+        "name": "ARCTIBAX",
+        "items": [
+          "MAX_REVIVE"
+        ]
+      }
+    ]
+  }
+]

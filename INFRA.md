@@ -4,6 +4,8 @@ This document outlines the cheapest practical infrastructure to reach measurable
 
 ## Guiding Principle
 
+Start locally with the [Rust worker](sim-rs/src/bin/pac-worker.rs) before provisioning either topology. Measure seeded lobby throughput, policy inference time, and trajectory size against the TypeScript reference. The rental costs, batch latencies, and time-to-gain figures below are planning estimates, not benchmarks or guarantees.
+
 A 1M–2M parameter Entity Transformer + GRU is small enough that **CPU simulation throughput**, not GPU FLOPs, is the bottleneck. Avoid Ray, Redis, Kubernetes, and always-on clusters in v1—use wave-batched rollouts with a single on-demand consumer GPU that can be shut off between runs.
 
 ---

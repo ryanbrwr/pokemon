@@ -1,6 +1,12 @@
 #!/bin/sh
 # Run four controlled training branches from the protected checkpoint.
 set -eu
+if [ "${PAC_FLEET_REFERENCE:-}" != 1 ]; then
+  fleet=${PAC_FLEET_BIN:-sim-rs/target/release/pac-fleet}
+  if [ -x "$fleet" ]; then exec "$fleet" train-tournament "$@"; fi
+  cargo=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
+  exec "$cargo" run --quiet --release --manifest-path sim-rs/fleet/Cargo.toml -- train-tournament "$@"
+fi
 d=.full-build/distributed-rl
 first="$1"
 prior="$2"

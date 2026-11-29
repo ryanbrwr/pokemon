@@ -1,0 +1,31 @@
+//! port of core/abilities/rock-slide.ts
+use crate::abilities::ability_strategy::{default_process, AbilityStrategy};
+use crate::abilities::registry::AbilityRegistry;
+use crate::core::pokemon_entity::Eid;
+use crate::core::simulation::Simulation;
+#[allow(unused_imports)]
+use crate::enums::*;
+#[allow(unused_imports)]
+use crate::js::{self, by_stars};
+#[allow(unused_imports)]
+use crate::models::status;
+
+pub struct RockSlideStrategy;
+
+impl AbilityStrategy for RockSlideStrategy {
+
+    // port of rock-slide.ts:RockSlideStrategy.process
+    fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, _prevent: bool) {
+        default_process(sim, pokemon, target, crit, false);
+        let Some(target) = target else { return };
+        let mut damage = by_stars(&[30.0, 60.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
+        if sim[target].types.has(Synergy::FLYING) {
+            damage *= 2.0;
+        }
+        target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+    }
+}
+
+pub fn register(r: &mut AbilityRegistry) {
+    r.add(Ability::ROCK_SLIDE, RockSlideStrategy);
+}

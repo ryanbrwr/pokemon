@@ -1,0 +1,25 @@
+[package]
+name = "pac_sim"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+libc = "0.2"
+mimalloc = { version = "=0.1.43", default-features = false }
+flate2 = "1.0.35"
+ryu-js = "1.0"
+scoped-tls-hkt = "0.1"
+serde = { version = "1.0.229", features = ["derive", "rc"] }
+serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtrip"] }
+sha1 = "0.10"
+sha2 = "0.10"
+
+[build-dependencies]
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+
+[profile.release]
+debug = 1
+
+[workspace]
+members = [".", "node", "cabi", "fleet", "arena"]
+

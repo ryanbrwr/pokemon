@@ -1,0 +1,80 @@
+{
+  "carryItems-3": {
+    "carryItems": 3
+  },
+  "carryItems-6": {
+    "carryItems": 6
+  },
+  "combatCraft": {
+    "combatCraft": 1
+  },
+  "lateCraft-1": {
+    "lateCraft": 1
+  },
+  "lateCraft-2": {
+    "lateCraft": 2
+  },
+  "traitRewardFit": {
+    "traitRewardFit": 1
+  },
+  "draftRoles": {
+    "draftRoles": 1
+  },
+  "lateDraft": {
+    "lateDraft": 1
+  },
+  "saveForNine": {
+    "saveForNine": 1
+  },
+  "lateBank-2": {
+    "lateBank": 2
+  },
+  "lateMarket": {
+    "lateMarket": 1
+  },
+  "marketDiscipline": {
+    "marketDiscipline": 1
+  },
+  "tempoRepair": {
+    "tempoRepair": 1
+  },
+  "roleLineup": {
+    "roleLineup": 1
+  },
+  "lineupProgression": {
+    "lineupProgression": 1
+  },
+  "pveTactics": {
+    "pveTactics": 1
+  },
+  "carryTransition": {
+    "carryTransition": 1
+  },
+  "lateLineup": {
+    "lateLineup": 1
+  },
+  "lateCombat": {
+    "lateCombat": 1
+  },
+  "legalFormation": {
+    "legalFormation": 1
+  },
+  "carouselPreference-3": {
+    "carouselPreference": 3
+  },
+  "lateCarousel-3": {
+    "lateCarousel": 3
+  },
+  "lateHorizon": {
+    "lateHorizon": 1
+  },
+  "inspectShop": {
+    "inspectShopBeforeRolling": 1
+  },
+  "searchDepth-2": {
+    "searchDepth": 2
+  },
+  "economySearch": {
+    "economySearch": 1
+  }
+}

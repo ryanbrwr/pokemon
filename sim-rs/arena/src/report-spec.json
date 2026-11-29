@@ -1,0 +1,216 @@
+{
+  "version": 5,
+  "panelSettings": {},
+  "blocks": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "text": ""
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "children": [
+        {
+          "text": "Question"
+        }
+      ],
+      "level": 2
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "text": "QUESTION"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "children": [
+        {
+          "text": "Verdict"
+        }
+      ],
+      "level": 2
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "text": "VERDICT"
+        }
+      ]
+    },
+    {
+      "type": "panel-grid",
+      "children": [
+        {
+          "text": ""
+        }
+      ],
+      "metadata": {
+        "openViz": true,
+        "openRunSet": 0,
+        "name": "unused-name",
+        "runSets": [
+          {
+            "id": "1aqdszxj768",
+            "runFeed": {
+              "version": 2,
+              "columnVisible": {},
+              "columnPinned": {},
+              "columnWidths": {},
+              "columnOrder": [],
+              "pageSize": 10,
+              "onlyShowSelected": false
+            },
+            "enabled": true,
+            "project": {
+              "name": "pokemon-auto-chess",
+              "entityName": "ENTITY",
+              "id": 999999
+            },
+            "name": "Summary",
+            "search": {
+              "query": ""
+            },
+            "filters": {
+              "filterFormat": "filterV2",
+              "filters": [
+                {
+                  "key": {
+                    "section": "run",
+                    "name": "displayName"
+                  },
+                  "op": "=",
+                  "value": "EXPERIMENT/_summary",
+                  "disabled": false
+                }
+              ]
+            },
+            "grouping": [],
+            "sort": {
+              "keys": [
+                {
+                  "key": {
+                    "section": "run",
+                    "name": "createdAt"
+                  },
+                  "ascending": false
+                }
+              ]
+            },
+            "selections": {
+              "root": 1,
+              "bounds": [],
+              "tree": []
+            },
+            "expandedRowAddresses": []
+          }
+        ],
+        "hideRunSets": false,
+        "panels": {
+          "views": {
+            "0": {
+              "name": "Panels",
+              "defaults": [],
+              "config": []
+            }
+          },
+          "tabs": [
+            "0"
+          ]
+        },
+        "panelBankConfig": {
+          "state": 0,
+          "settings": {
+            "autoOrganizePrefix": 2,
+            "showEmptySections": false,
+            "sortAlphabetically": false
+          },
+          "sections": [
+            {
+              "name": "Hidden Panels",
+              "isOpen": false,
+              "type": "flow",
+              "flowConfig": {
+                "snapToColumns": true,
+                "columnsPerPage": 3,
+                "rowsPerPage": 2,
+                "gutterWidth": 16,
+                "boxWidth": 460,
+                "boxHeight": 300
+              },
+              "sorted": 0,
+              "localPanelSettings": {
+                "smoothingWeight": 0,
+                "smoothingType": "exponential",
+                "xAxis": "_step",
+                "ignoreOutliers": false,
+                "useRunsTableGroupingInPanels": true,
+                "smoothingActive": true,
+                "xAxisActive": false
+              },
+              "panels": []
+            }
+          ]
+        },
+        "panelBankSectionConfig": {
+          "name": "Report Panels",
+          "isOpen": false,
+          "panels": [
+            {
+              "__id__": "ug9929jd1v",
+              "layout": {
+                "x": 0,
+                "y": 0,
+                "w": 24,
+                "h": 10
+              },
+              "viewType": "Media Browser",
+              "config": {
+                "mediaKeys": [
+                  "CHART"
+                ]
+              }
+            }
+          ],
+          "type": "grid",
+          "flowConfig": {
+            "snapToColumns": true,
+            "columnsPerPage": 3,
+            "rowsPerPage": 2,
+            "gutterWidth": 16,
+            "boxWidth": 460,
+            "boxHeight": 300
+          },
+          "sorted": 0,
+          "localPanelSettings": {
+            "smoothingWeight": 0,
+            "smoothingType": "exponential",
+            "xAxis": "_step",
+            "ignoreOutliers": false,
+            "useRunsTableGroupingInPanels": true,
+            "smoothingActive": true,
+            "xAxisActive": false
+          }
+        },
+        "customRunColors": {}
+      }
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "text": ""
+        }
+      ]
+    }
+  ],
+  "width": "readable",
+  "authors": [],
+  "discussionThreads": []
+}

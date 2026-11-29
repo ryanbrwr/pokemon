@@ -1,0 +1,432 @@
+[
+  {
+    "source": "WpZBZjhb7Mk",
+    "player": "Mezameru",
+    "patch": "6.11",
+    "id": "meza-pve-roll",
+    "seconds": 437,
+    "kind": "economy",
+    "state": {
+      "stage": 14,
+      "isPve": true,
+      "projectedInterestCap": 5,
+      "player": {
+        "hp": 45,
+        "gold": 55,
+        "level": 5,
+        "xp": 12,
+        "xpNeeded": 22,
+        "active": 5,
+        "capacity": 5,
+        "lossStreak": 6,
+        "benchKnown": [
+          "CHARMANDER"
+        ],
+        "knownBoard": [
+          {
+            "name": "COSMOEM",
+            "itemCount": 3,
+            "evolvesWhenAlliesEvolve": true
+          }
+        ]
+      }
+    },
+    "options": [
+      {
+        "kind": "level",
+        "move": "Spend 12g to reach level 6.",
+        "evidence": {
+          "cost": 12,
+          "goldAfter": 43
+        }
+      },
+      {
+        "kind": "hold",
+        "move": "Hold your gold this round.",
+        "evidence": {}
+      },
+      {
+        "kind": "roll",
+        "move": "Reroll for cheap evolutions while preserving 50g.",
+        "evidence": {
+          "reserve": 50,
+          "evolutionsAdvanceCosmoem": true
+        }
+      }
+    ],
+    "actual": 2,
+    "observed": "Stage 14 PvE footage and commentary confirm rerolling for evolutions while keeping 50g. The exact count of rerolls and all shop slots are unverified."
+  },
+  {
+    "source": "WpZBZjhb7Mk",
+    "player": "Mezameru",
+    "patch": "6.11",
+    "id": "meza-cresselia",
+    "seconds": 622,
+    "kind": "legendary",
+    "state": {
+      "stage": 20,
+      "player": {
+        "hp": 33,
+        "gold": 52,
+        "level": 7,
+        "xp": 4,
+        "xpNeeded": 52,
+        "active": 6,
+        "capacity": 7,
+        "knownBoard": [
+          "LUNALA",
+          "MISMAGIUS",
+          "LANTURN"
+        ],
+        "traits": {
+          "ELECTRIC": 5,
+          "AMORPHOUS": 3,
+          "LIGHT": 2,
+          "ICE": 2,
+          "GHOST": 2,
+          "PSYCHIC": 1,
+          "WATER": 1,
+          "AQUATIC": 1,
+          "POISON": 1,
+          "FAIRY": 1,
+          "BABY": 1,
+          "GOURMET": 1
+        }
+      }
+    },
+    "options": [
+      {
+        "kind": "draft",
+        "move": "Pick Darkrai.",
+        "evidence": {
+          "pokemon": "DARKRAI"
+        }
+      },
+      {
+        "kind": "draft",
+        "move": "Pick Guzzlord.",
+        "evidence": {
+          "pokemon": "GUZZLORD"
+        }
+      },
+      {
+        "kind": "draft",
+        "move": "Pick Zapdos.",
+        "evidence": {
+          "pokemon": "ZAPDOS"
+        }
+      },
+      {
+        "kind": "draft",
+        "move": "Pick Zygarde.",
+        "evidence": {
+          "pokemon": "ZYGARDE"
+        }
+      },
+      {
+        "kind": "draft",
+        "move": "Pick Cresselia.",
+        "evidence": {
+          "pokemon": "CRESSELIA"
+        }
+      },
+      {
+        "kind": "draft",
+        "move": "Pick Pecharunt.",
+        "evidence": {
+          "pokemon": "PECHARUNT"
+        }
+      }
+    ],
+    "actual": 4,
+    "observed": "All six offers are visible just before the pick. Cresselia is visible on the bench immediately after."
+  },
+  {
+    "source": "WpZBZjhb7Mk",
+    "player": "Mezameru",
+    "patch": "6.11",
+    "id": "meza-shiny-charm",
+    "seconds": 644,
+    "kind": "item",
+    "state": {
+      "stage": 20,
+      "player": {
+        "knownBoard": [
+          {
+            "name": "CRESSELIA",
+            "role": "healing support on frontline"
+          },
+          {
+            "name": "LUNALA",
+            "role": "backline shielding support"
+          },
+          {
+            "name": "MISMAGIUS",
+            "role": "backline damage"
+          }
+        ],
+        "items": [
+          "SHINY_CHARM"
+        ]
+      },
+      "itemEffect": "The first time the holder drops below 30% HP, Shiny Charm prevents damage, grants 1.5 seconds of Protect, and restores 50 PP."
+    },
+    "options": [
+      {
+        "kind": "equip",
+        "move": "Put Shiny Charm on Lunala.",
+        "evidence": {
+          "item": "SHINY_CHARM",
+          "unit": "LUNALA"
+        }
+      },
+      {
+        "kind": "equip",
+        "move": "Put Shiny Charm on Cresselia.",
+        "evidence": {
+          "item": "SHINY_CHARM",
+          "unit": "CRESSELIA"
+        }
+      },
+      {
+        "kind": "equip",
+        "move": "Put Shiny Charm on Mismagius.",
+        "evidence": {
+          "item": "SHINY_CHARM",
+          "unit": "MISMAGIUS"
+        }
+      },
+      {
+        "kind": "hold",
+        "move": "Hold Shiny Charm in the inventory.",
+        "evidence": {}
+      }
+    ],
+    "actual": 1,
+    "observed": "The commentary confirms Shiny Charm goes on front-row Cresselia to help it survive long enough to cast."
+  },
+  {
+    "source": "WpZBZjhb7Mk",
+    "player": "Mezameru",
+    "patch": "6.11",
+    "id": "meza-hold-at-eight-hp",
+    "seconds": 841,
+    "kind": "economy",
+    "state": {
+      "stage": 25,
+      "player": {
+        "hp": 8,
+        "gold": 50,
+        "level": 8,
+        "xp": 14,
+        "xpNeeded": 72,
+        "active": 8,
+        "capacity": 8,
+        "traits": {
+          "AMORPHOUS": 4
+        },
+        "lockedShopKnown": [
+          "SHELLOS"
+        ],
+        "recent": "Narrowly lost the previous player fight with one opposing unit surviving."
+      },
+      "projectedInterestCap": 5
+    },
+    "options": [
+      {
+        "kind": "roll",
+        "move": "Roll down now looking for immediate board upgrades.",
+        "evidence": {
+          "goldAfterAtLeast": 0
+        }
+      },
+      {
+        "kind": "hold",
+        "move": "Hold your gold this round to work toward level 9.",
+        "evidence": {
+          "nextLevelCost": 60,
+          "plannedTraitBreakpoint": "AMORPHOUS_5",
+          "costNextPrep": 56,
+          "goldNextPrepBeforeStreak": 60,
+          "lockedShopUnit": "SHELLOS"
+        }
+      }
+    ],
+    "actual": 1,
+    "observed": "Stage 25 prep visibly shows 8 HP and 50g. Level 9 is 60g away. The commentary confirms he declined to roll and survived the fight."
+  },
+  {
+    "source": "WpZBZjhb7Mk",
+    "player": "Mezameru",
+    "patch": "6.11",
+    "id": "meza-level-nine",
+    "seconds": 887,
+    "kind": "economy",
+    "state": {
+      "stage": 26,
+      "player": {
+        "hp": 8,
+        "gold": 32,
+        "level": 8,
+        "xp": 44,
+        "xpNeeded": 72,
+        "active": 8,
+        "capacity": 8,
+        "traits": {
+          "AMORPHOUS": 4
+        },
+        "knownAvailable": [
+          "SHELLOS"
+        ]
+      }
+    },
+    "options": [
+      {
+        "kind": "roll",
+        "move": "Reroll to look for a better Amorphous unit.",
+        "evidence": {}
+      },
+      {
+        "kind": "level",
+        "move": "Spend 28g to reach level 9 and field Shellos.",
+        "evidence": {
+          "cost": 28,
+          "goldAfter": 4,
+          "activatedTraits": [
+            "AMORPHOUS"
+          ]
+        }
+      },
+      {
+        "kind": "hold",
+        "move": "Hold your gold this round.",
+        "evidence": {}
+      }
+    ],
+    "actual": 1,
+    "observed": "Mid-spend frame at 14:47 shows 32g and 44/72 XP. At 14:52 the board is level 9 with Shellos and Amorphous 5."
+  },
+  {
+    "id": "meza-late-soul-dew",
+    "source": "WpZBZjhb7Mk",
+    "seconds": 954,
+    "player": "Mezameru",
+    "patch": "6.11",
+    "kind": "item",
+    "partialOptions": true,
+    "state": {
+      "stage": 27,
+      "player": {
+        "hp": 8,
+        "gold": 0,
+        "level": 9,
+        "active": 9,
+        "capacity": 9,
+        "traits": {
+          "ELECTRIC": 5,
+          "AMORPHOUS": 5,
+          "LIGHT": 4
+        },
+        "knownBoard": [
+          {
+            "name": "CRESSELIA",
+            "role": "frontline healing and stall"
+          },
+          {
+            "name": "LUNALA",
+            "role": "backline shielding",
+            "itemsFull": true
+          },
+          {
+            "name": "MISMAGIUS",
+            "role": "backline damage",
+            "itemsFull": true
+          }
+        ],
+        "items": [
+          "MAX_REVIVE",
+          "SOUL_DEW"
+        ]
+      },
+      "itemEffect": "Grants AP and PP over time in combat."
+    },
+    "options": [
+      {
+        "kind": "hold",
+        "move": "Hold Soul Dew in the inventory."
+      },
+      {
+        "kind": "equip",
+        "move": "Put Soul Dew on Cresselia.",
+        "evidence": {
+          "item": "SOUL_DEW",
+          "unit": "CRESSELIA"
+        }
+      }
+    ],
+    "actual": 1,
+    "observed": "Stage 27 prep at 15:54 shows the available items before the final Cresselia build. The item is visible on Cresselia by 16:04. This is an equip-or-hold comparison with other eligible holders unscored."
+  },
+  {
+    "id": "meza-late-max-revive",
+    "source": "WpZBZjhb7Mk",
+    "seconds": 954,
+    "player": "Mezameru",
+    "patch": "6.11",
+    "kind": "item",
+    "partialOptions": true,
+    "state": {
+      "stage": 27,
+      "player": {
+        "hp": 8,
+        "gold": 0,
+        "level": 9,
+        "active": 9,
+        "capacity": 9,
+        "traits": {
+          "ELECTRIC": 5,
+          "AMORPHOUS": 5,
+          "LIGHT": 4
+        },
+        "knownBoard": [
+          {
+            "name": "CRESSELIA",
+            "role": "frontline healing and stall"
+          },
+          {
+            "name": "LUNALA",
+            "role": "backline shielding",
+            "itemsFull": true
+          },
+          {
+            "name": "MISMAGIUS",
+            "role": "backline damage",
+            "itemsFull": true
+          }
+        ],
+        "items": [
+          "MAX_REVIVE",
+          "SOUL_DEW"
+        ]
+      },
+      "itemEffect": "Grants the holder a second life."
+    },
+    "options": [
+      {
+        "kind": "hold",
+        "move": "Hold Max Revive in the inventory."
+      },
+      {
+        "kind": "equip",
+        "move": "Put Max Revive on Cresselia.",
+        "evidence": {
+          "item": "MAX_REVIVE",
+          "unit": "CRESSELIA"
+        }
+      }
+    ],
+    "actual": 1,
+    "observed": "Stage 27 prep at 15:54 shows the available items before the final Cresselia build. The item is visible on Cresselia by 16:30. This is an equip-or-hold comparison with other eligible holders unscored."
+  }
+]

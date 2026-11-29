@@ -1,0 +1,17 @@
+{
+  "control_swap": {
+    "economy": "Force legal XP in PICK whenever below the audit median at stages 4\u201323. Block learner XP across all action windows on those stages. Learner controls rerolls and advance.",
+    "roster": "Craft buy and sell choices in every live shop window plus team ranking for empty slots. All arms mask bench movement and moves on full boards.",
+    "cappedCraft": "Full Craft preparation through the legal move mask and native cap. Challenger Craft prepares sequentially after normal Craft, with Craft control outside preparation.",
+    "design": "lineup-pass",
+    "placement": "No arm may move or switch units. Every arm ends each preparation with Craft's team choice and placement, then Craft's formation step. Items stay with the learner.",
+    "anchor": "Unmasked Craft preparation through the native cap."
+  },
+  "leave_one_out": {
+    "design": "Unmasked Craft preparation through the native cap, with one decision set handed to the learner.",
+    "anchor-loo-rerolls": "Learner owns shop refreshes. Craft shops again after each one.",
+    "anchor-loo-roster": "Learner owns buys and sells and sees every shop before Craft refreshes it. Craft fields the result.",
+    "anchor-loo-items": "Learner owns item crafting and equipping.",
+    "anchor-loo-choices": "Learner owns draft prompts and carousel movement."
+  }
+}

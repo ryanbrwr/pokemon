@@ -1,0 +1,580 @@
+{
+  "methodology": "Each simulated bout pairs a policy board captured from a full local lobby with a public human final composition under the local combat engine. Missing human positioning is reconstructed with melee front and ranged back. Stage 28 includes surviving bots only. Reusing bot and human lineups makes bout results correlated. The measured combat score cannot validate full-match Elo.",
+  "anchors": [
+    {
+      "band": "1150",
+      "boards": 20,
+      "recordedElo": [
+        1100,
+        1195
+      ]
+    },
+    {
+      "band": "1450–1495",
+      "boards": 14,
+      "recordedElo": [
+        1450,
+        1495
+      ]
+    }
+  ],
+  "sourcePolicies": [
+    {
+      "policy": "incumbent",
+      "seeds": [
+        92511,
+        92512,
+        92513,
+        92514
+      ],
+      "codexStages": [
+        [],
+        [],
+        [],
+        []
+      ],
+      "boardsAtStages": {
+        "24": 21,
+        "28": 10
+      }
+    },
+    {
+      "policy": "two-swap",
+      "seeds": [
+        92511,
+        92512,
+        92513,
+        92514
+      ],
+      "codexStages": [
+        [],
+        [],
+        [],
+        []
+      ],
+      "boardsAtStages": {
+        "24": 21,
+        "28": 11
+      }
+    }
+  ],
+  "seedReplicates": 3,
+  "orientations": 2,
+  "matchedRandomSeeds": 3978,
+  "expectedBouts": 12852,
+  "wins": 470,
+  "losses": 12275,
+  "draws": 107,
+  "errors": 0,
+  "bouts": 12852,
+  "score": 0.04073295985060691,
+  "metrics": [
+    {
+      "policy": "incumbent",
+      "band": "1150",
+      "wins": 183,
+      "losses": 3527,
+      "draws": 10,
+      "errors": 0,
+      "bouts": 3720,
+      "score": 0.05053763440860215,
+      "stages": [
+        {
+          "stage": 24,
+          "wins": 73,
+          "losses": 2441,
+          "draws": 6,
+          "errors": 0,
+          "bouts": 2520,
+          "score": 0.03015873015873016
+        },
+        {
+          "stage": 28,
+          "wins": 110,
+          "losses": 1086,
+          "draws": 4,
+          "errors": 0,
+          "bouts": 1200,
+          "score": 0.09333333333333334
+        }
+      ]
+    },
+    {
+      "policy": "incumbent",
+      "band": "1450–1495",
+      "wins": 13,
+      "losses": 2591,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 2604,
+      "score": 0.0049923195084485405,
+      "stages": [
+        {
+          "stage": 24,
+          "wins": 3,
+          "losses": 1761,
+          "draws": 0,
+          "errors": 0,
+          "bouts": 1764,
+          "score": 0.0017006802721088435
+        },
+        {
+          "stage": 28,
+          "wins": 10,
+          "losses": 830,
+          "draws": 0,
+          "errors": 0,
+          "bouts": 840,
+          "score": 0.011904761904761904
+        }
+      ]
+    },
+    {
+      "policy": "two-swap",
+      "band": "1150",
+      "wins": 258,
+      "losses": 3508,
+      "draws": 74,
+      "errors": 0,
+      "bouts": 3840,
+      "score": 0.07682291666666667,
+      "stages": [
+        {
+          "stage": 24,
+          "wins": 124,
+          "losses": 2363,
+          "draws": 33,
+          "errors": 0,
+          "bouts": 2520,
+          "score": 0.05575396825396826
+        },
+        {
+          "stage": 28,
+          "wins": 134,
+          "losses": 1145,
+          "draws": 41,
+          "errors": 0,
+          "bouts": 1320,
+          "score": 0.11704545454545455
+        }
+      ]
+    },
+    {
+      "policy": "two-swap",
+      "band": "1450–1495",
+      "wins": 16,
+      "losses": 2649,
+      "draws": 23,
+      "errors": 0,
+      "bouts": 2688,
+      "score": 0.010230654761904762,
+      "stages": [
+        {
+          "stage": 24,
+          "wins": 3,
+          "losses": 1747,
+          "draws": 14,
+          "errors": 0,
+          "bouts": 1764,
+          "score": 0.005668934240362812
+        },
+        {
+          "stage": 28,
+          "wins": 13,
+          "losses": 902,
+          "draws": 9,
+          "errors": 0,
+          "bouts": 924,
+          "score": 0.01893939393939394
+        }
+      ]
+    }
+  ],
+  "perSourceLobby": [
+    {
+      "policy": "incumbent",
+      "band": "1150",
+      "stage": 24,
+      "sourceLobbySeed": 92511,
+      "wins": 33,
+      "losses": 564,
+      "draws": 3,
+      "errors": 0,
+      "bouts": 600,
+      "score": 0.0575
+    },
+    {
+      "policy": "incumbent",
+      "band": "1150",
+      "stage": 24,
+      "sourceLobbySeed": 92512,
+      "wins": 16,
+      "losses": 703,
+      "draws": 1,
+      "errors": 0,
+      "bouts": 720,
+      "score": 0.022916666666666665
+    },
+    {
+      "policy": "incumbent",
+      "band": "1150",
+      "stage": 24,
+      "sourceLobbySeed": 92513,
+      "wins": 3,
+      "losses": 477,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 480,
+      "score": 0.00625
+    },
+    {
+      "policy": "incumbent",
+      "band": "1150",
+      "stage": 24,
+      "sourceLobbySeed": 92514,
+      "wins": 21,
+      "losses": 697,
+      "draws": 2,
+      "errors": 0,
+      "bouts": 720,
+      "score": 0.030555555555555555
+    },
+    {
+      "policy": "incumbent",
+      "band": "1150",
+      "stage": 28,
+      "sourceLobbySeed": 92511,
+      "wins": 61,
+      "losses": 299,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 360,
+      "score": 0.16944444444444445
+    },
+    {
+      "policy": "incumbent",
+      "band": "1150",
+      "stage": 28,
+      "sourceLobbySeed": 92512,
+      "wins": 23,
+      "losses": 215,
+      "draws": 2,
+      "errors": 0,
+      "bouts": 240,
+      "score": 0.1
+    },
+    {
+      "policy": "incumbent",
+      "band": "1150",
+      "stage": 28,
+      "sourceLobbySeed": 92513,
+      "wins": 5,
+      "losses": 234,
+      "draws": 1,
+      "errors": 0,
+      "bouts": 240,
+      "score": 0.022916666666666665
+    },
+    {
+      "policy": "incumbent",
+      "band": "1150",
+      "stage": 28,
+      "sourceLobbySeed": 92514,
+      "wins": 21,
+      "losses": 338,
+      "draws": 1,
+      "errors": 0,
+      "bouts": 360,
+      "score": 0.059722222222222225
+    },
+    {
+      "policy": "incumbent",
+      "band": "1450–1495",
+      "stage": 24,
+      "sourceLobbySeed": 92511,
+      "wins": 0,
+      "losses": 420,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 420,
+      "score": 0
+    },
+    {
+      "policy": "incumbent",
+      "band": "1450–1495",
+      "stage": 24,
+      "sourceLobbySeed": 92512,
+      "wins": 1,
+      "losses": 503,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 504,
+      "score": 0.001984126984126984
+    },
+    {
+      "policy": "incumbent",
+      "band": "1450–1495",
+      "stage": 24,
+      "sourceLobbySeed": 92513,
+      "wins": 0,
+      "losses": 336,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 336,
+      "score": 0
+    },
+    {
+      "policy": "incumbent",
+      "band": "1450–1495",
+      "stage": 24,
+      "sourceLobbySeed": 92514,
+      "wins": 2,
+      "losses": 502,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 504,
+      "score": 0.003968253968253968
+    },
+    {
+      "policy": "incumbent",
+      "band": "1450–1495",
+      "stage": 28,
+      "sourceLobbySeed": 92511,
+      "wins": 10,
+      "losses": 242,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 252,
+      "score": 0.03968253968253968
+    },
+    {
+      "policy": "incumbent",
+      "band": "1450–1495",
+      "stage": 28,
+      "sourceLobbySeed": 92512,
+      "wins": 0,
+      "losses": 168,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 168,
+      "score": 0
+    },
+    {
+      "policy": "incumbent",
+      "band": "1450–1495",
+      "stage": 28,
+      "sourceLobbySeed": 92513,
+      "wins": 0,
+      "losses": 168,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 168,
+      "score": 0
+    },
+    {
+      "policy": "incumbent",
+      "band": "1450–1495",
+      "stage": 28,
+      "sourceLobbySeed": 92514,
+      "wins": 0,
+      "losses": 252,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 252,
+      "score": 0
+    },
+    {
+      "policy": "two-swap",
+      "band": "1150",
+      "stage": 24,
+      "sourceLobbySeed": 92511,
+      "wins": 43,
+      "losses": 557,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 600,
+      "score": 0.07166666666666667
+    },
+    {
+      "policy": "two-swap",
+      "band": "1150",
+      "stage": 24,
+      "sourceLobbySeed": 92512,
+      "wins": 5,
+      "losses": 715,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 720,
+      "score": 0.006944444444444444
+    },
+    {
+      "policy": "two-swap",
+      "band": "1150",
+      "stage": 24,
+      "sourceLobbySeed": 92513,
+      "wins": 45,
+      "losses": 553,
+      "draws": 2,
+      "errors": 0,
+      "bouts": 600,
+      "score": 0.07666666666666666
+    },
+    {
+      "policy": "two-swap",
+      "band": "1150",
+      "stage": 24,
+      "sourceLobbySeed": 92514,
+      "wins": 31,
+      "losses": 538,
+      "draws": 31,
+      "errors": 0,
+      "bouts": 600,
+      "score": 0.0775
+    },
+    {
+      "policy": "two-swap",
+      "band": "1150",
+      "stage": 28,
+      "sourceLobbySeed": 92511,
+      "wins": 34,
+      "losses": 206,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 240,
+      "score": 0.14166666666666666
+    },
+    {
+      "policy": "two-swap",
+      "band": "1150",
+      "stage": 28,
+      "sourceLobbySeed": 92512,
+      "wins": 20,
+      "losses": 336,
+      "draws": 4,
+      "errors": 0,
+      "bouts": 360,
+      "score": 0.06111111111111111
+    },
+    {
+      "policy": "two-swap",
+      "band": "1150",
+      "stage": 28,
+      "sourceLobbySeed": 92513,
+      "wins": 47,
+      "losses": 308,
+      "draws": 5,
+      "errors": 0,
+      "bouts": 360,
+      "score": 0.1375
+    },
+    {
+      "policy": "two-swap",
+      "band": "1150",
+      "stage": 28,
+      "sourceLobbySeed": 92514,
+      "wins": 33,
+      "losses": 295,
+      "draws": 32,
+      "errors": 0,
+      "bouts": 360,
+      "score": 0.1361111111111111
+    },
+    {
+      "policy": "two-swap",
+      "band": "1450–1495",
+      "stage": 24,
+      "sourceLobbySeed": 92511,
+      "wins": 0,
+      "losses": 420,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 420,
+      "score": 0
+    },
+    {
+      "policy": "two-swap",
+      "band": "1450–1495",
+      "stage": 24,
+      "sourceLobbySeed": 92512,
+      "wins": 1,
+      "losses": 503,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 504,
+      "score": 0.001984126984126984
+    },
+    {
+      "policy": "two-swap",
+      "band": "1450–1495",
+      "stage": 24,
+      "sourceLobbySeed": 92513,
+      "wins": 0,
+      "losses": 420,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 420,
+      "score": 0
+    },
+    {
+      "policy": "two-swap",
+      "band": "1450–1495",
+      "stage": 24,
+      "sourceLobbySeed": 92514,
+      "wins": 2,
+      "losses": 404,
+      "draws": 14,
+      "errors": 0,
+      "bouts": 420,
+      "score": 0.02142857142857143
+    },
+    {
+      "policy": "two-swap",
+      "band": "1450–1495",
+      "stage": 28,
+      "sourceLobbySeed": 92511,
+      "wins": 0,
+      "losses": 168,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 168,
+      "score": 0
+    },
+    {
+      "policy": "two-swap",
+      "band": "1450–1495",
+      "stage": 28,
+      "sourceLobbySeed": 92512,
+      "wins": 2,
+      "losses": 250,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 252,
+      "score": 0.007936507936507936
+    },
+    {
+      "policy": "two-swap",
+      "band": "1450–1495",
+      "stage": 28,
+      "sourceLobbySeed": 92513,
+      "wins": 5,
+      "losses": 247,
+      "draws": 0,
+      "errors": 0,
+      "bouts": 252,
+      "score": 0.01984126984126984
+    },
+    {
+      "policy": "two-swap",
+      "band": "1450–1495",
+      "stage": 28,
+      "sourceLobbySeed": 92514,
+      "wins": 6,
+      "losses": 237,
+      "draws": 9,
+      "errors": 0,
+      "bouts": 252,
+      "score": 0.041666666666666664
+    }
+  ],
+  "errorExamples": []
+}

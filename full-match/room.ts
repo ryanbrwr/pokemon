@@ -1,3 +1,4 @@
+import { RustGameRoom, type NativeSeat, type PolicyGrant } from "./rust-game"
 import type { Client } from "../.full-upstream/node_modules/colyseus"
 import GameRoom from "../.full-upstream/app/rooms/game-room"
 import Player from "../.full-upstream/app/models/colyseus-models/player"
@@ -19,6 +20,7 @@ import { FlowerPotMons, getFlowerPotsUnlocked } from "../.full-upstream/app/core
 import { getLevelUpCost } from "../.full-upstream/app/models/colyseus-models/experience-manager"
 import { Passive } from "../.full-upstream/app/types/enum/Passive"
 import { Ability } from "../.full-upstream/app/types/enum/Ability"
+import { AbilityStrategies } from "../.full-upstream/app/core/abilities/abilities"
 import type { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokemon"
 import { canSell } from "../.full-upstream/app/core/pokemon-entity"
 import { EvolutionManager } from "../.full-upstream/app/core/evolution-logic/evolution-manager"
@@ -31,7 +33,7 @@ import type { SpendingIntent } from "./spending-search"
 import { carouselItemValue, playPrep, type Plan } from "./agent"
 import { deployedPolicy, type Policy } from "./policy"
 import { improveFormation } from "./formation"
-import { freezeLineupScouts, improveCombatLineup } from "./combat-lineup"
+import { freezeLineupScouts, improveCombatLineup, type LineupProposal, type LineupSelector } from "./combat-lineup"
 import { forecastOpponents } from "./matchup-forecast"
 import { improveCarryTransition } from "./carry-transition"
 import { prepareNeutralEncounter } from "./pve-tactics"
@@ -40,11 +42,24 @@ import { applyVerticalPlan } from "./vertical-plan"
 import { reviewAction, watchedActions, type Correction } from "./mistakes"
 import { publicRating, recordResult, TARGET_ELO } from "./rating"
 
+// Astral Barrage can cast after the last enemy despawns. Keep its cast and movement but drop targetless attacks.
+const astralBarrage = AbilityStrategies[Ability.ASTRAL_BARRAGE]
+const processAstralBarrage = astralBarrage.process.bind(astralBarrage)
+astralBarrage.process = (pokemon, board, target, crit, preventDefaultAnim) => {
+  const firstNewCommand = pokemon.commands.length
+  processAstralBarrage(pokemon, board, target, crit, preventDefaultAnim)
+  let hasEnemy = false
+  board.forEach((_x, _y, entity) => {
+    if (entity && entity.team !== pokemon.team) hasEnemy = true
+  })
+  if (!hasEnemy) pokemon.commands.splice(firstNewCommand)
+}
+
 export const activeRooms = new Map<string, TrainingRoom>()
 const traits = [Synergy.WATER, Synergy.GROUND, Synergy.GHOST, Synergy.STEEL, Synergy.POISON, Synergy.FIELD, Synergy.FIRE]
 const avatars = ["0007/Normal", "0328/Normal", "0092/Normal", "0304/Normal", "0029/Normal", "0190/Normal", "0155/Normal"]
 const seats = ["Reef", "Quarry", "Hex", "Foundry", "Bramble", "Trail", "Ember"]
-type Options = { key: string; agents: boolean; headless: boolean }
+type Options = { key: string; agents: boolean; headless: boolean; nativeGame?: {seed: number; entrants: string[]} }
 export type Action = {
   type: string; id?: string; x?: number; y?: number; index?: number; item?: Item; other?: Item
   zone?: "berry-tree-zone" | "flower-pot-zone"
@@ -107,7 +122,19 @@ function specialItemDrop(item: Item, unit: Pokemon, player: Player): boolean | u
 
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
 
-export class TrainingRoom extends GameRoom {
+// A native self-play host needs the Colyseus transport constructor and GameRoom's
+// policy helper methods. Running the upstream GameRoom constructor would allocate a
+// second Matter engine and its arena walls before any policy acts.
+const TrainingRoomBase = process.env.PAC_RUST_GAME === "1" ? new Proxy(GameRoom, {
+  construct(target, args, newTarget) {
+    const native = (newTarget as typeof GameRoom & { nativeFleetHost?: boolean }).nativeFleetHost
+    const parent = native ? Object.getPrototypeOf(target) : target
+    return Reflect.construct(parent, args, newTarget)
+  }
+}) : GameRoom
+
+export class TrainingRoom extends TrainingRoomBase {
+  rustGame?: RustGameRoom
   trainingKey = ""
   humanId = "local-player"
   localAgents = true
@@ -138,30 +165,38 @@ export class TrainingRoom extends GameRoom {
     this.trainingKey = options.key
     this.localAgents = options.agents
     this.headless = options.headless
-    await super.onCreate({
+    if (!options.nativeGame) await super.onCreate({
       users: {}, preparationId: "local", name: "Local practice", ownerName: "You",
       noElo: true, gameMode: GameMode.CLASSIC, specialGameRule: null,
       minRank: null, maxRank: null, tournamentId: null, bracketId: null
     })
     this.maxClients = 1
     this.autoDispose = false
+    const nativeSeats: NativeSeat[] = []
     const add = (id: string, name: string, avatar: string, rank: number, role: Role) => {
       // Opponents use actual seats so shops, drafts and income apply to everyone.
       const elo = id === this.humanId ? publicRating().rating : TARGET_ELO
+      if (options.nativeGame) {
+        nativeSeats.push({ id, name, elo, avatar, isBot: false, rank, role })
+        return id
+      }
       const p = new Player(id, name, elo, 1, avatar, false, rank, new Map(), "", role, this.state)
       p.loadingProgress = id === this.humanId ? 0 : 100
       this.state.players.set(id, p)
       this.state.shop.assignShop(p, false, this.state)
-      return p
+      return id
     }
     add(this.humanId, "You", "0258/Normal", 1, Role.BASIC)
     seats.forEach((name, i) => {
-      const p = add("seat-" + i, name, avatars[i], i + 2, Role.BOT)
-      this.plans.set(p.id, {
+      const id = add("seat-" + i, name, avatars[i], i + 2, Role.BOT)
+      this.plans.set(id, {
         traits: [traits[i]], reserve: 20, leveling: ["push", "balance", "roll"][i % 3],
         pick: -1, style: i % 2 ? "spread" : "balanced"
       })
     })
+    if (options.nativeGame) {
+      this.rustGame = new RustGameRoom(this, options.nativeGame.seed, options.nativeGame.entrants, nativeSeats)
+    }
     this.policy = options.agents ? "Codex policies enabled" : "Local engine policies"
     this.onMessage("training-control", (client, message) => {
       if (client.auth?.uid !== this.humanId) return
@@ -174,7 +209,7 @@ export class TrainingRoom extends GameRoom {
     this.clock.setInterval(() => {
       if (!this.clients.length && Date.now() - this.lastActionTime > 300_000) void this.disconnect()
     }, 60_000)
-    if (this.headless) this.startGame()
+    if (this.headless && !this.rustGame) this.startGame()
   }
 
   onMessage(type: string | number, callback: any, validatedCallback?: any) {
@@ -246,7 +281,7 @@ export class TrainingRoom extends GameRoom {
   async onDispose() {
     this.disposed = true
     activeRooms.delete(this.roomId)
-    this.presence.unsubscribe("room-deleted", this.onRoomDeleted)
+    if (!this.rustGame) this.presence.unsubscribe("room-deleted", this.onRoomDeleted)
   }
 
   startGame() {
@@ -302,6 +337,7 @@ export class TrainingRoom extends GameRoom {
         this.driveOpponents()
       }
     } else this.townTarget = undefined
+    if (this.rustGame) return this.rustGame.tick(dt)
     if (this.requestedAdvance) {
       state.time = -1
       this.requestedAdvance = false
@@ -324,6 +360,23 @@ export class TrainingRoom extends GameRoom {
         break
       }
     }
+  }
+
+  applyPolicyGrant(player: Player, changes: PolicyGrant) {
+    if (this.rustGame) return this.rustGame.grant(player.id, changes)
+    player.life += changes.life
+    for (const item of changes.items) player.items.push(item as Item)
+    if (changes.level && player.experienceManager.canLevelUp()) {
+      player.experienceManager.addExperience(player.experienceManager.expNeeded - player.experienceManager.experience)
+    }
+    player.money += changes.gold
+    player.shopFreeRolls += changes.rolls
+    if (changes.xp && player.experienceManager.canLevelUp()) player.experienceManager.addExperience(changes.xp)
+  }
+
+  pickChoice(playerId: string, choiceId: string, index: number, bypassLackOfSpace = false) {
+    if (this.rustGame) return this.rustGame.pick(playerId, choiceId, index, bypassLackOfSpace)
+    return super.pickChoice(playerId, choiceId, index, bypassLackOfSpace)
   }
 
   fakeClient(playerId: string) {
@@ -536,6 +589,10 @@ export class TrainingRoom extends GameRoom {
 
   protected scriptedOpponents() { return this.opponents() }
 
+  protected acceptCombatLineup(_player: Player, _proposal: LineupProposal): boolean { return true }
+
+  protected combatLineupSelector(_player: Player): LineupSelector | undefined { return undefined }
+
   prepareOpponents() {
     const players = this.scriptedOpponents()
     for (const player of players) {
@@ -560,7 +617,10 @@ export class TrainingRoom extends GameRoom {
       const forecast = combatLineupPlayers.some(player => this.opponentPolicy(player).combatLineup >= 2)
         ? forecastOpponents([...this.state.players.values()].filter(player => player.alive)) : undefined
       for (const player of combatLineupPlayers) {
-        try { improveCombatLineup(this, player, scouts, this.opponentPolicy(player).combatLineup, forecast?.get(player.id)) }
+        try {
+          improveCombatLineup(this, player, scouts, this.opponentPolicy(player).combatLineup, forecast?.get(player.id),
+            proposal => this.acceptCombatLineup(player, proposal), this.combatLineupSelector(player))
+        }
         catch { /* Optional search leaves the ordinary formation playable. */ }
       }
     }

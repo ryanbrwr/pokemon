@@ -48,6 +48,8 @@ def compare(base, candidate):
 
 
 if __name__ == "__main__":
+    from native_fleet import dispatch_controller
+    dispatch_controller("compare-native-finals")
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("base", type=Path, help="Folder containing the baseline validation files")
     parser.add_argument("candidate", type=Path, help="Folder containing the candidate validation files")

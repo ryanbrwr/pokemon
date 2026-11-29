@@ -1,0 +1,444 @@
+use super::{Plan, Policy};
+use crate::{
+    data,
+    enums::*,
+    game::{Game, Seat, pokemon, utils::max_team_size},
+    models::pokemon::Pid,
+};
+use serde_json::Value;
+use std::{collections::HashSet, sync::LazyLock};
+
+static UNIT_VALUES: LazyLock<[Value; 3]> = LazyLock::new(|| {
+    [
+        include_str!("../../../full-match/benchmark/unit-effects.json"),
+        include_str!("../../../full-match/benchmark/unit-effects-2.json"),
+        include_str!("../../../full-match/benchmark/unit-effects-3.json"),
+    ]
+    .map(|s| serde_json::from_str::<Value>(s).unwrap()["value"].take())
+});
+pub(super) static ITEM_MEASURE: LazyLock<[Value; 2]> = LazyLock::new(|| {
+    [
+        include_str!("../../../full-match/benchmark/item-effects.json"),
+        include_str!("../../../full-match/benchmark/item-effects-2.json"),
+    ]
+    .map(|s| serde_json::from_str(s).unwrap())
+});
+pub(super) static RECIPES: LazyLock<Vec<(Item, Item, Item)>> = LazyLock::new(|| {
+    crate::game::data::game_data().config["ItemRecipe"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter_map(|(name, parts)| {
+            Some((
+                Item::parse(name)?,
+                Item::parse(parts[0].as_str()?)?,
+                Item::parse(parts[1].as_str()?)?,
+            ))
+        })
+        .collect()
+});
+pub(super) fn stat(item: Item, kind: Stat) -> f64 {
+    data::item_stats(item)
+        .iter()
+        .find(|(s, _)| *s == kind)
+        .map_or(0., |(_, v)| *v)
+}
+pub(super) fn family(name: Pkm) -> Pkm {
+    crate::game::data::game_data()
+        .pokemons
+        .get(name.as_str())
+        .and_then(|d| d.family.as_deref())
+        .and_then(Pkm::parse)
+        .unwrap_or(name)
+}
+pub(super) fn benchable(g: &Game, id: Pid) -> bool {
+    crate::game::data::game_data().pokemons[g.world[id].name.as_str()].can_be_benched
+}
+pub(super) fn active(g: &Game, seat: Seat) -> Vec<Pid> {
+    g.world.players[seat]
+        .board
+        .keys()
+        .into_iter()
+        .filter(|id| g.world[*id].position_y > 0 && pokemon::does_count_for_team_size(g, *id))
+        .collect()
+}
+pub(super) fn cap(g: &Game, seat: Seat) -> usize {
+    max_team_size(g.world.players[seat].level, g.state.special_game_rule) as usize
+}
+pub(super) fn item_value(i: Item) -> f64 {
+    match i {
+        Item::CHOICE_SPECS => 9.,
+        Item::MAX_ELIXIR | Item::KINGS_ROCK | Item::WONDER_BOX => 7.,
+        Item::SHELL_BELL | Item::SOUL_DEW | Item::ROCKY_HELMET | Item::ASSAULT_VEST => 6.,
+        Item::MUSCLE_BAND => 5.,
+        Item::WIDE_LENS => 4.,
+        Item::MAGNET => 1.,
+        _ => {
+            2.4 + stat(i, Stat::AP) / 25.
+                + stat(i, Stat::HP) / 40.
+                + stat(i, Stat::ATK) / 4.
+                + stat(i, Stat::PP) / 16.
+                + stat(i, Stat::SPEED) / 22.
+        }
+    }
+}
+pub(super) fn measured_unit(name: Pkm, pol: &Policy) -> f64 {
+    pol.unit_table
+        * 50.
+        * UNIT_VALUES[pol.unit_round as usize][name.as_str()]
+            .as_f64()
+            .unwrap_or(0.)
+}
+pub(super) fn power(g: &Game, id: Pid, pol: &Policy) -> f64 {
+    let u = &g.world[id];
+    measured_unit(u.name, pol)
+        + u.max_hp / 34.
+        + u.atk / 3.
+        + u.stars * 4.
+        + u.speed / 32.
+        + (u.def + u.spe_def) / 5.
+        + u.items
+            .values()
+            .iter()
+            .fold(0., |s, i| s + item_value(*i) * 0.8)
+        + match u.rarity {
+            Rarity::LEGENDARY => 3.,
+            Rarity::UNIQUE => 1.5,
+            _ => 0.,
+        }
+}
+pub(super) fn score(g: &Game, team: &[Pid], plan: &Plan, pol: &Policy) -> f64 {
+    let mut seen = HashSet::new();
+    let mut counts: crate::js::OrderedMap<Synergy, f64> = crate::js::OrderedMap::new();
+    let mut value = 0.;
+    let mut melee = 0;
+    for &id in team {
+        let u = &g.world[id];
+        value += power(g, id, pol);
+        melee += usize::from(u.range <= 1.);
+        for t in u.types.values() {
+            if seen.insert((family(u.name), t)) {
+                counts.set(t, counts.get(t).unwrap_or(0.) + 1.);
+            }
+        }
+    }
+    for t in counts.keys() {
+        let count = counts.get(t).unwrap();
+        let limits = data::synergy_thresholds(t);
+        let tier = limits.iter().filter(|v| **v <= count).count() as f64;
+        let trait_value = if t == Synergy::WATER {
+            1.7
+        } else {
+            pol.trait_value - 0.2
+        };
+        let depth = if pol.lineup_progression > 0. && tier > 0. {
+            0.58 + f64::from(tier >= 2.) * 1.62 + (tier - 2.).max(0.) * 2.2
+        } else {
+            tier
+        };
+        // Real late boards run seven or more units of one trait; reward each family past four.
+        if pol.trait_depth > 0. && count >= 5. {
+            value += pol.trait_depth * 1.5 * (count - 4.);
+        }
+        value += depth * trait_value
+            + count.min(4.)
+                * if plan.traits.iter().any(|s| s == t.as_str()) {
+                    0.8
+                } else {
+                    0.22
+                };
+        value += trait_weight(pol, t) * 2. * count;
+        if let Some(f) = &plan.vertical_target {
+            // Real late boards field seven to nine units of one trait: commit the board to the target.
+            if pol.mono_trait > 0. && f.trait_name == t.as_str() {
+                value += pol.mono_trait * 2. * count;
+            }
+            if f.trait_name == t.as_str() && limits.contains(&f.tier) {
+                let realized = limits.iter().filter(|v| **v <= count.min(f.tier)).count() as f64;
+                value += trait_value.max(4.)
+                    * ((realized - 1.).max(0.) * 0.55
+                        + if count >= f.tier {
+                            0.22
+                        } else if count + 1. == f.tier {
+                            0.17
+                        } else {
+                            0.
+                        });
+            }
+        }
+    }
+    if team.len() >= 3 && (melee == 0 || melee == team.len()) {
+        value -= 3.5;
+    }
+    value + super::roles::role_score(g, team, &counts, pol)
+}
+pub(super) fn select_team(
+    g: &Game,
+    owned: &[Pid],
+    slots: usize,
+    plan: &Plan,
+    pol: &Policy,
+    look: bool,
+) -> Vec<Pid> {
+    let pinned: Vec<_> = owned
+        .iter()
+        .copied()
+        .filter(|id| {
+            pol.legal_formation > 0.
+                && g.world[*id].position_y > 0
+                && !benchable(g, *id)
+                && pokemon::does_count_for_team_size(g, *id)
+        })
+        .take(slots)
+        .collect();
+    let mut pool: Vec<_> = owned
+        .iter()
+        .copied()
+        .filter(|id| {
+            pokemon::can_be_placed(g, *id)
+                && pokemon::does_count_for_team_size(g, *id)
+                && !pinned.contains(id)
+        })
+        .collect();
+    pool.sort_by(|a, b| power(g, *b, pol).total_cmp(&power(g, *a, pol)));
+    pool.truncate(15usize.saturating_sub(pinned.len()));
+    let pool = [pinned.as_slice(), &pool].concat();
+    let mut team = pinned.clone();
+    while team.len() < slots && team.len() < pool.len() {
+        let mut best = None;
+        let mut max = f64::NEG_INFINITY;
+        for id in &pool {
+            if team.contains(id) {
+                continue;
+            }
+            team.push(*id);
+            let value = score(g, &team, plan, pol);
+            team.pop();
+            if value > max {
+                best = Some(*id);
+                max = value;
+            }
+        }
+        team.push(best.unwrap());
+    }
+    for _ in 0..2 {
+        let mut gain = score(g, &team, plan, pol);
+        let mut best = None;
+        for &id in &pool {
+            if team.contains(&id) {
+                continue;
+            }
+            for i in 0..team.len() {
+                if pinned.contains(&team[i]) {
+                    continue;
+                }
+                let mut alt = team.clone();
+                alt[i] = id;
+                let s = score(g, &alt, plan, pol);
+                if s > gain {
+                    best = Some(alt);
+                    gain = s
+                }
+            }
+        }
+        match best {
+            Some(alt) => team = alt,
+            None => break,
+        }
+    }
+    if look && team.len() >= 5 && pool.len() - team.len() >= 2 {
+        let mut mids = vec![];
+        let bench: Vec<_> = pool
+            .iter()
+            .copied()
+            .filter(|id| !team.contains(id))
+            .collect();
+        for &id in &bench {
+            for i in 0..team.len() {
+                if !benchable(g, team[i]) {
+                    continue;
+                }
+                let mut alt = team.clone();
+                alt[i] = id;
+                let s = score(g, &alt, plan, pol);
+                mids.push((s, id, alt));
+            }
+        }
+        mids.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut gain = score(g, &team, plan, pol);
+        for (_, first, mid) in mids.into_iter().take(4) {
+            for &id in &bench {
+                if id == first {
+                    continue;
+                }
+                for i in 0..mid.len() {
+                    if mid[i] == first || !benchable(g, mid[i]) {
+                        continue;
+                    }
+                    let mut alt = mid.clone();
+                    alt[i] = id;
+                    let s = score(g, &alt, plan, pol);
+                    if s > gain {
+                        team = alt;
+                        gain = s;
+                    }
+                }
+            }
+        }
+    }
+    team
+}
+pub(super) fn equip(g: &mut Game, seat: Seat, i: Item, id: Pid) {
+    let p = &g.world[id];
+    crate::game::commands::dispatch(g,crate::game::commands::Command::DragDropItem{player:seat,item:i,zone:"board".into(),index:p.position_x+8*p.position_y});
+}
+pub(super) fn move_unit(g: &mut Game, seat: Seat, id: Pid, x: i32, y: i32) {
+    let uid = g.world[id].id.clone();
+    crate::game::commands::dispatch(g,crate::game::commands::Command::DragDropPokemon{player:seat,id:uid,x,y})
+}
+pub fn deploy_lineup(g: &mut Game, seat: Seat, team: &[Pid], columns: &[i32], ranged_row: i32) {
+    let squares = |row: i32| {
+        let mut seen = vec![];
+        for y in [row, 2, 3, 1] {
+            if !seen.contains(&y) {
+                seen.push(y)
+            }
+        }
+        seen.into_iter()
+            .flat_map(|y| columns.iter().copied().map(move |x| (x, y)))
+            .collect::<Vec<_>>()
+    };
+    let mut held = Vec::new();
+    for &id in team {
+        if g.world[id].position_y > 0 {
+            continue;
+        }
+        let outgoing = g.world.players[seat]
+            .board
+            .keys()
+            .into_iter()
+            .find(|other| {
+                g.world[*other].position_y > 0
+                    && benchable(g, *other)
+                    && pokemon::does_count_for_team_size(g, *other)
+                    && !team.contains(other)
+            });
+        let pos = outgoing
+            .map(|out| (g.world[out].position_x, g.world[out].position_y))
+            .or_else(|| {
+                squares(if g.world[id].range <= 1. {
+                    3
+                } else {
+                    ranged_row
+                })
+                .into_iter()
+                .find(|(x, y)| {
+                    crate::models::player::get_pokemon_at(&g.world, seat, *x, *y).is_none()
+                })
+            });
+        if let Some((x, y)) = pos {
+            move_unit(g, seat, id, x, y)
+        }
+    }
+    for &id in team {
+        if g.world[id].position_y == 0 {
+            continue;
+        }
+        let pos = squares(if g.world[id].range <= 1. {
+            3
+        } else {
+            ranged_row
+        })
+        .into_iter()
+        .find(|(x, y)| {
+            !held.contains(&(*x, *y))
+                && crate::models::player::get_pokemon_at(&g.world, seat, *x, *y)
+                    .is_none_or(|target| team.contains(&target))
+        });
+        if let Some((x, y)) = pos {
+            if (g.world[id].position_x, g.world[id].position_y) != (x, y) {
+                move_unit(g, seat, id, x, y)
+            }
+            held.push((g.world[id].position_x, g.world[id].position_y))
+        }
+    }
+}
+pub(super) fn deploy(g: &mut Game, seat: Seat, plan: &Plan, pol: &Policy) -> Vec<Pid> {
+    let slots = cap(g, seat);
+    let mut team = select_team(
+        g,
+        &g.world.players[seat].board.keys(),
+        slots,
+        plan,
+        pol,
+        g.state.stage_level >= 16. && pol.late_lineup > 0.,
+    );
+    team.sort_by(|a, b| power(g, *b, pol).total_cmp(&power(g, *a, pol)));
+    let mut rows = [0; 4];
+    let columns = if plan.style == "spread" {
+        [1, 6, 3, 4, 0, 7, 2, 5]
+    } else {
+        [3, 4, 2, 5, 1, 6, 0, 7]
+    };
+    if pol.legal_formation > 0. {
+        deploy_lineup(
+            g,
+            seat,
+            &team,
+            &columns,
+            if plan.style == "front" { 2 } else { 1 },
+        );
+        super::board_model::refine_lineup(g, seat, pol);
+        return team;
+    }
+    for &id in &team {
+        let unit = &g.world[id];
+        let y = if unit.range == 1. {
+            3
+        } else if plan.style == "front" {
+            2
+        } else {
+            1
+        };
+        let x = columns[rows[y as usize] % 8];
+        rows[y as usize] += 1;
+        if (unit.position_x, unit.position_y) == (x, y) {
+            continue;
+        }
+        if unit.position_y == 0
+            && crate::models::player::get_pokemon_at(&g.world, seat, x, y).is_none()
+            && crate::game::room::get_team_size(g, seat) >= slots as f64
+        {
+            if let Some(out) = g.world.players[seat]
+                .board
+                .keys()
+                .into_iter()
+                .find(|p| g.world[*p].position_y > 0 && !team.contains(p) && benchable(g, *p))
+            {
+                move_unit(
+                    g,
+                    seat,
+                    id,
+                    g.world[out].position_x,
+                    g.world[out].position_y,
+                );
+            }
+        }
+        move_unit(g, seat, id, x, y);
+    }
+    super::board_model::refine_lineup(g, seat, pol);
+    team
+}
+pub fn deploy_craft_lineup(g: &mut Game, seat: Seat, plan: &Plan, policy: &Policy) {
+    deploy(g, seat, plan, policy);
+}
+
+/// Extra pull toward a trait: the measured weights scaled by `traitTable`, plus one trait named by `favorTrait`.
+/// The weights are policy settings (`traitWeight<Trait>`, hundredths) so experiments can change them without a
+/// rebuild. Their defaults are the gains over Craft v9 from favouring each trait (trait-arms-v9, 1,024 games
+/// each), in placement points / 4, with gains under one point set to zero.
+pub fn trait_weight(pol: &Policy, t: Synergy) -> f64 {
+    let weights = [pol.trait_weight_normal, pol.trait_weight_flying, pol.trait_weight_field, pol.trait_weight_dark, pol.trait_weight_ground, pol.trait_weight_psychic, pol.trait_weight_grass, pol.trait_weight_bug, pol.trait_weight_water, pol.trait_weight_aquatic, pol.trait_weight_poison, pol.trait_weight_fairy, pol.trait_weight_fighting, pol.trait_weight_fire, pol.trait_weight_ghost, pol.trait_weight_rock, pol.trait_weight_monster, pol.trait_weight_amorphous, pol.trait_weight_wild, pol.trait_weight_sound, pol.trait_weight_flora, pol.trait_weight_steel, pol.trait_weight_electric, pol.trait_weight_ice, pol.trait_weight_baby, pol.trait_weight_human, pol.trait_weight_dragon, pol.trait_weight_light, pol.trait_weight_gourmet, pol.trait_weight_fossil, pol.trait_weight_artificial];
+    let index = Synergy::ALL.iter().position(|s| *s == t).unwrap_or(0);
+    pol.trait_table * (weights[index] / 100.) + f64::from(pol.favor_trait as usize == index + 1)
+}

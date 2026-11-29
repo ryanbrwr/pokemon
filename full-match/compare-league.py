@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Compare two checkpoints against the same frozen opponents and mirrored seeds."""
 
+if __name__ == "__main__":
+    from native_fleet import dispatch_controller
+    dispatch_controller("compare-league")
+
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256

@@ -137,4 +137,6 @@ def main():
 
 
 if __name__ == "__main__":
+    from native_train import launch
+    launch("--fit-placement-critic")
     main()

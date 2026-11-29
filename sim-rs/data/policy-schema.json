@@ -1,0 +1,604 @@
+{
+  "freeSpendUntil": {
+    "field": "free_spend_until",
+    "min": 3,
+    "max": 10,
+    "default": 5,
+    "required": true
+  },
+  "earlyReserve": {
+    "field": "early_reserve",
+    "min": 0,
+    "max": 24,
+    "default": 10,
+    "required": true
+  },
+  "healthyReserve": {
+    "field": "healthy_reserve",
+    "min": 0,
+    "max": 50,
+    "default": 38,
+    "required": true
+  },
+  "lateReserve": {
+    "field": "late_reserve",
+    "min": 0,
+    "max": 46,
+    "default": 0,
+    "required": true
+  },
+  "healthToRollDown": {
+    "field": "health_to_roll_down",
+    "min": 16,
+    "max": 70,
+    "default": 36,
+    "required": true
+  },
+  "midRolls": {
+    "field": "mid_rolls",
+    "min": 2,
+    "max": 26,
+    "default": 5,
+    "required": true
+  },
+  "lateRolls": {
+    "field": "late_rolls",
+    "min": 7,
+    "max": 40,
+    "default": 21,
+    "required": true
+  },
+  "levelPace": {
+    "field": "level_pace",
+    "min": -2,
+    "max": 2,
+    "default": 0,
+    "required": true
+  },
+  "levelNineStage": {
+    "field": "level_nine_stage",
+    "min": 21,
+    "max": 28,
+    "default": 25,
+    "required": true
+  },
+  "xpReserve": {
+    "field": "xp_reserve",
+    "min": 0,
+    "max": 20,
+    "default": 12,
+    "required": true
+  },
+  "pairValue": {
+    "field": "pair_value",
+    "min": 3,
+    "max": 30,
+    "default": 6,
+    "required": true
+  },
+  "traitValue": {
+    "field": "trait_value",
+    "min": 3,
+    "max": 30,
+    "default": 7,
+    "required": true
+  },
+  "carryItems": {
+    "field": "carry_items",
+    "min": 0,
+    "max": 7,
+    "default": 0,
+    "required": true
+  },
+  "componentHoldUntil": {
+    "field": "component_hold_until",
+    "min": 2,
+    "max": 8,
+    "default": 7,
+    "required": true
+  },
+  "searchDepth": {
+    "field": "search_depth",
+    "min": 0,
+    "max": 4,
+    "default": 0,
+    "required": true
+  },
+  "carouselPreference": {
+    "field": "carousel_preference",
+    "min": 0,
+    "max": 5,
+    "default": 0,
+    "required": false
+  },
+  "saveForNine": {
+    "field": "save_for_nine",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "economySearch": {
+    "field": "economy_search",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "required": false
+  },
+  "lateBank": {
+    "field": "late_bank",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "required": false
+  },
+  "lateMarket": {
+    "field": "late_market",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "required": false
+  },
+  "lateCraft": {
+    "field": "late_craft",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "required": false
+  },
+  "lateDraft": {
+    "field": "late_draft",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "lateCarousel": {
+    "field": "late_carousel",
+    "min": 0,
+    "max": 5,
+    "default": 0,
+    "required": false
+  },
+  "marketDiscipline": {
+    "field": "market_discipline",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "required": false
+  },
+  "roleLineup": {
+    "field": "role_lineup",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "required": false
+  },
+  "fittedLineup": {
+    "field": "fitted_lineup",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "required": false
+  },
+  "legalFormation": {
+    "field": "legal_formation",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "lateLineup": {
+    "field": "late_lineup",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "required": false
+  },
+  "lateCombat": {
+    "field": "late_combat",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "eliteArchetypes": {
+    "field": "elite_archetypes",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "tempoRepair": {
+    "field": "tempo_repair",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "lineupProgression": {
+    "field": "lineup_progression",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "required": false
+  },
+  "draftRoles": {
+    "field": "draft_roles",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "craftPlanner": {
+    "field": "craft_planner",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "combatCraft": {
+    "field": "combat_craft",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "traitRewardFit": {
+    "field": "trait_reward_fit",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "pveTactics": {
+    "field": "pve_tactics",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "lateHorizon": {
+    "field": "late_horizon",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "required": false
+  },
+  "combatLineup": {
+    "field": "combat_lineup",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "required": false
+  },
+  "verticalPlan": {
+    "field": "vertical_plan",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "formationTrials": {
+    "field": "formation_trials",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "required": false
+  },
+  "carryTransition": {
+    "field": "carry_transition",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "inspectShopBeforeRolling": {
+    "field": "inspect_shop_before_rolling",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "itemStack": {
+    "field": "item_stack",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "itemMeta": {
+    "field": "item_meta",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "required": false
+  },
+  "itemTable": {
+    "field": "item_table",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "required": false
+  },
+  "unitTable": {
+    "field": "unit_table",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "required": false
+  },
+  "unitRound": {
+    "field": "unit_round",
+    "min": 0,
+    "max": 2,
+    "default": 0,
+    "required": false
+  },
+  "boardModel": {
+    "field": "board_model",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "required": false
+  },
+  "traitDepth": {
+    "field": "trait_depth",
+    "min": 0,
+    "max": 4,
+    "default": 0,
+    "required": false
+  },
+  "monoTrait": {
+    "field": "mono_trait",
+    "min": 0,
+    "max": 4,
+    "default": 0,
+    "required": false
+  },
+  "favorTrait": {
+    "field": "favor_trait",
+    "min": 0,
+    "max": 31,
+    "default": 0,
+    "required": false
+  },
+  "traitTable": {
+    "field": "trait_table",
+    "min": 0,
+    "max": 4,
+    "default": 0,
+    "required": false
+  },
+  "traitChoice": {
+    "field": "trait_choice",
+    "min": 0,
+    "max": 4,
+    "default": 0,
+    "required": false
+  },
+  "favorLate": {
+    "field": "favor_late",
+    "min": 0,
+    "max": 31,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightNormal": {
+    "field": "trait_weight_normal",
+    "min": -500,
+    "max": 500,
+    "default": -81,
+    "required": false
+  },
+  "traitWeightFlying": {
+    "field": "trait_weight_flying",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightField": {
+    "field": "trait_weight_field",
+    "min": -500,
+    "max": 500,
+    "default": -40,
+    "required": false
+  },
+  "traitWeightDark": {
+    "field": "trait_weight_dark",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightGround": {
+    "field": "trait_weight_ground",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightPsychic": {
+    "field": "trait_weight_psychic",
+    "min": -500,
+    "max": 500,
+    "default": -42,
+    "required": false
+  },
+  "traitWeightGrass": {
+    "field": "trait_weight_grass",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightBug": {
+    "field": "trait_weight_bug",
+    "min": -500,
+    "max": 500,
+    "default": 39,
+    "required": false
+  },
+  "traitWeightWater": {
+    "field": "trait_weight_water",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightAquatic": {
+    "field": "trait_weight_aquatic",
+    "min": -500,
+    "max": 500,
+    "default": 96,
+    "required": false
+  },
+  "traitWeightPoison": {
+    "field": "trait_weight_poison",
+    "min": -500,
+    "max": 500,
+    "default": -62,
+    "required": false
+  },
+  "traitWeightFairy": {
+    "field": "trait_weight_fairy",
+    "min": -500,
+    "max": 500,
+    "default": -43,
+    "required": false
+  },
+  "traitWeightFighting": {
+    "field": "trait_weight_fighting",
+    "min": -500,
+    "max": 500,
+    "default": 121,
+    "required": false
+  },
+  "traitWeightFire": {
+    "field": "trait_weight_fire",
+    "min": -500,
+    "max": 500,
+    "default": -98,
+    "required": false
+  },
+  "traitWeightGhost": {
+    "field": "trait_weight_ghost",
+    "min": -500,
+    "max": 500,
+    "default": -38,
+    "required": false
+  },
+  "traitWeightRock": {
+    "field": "trait_weight_rock",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightMonster": {
+    "field": "trait_weight_monster",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightAmorphous": {
+    "field": "trait_weight_amorphous",
+    "min": -500,
+    "max": 500,
+    "default": -47,
+    "required": false
+  },
+  "traitWeightWild": {
+    "field": "trait_weight_wild",
+    "min": -500,
+    "max": 500,
+    "default": -56,
+    "required": false
+  },
+  "traitWeightSound": {
+    "field": "trait_weight_sound",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightFlora": {
+    "field": "trait_weight_flora",
+    "min": -500,
+    "max": 500,
+    "default": -41,
+    "required": false
+  },
+  "traitWeightSteel": {
+    "field": "trait_weight_steel",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightElectric": {
+    "field": "trait_weight_electric",
+    "min": -500,
+    "max": 500,
+    "default": -31,
+    "required": false
+  },
+  "traitWeightIce": {
+    "field": "trait_weight_ice",
+    "min": -500,
+    "max": 500,
+    "default": -41,
+    "required": false
+  },
+  "traitWeightBaby": {
+    "field": "trait_weight_baby",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightHuman": {
+    "field": "trait_weight_human",
+    "min": -500,
+    "max": 500,
+    "default": -55,
+    "required": false
+  },
+  "traitWeightDragon": {
+    "field": "trait_weight_dragon",
+    "min": -500,
+    "max": 500,
+    "default": -35,
+    "required": false
+  },
+  "traitWeightLight": {
+    "field": "trait_weight_light",
+    "min": -500,
+    "max": 500,
+    "default": -34,
+    "required": false
+  },
+  "traitWeightGourmet": {
+    "field": "trait_weight_gourmet",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  },
+  "traitWeightFossil": {
+    "field": "trait_weight_fossil",
+    "min": -500,
+    "max": 500,
+    "default": 33,
+    "required": false
+  },
+  "traitWeightArtificial": {
+    "field": "trait_weight_artificial",
+    "min": -500,
+    "max": 500,
+    "default": 0,
+    "required": false
+  }
+}

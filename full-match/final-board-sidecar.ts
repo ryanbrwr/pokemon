@@ -1,3 +1,4 @@
+import { runNativeTrainer } from "./native-train"
 import { fork } from "node:child_process"
 import { createHash } from "node:crypto"
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
@@ -34,8 +35,14 @@ function simulate({ match, mirror, anchors, winnerAssignment }: Job) {
       for (let repetition = 0; repetition < repetitions; repetition++) {
         const seed = match.seed ^ (mirror * 65537 + seat * 523 + index * 401 + repetition * 8803)
         for (const red of [false, true]) {
-          const { outcome } = fight(scenario, player.side, anchor.side, seed, red)
-          points += outcome === "win" ? 1 : outcome === "draw" && !winnerAssignment ? .5 : 0
+          try {
+            const { outcome } = fight(scenario, player.side, anchor.side, seed, red)
+            points += outcome === "win" ? 1 : outcome === "draw" && !winnerAssignment ? .5 : 0
+          } catch (error) {
+            const detail = error instanceof Error ? error.stack ?? error.message : String(error)
+            throw new Error(`Final-board combat failed for match ${match.seed}, mirror ${mirror}, seat ${seat}, ` +
+              `anchor ${index}, battle seed ${seed}, red=${red}.\n${detail}`)
+          }
         }
       }
       return { seed: match.seed, anchor: index, policy: player.policy, bracket, points, bouts: 2 * repetitions }
@@ -127,7 +134,8 @@ if (process.argv.includes("--worker")) {
     try { process.send!({ rows: jobs.flatMap(simulate) }, () => process.disconnect()) }
     catch (error) { process.send!({ error: String(error) }, () => process.disconnect()) }
   })
-} else void (async () => {
+} else if (process.env.PAC_FLEET_REFERENCE !== "1") runNativeTrainer("--final-board-sidecar", process.argv.slice(2))
+else void (async () => {
   const args = process.argv.slice(2)
   const argument = (key: string) => args.find(value => value.startsWith("--" + key + "="))?.split("=").slice(1).join("=")
   const [anchorPath, ...paths] = args.filter(value => !value.startsWith("--"))
