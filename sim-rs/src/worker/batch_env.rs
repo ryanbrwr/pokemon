@@ -1,0 +1,972 @@
+//! Multi-threaded, zero-copy batched full-match environment for external RL policies.
+//!
+//! Each worker thread owns its assigned `!Send` `Game` rooms. `BatchEnv` dispatches actions
+//! across threads in parallel and writes compact `f32`/`i32`/`u8` tensors directly into
+//! caller-provided contiguous buffers (e.g., NumPy arrays via C ABI).
+
+use crate::{
+    enums::Pkm,
+    game::{
+        Game, Seat,
+        driver::{GameConfig, new_game},
+        enums::GamePhaseState,
+        live_tick, mini_game, pokemon,
+    },
+    policy::{Plan, Policy},
+    training::{
+        KINDS,
+        rich::{GLOBAL as RICH_GLOBAL, GROUP_LIMITS, GROUPS, UNIT as RICH_UNIT},
+    },
+    worker::{
+        actions::{Action, ActionView, legal_action_list},
+        actors::{Actors, perform},
+        control::craft_choice_full,
+        features::action_features,
+        lobby::{deal, drive, prepare, steer},
+        observation::observation,
+        rich_observation::rich_observation,
+    },
+};
+use std::collections::HashMap;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread::{self, JoinHandle};
+
+/// Core state (18) + rich global features (354).
+pub const GLOBAL_DIM: usize = 18 + RICH_GLOBAL;
+/// Maximum entity tokens per observation (own board + bench + shop + 7 rival boards).
+pub const MAX_ENTITIES: usize = 128;
+/// Features per entity token (61 static + 30 dynamic from `rich_observation`).
+pub const ENTITY_DIM: usize = RICH_UNIT;
+/// Maximum legal actions exposed per decision.
+pub const MAX_ACTIONS: usize = 384;
+/// Continuous features per legal action (24 details + 16 entity deltas).
+pub const ACTION_FEAT_DIM: usize = 40;
+/// Number of native action kinds (`training::KINDS`).
+pub const NUM_ACTION_KINDS: usize = KINDS.len();
+
+/// Packed per-slot observation + step result written by each worker thread.
+#[derive(Clone, Debug)]
+pub struct SlotOutput {
+    pub global: [f32; GLOBAL_DIM],
+    pub entities: Vec<f32>,          // MAX_ENTITIES * ENTITY_DIM
+    pub entity_group: [i32; MAX_ENTITIES],
+    pub entity_count: i32,
+    pub action_feats: Vec<f32>,      // MAX_ACTIONS * ACTION_FEAT_DIM
+    pub action_kind: [i32; MAX_ACTIONS],
+    pub action_entity_idx: [i32; MAX_ACTIONS],
+    pub action_target_hex: [i32; MAX_ACTIONS],
+    pub action_count: i32,
+    pub stage: i32,
+    pub phase: i32,
+    pub seat: i32,
+    pub life: f32,
+    pub done: u8,
+    pub placement: i32,
+    pub reward: f32,
+    pub round_hp_delta: f32,
+    pub round_result: i32,
+    pub teacher_action: i32,
+    pub teacher_steer: [f32; 2],
+}
+
+impl SlotOutput {
+    pub fn empty() -> Self {
+        Self {
+            global: [0.0; GLOBAL_DIM],
+            entities: vec![0.0; MAX_ENTITIES * ENTITY_DIM],
+            entity_group: [-1; MAX_ENTITIES],
+            entity_count: 0,
+            action_feats: vec![0.0; MAX_ACTIONS * ACTION_FEAT_DIM],
+            action_kind: [-1; MAX_ACTIONS],
+            action_entity_idx: [-1; MAX_ACTIONS],
+            action_target_hex: [-1; MAX_ACTIONS],
+            action_count: 0,
+            stage: 0,
+            phase: 0,
+            seat: 0,
+            life: 0.0,
+            done: 0,
+            placement: 0,
+            reward: 0.0,
+            round_hp_delta: 0.0,
+            round_result: 0,
+            teacher_action: -1,
+            teacher_steer: [0.0, 0.0],
+        }
+    }
+}
+
+/// Contiguous batch buffers matching the C ABI / NumPy layout.
+pub struct BatchBuffers<'a> {
+    pub global: &'a mut [f32],            // [B * GLOBAL_DIM]
+    pub entities: &'a mut [f32],          // [B * MAX_ENTITIES * ENTITY_DIM]
+    pub entity_group: &'a mut [i32],      // [B * MAX_ENTITIES]
+    pub entity_count: &'a mut [i32],      // [B]
+    pub action_feats: &'a mut [f32],      // [B * MAX_ACTIONS * ACTION_FEAT_DIM]
+    pub action_kind: &'a mut [i32],       // [B * MAX_ACTIONS]
+    pub action_entity_idx: &'a mut [i32], // [B * MAX_ACTIONS]
+    pub action_target_hex: &'a mut [i32], // [B * MAX_ACTIONS]
+    pub action_count: &'a mut [i32],      // [B]
+    pub stage: &'a mut [i32],             // [B]
+    pub phase: &'a mut [i32],             // [B]
+    pub seat: &'a mut [i32],              // [B]
+    pub life: &'a mut [f32],              // [B]
+    pub done: &'a mut [u8],               // [B]
+    pub placement: &'a mut [i32],         // [B]
+    pub reward: &'a mut [f32],            // [B]
+    pub round_hp_delta: &'a mut [f32],    // [B]
+    pub round_result: &'a mut [i32],      // [B]
+    pub teacher_action: &'a mut [i32],    // [B]
+    pub teacher_steer: &'a mut [f32],     // [B * 2]
+}
+
+impl<'a> BatchBuffers<'a> {
+    fn write_slot(&mut self, idx: usize, slot: &SlotOutput) {
+        self.global[idx * GLOBAL_DIM..(idx + 1) * GLOBAL_DIM].copy_from_slice(&slot.global);
+        let ent_stride = MAX_ENTITIES * ENTITY_DIM;
+        self.entities[idx * ent_stride..(idx + 1) * ent_stride].copy_from_slice(&slot.entities);
+        self.entity_group[idx * MAX_ENTITIES..(idx + 1) * MAX_ENTITIES]
+            .copy_from_slice(&slot.entity_group);
+        self.entity_count[idx] = slot.entity_count;
+        let act_stride = MAX_ACTIONS * ACTION_FEAT_DIM;
+        self.action_feats[idx * act_stride..(idx + 1) * act_stride]
+            .copy_from_slice(&slot.action_feats);
+        self.action_kind[idx * MAX_ACTIONS..(idx + 1) * MAX_ACTIONS]
+            .copy_from_slice(&slot.action_kind);
+        self.action_entity_idx[idx * MAX_ACTIONS..(idx + 1) * MAX_ACTIONS]
+            .copy_from_slice(&slot.action_entity_idx);
+        self.action_target_hex[idx * MAX_ACTIONS..(idx + 1) * MAX_ACTIONS]
+            .copy_from_slice(&slot.action_target_hex);
+        self.action_count[idx] = slot.action_count;
+        self.stage[idx] = slot.stage;
+        self.phase[idx] = slot.phase;
+        self.seat[idx] = slot.seat;
+        self.life[idx] = slot.life;
+        self.done[idx] = slot.done;
+        self.placement[idx] = slot.placement;
+        self.reward[idx] = slot.reward;
+        self.round_hp_delta[idx] = slot.round_hp_delta;
+        self.round_result[idx] = slot.round_result;
+        self.teacher_action[idx] = slot.teacher_action;
+        self.teacher_steer[idx * 2] = slot.teacher_steer[0];
+        self.teacher_steer[idx * 2 + 1] = slot.teacher_steer[1];
+    }
+}
+
+fn kind_index(kind: &str) -> i32 {
+    KINDS.iter().position(|&k| k == kind).map_or(-1, |i| i as i32)
+}
+
+fn f32_bounded(v: f64) -> f32 {
+    if v.is_finite() { v as f32 } else { 0.0 }
+}
+
+fn timed_signature(g: &Game, seat: Seat) -> u64 {
+    let p = &g.world.players[seat];
+    let ps = &g.state.players[seat];
+    let mut h: u64 = 14695981039346656037;
+    let mix = |h: &mut u64, v: u64| {
+        *h ^= v;
+        *h = h.wrapping_mul(1099511628211);
+    };
+    mix(&mut h, p.money.to_bits());
+    mix(&mut h, p.items.len() as u64);
+    mix(&mut h, p.board.len() as u64);
+    mix(&mut h, ps.choices.len() as u64);
+    mix(&mut h, p.experience.to_bits());
+    h
+}
+
+/// One full-match simulation slot driven step-by-step by an external policy on `seat`.
+struct EnvSlot {
+    g: Game,
+    config: GameConfig,
+    seed: i64,
+    seat: Seat,
+    opponent_policy: Policy,
+    auto_reset: bool,
+    record_teacher: bool,
+    plans: Vec<Plan>,
+    policies: [Policy; 8],
+    last_prep: f64,
+    last_town: Option<(i32, i64)>,
+    fast: bool,
+    prep_remaining: usize,
+    fight_key: Option<(u32, u64)>,
+    pending_actions: Vec<Action>,
+    last_life: f64,
+    last_history_len: usize,
+    pending_hp_delta: f32,
+    pending_round_result: i32,
+    finished: bool,
+    last_placement: i32,
+}
+
+impl EnvSlot {
+    fn new(opponent_policy: Policy, auto_reset: bool, record_teacher: bool) -> Self {
+        let mut config = GameConfig::default();
+        config.seed = 1;
+        let g = new_game(&mut config);
+        let plans = deal(1);
+        let policies = std::array::from_fn(|_| opponent_policy.clone());
+        let life = g.world.players[0].life;
+        Self {
+            g,
+            config,
+            seed: 1,
+            seat: 0,
+            opponent_policy,
+            auto_reset,
+            record_teacher,
+            plans,
+            policies,
+            last_prep: 0.0,
+            last_town: None,
+            fast: false,
+            prep_remaining: 0,
+            fight_key: None,
+            pending_actions: Vec::new(),
+            last_life: life,
+            last_history_len: 0,
+            pending_hp_delta: 0.0,
+            pending_round_result: 0,
+            finished: false,
+            last_placement: 0,
+        }
+    }
+
+    fn reset(&mut self, seed: i64, seat: Seat) -> Result<SlotOutput, String> {
+        if seat >= 8 {
+            return Err(format!("seat {seat} out of range 0..8"));
+        }
+        self.seed = seed;
+        self.seat = seat;
+        self.config.seed = seed as i32;
+        self.g = new_game(&mut self.config);
+        self.plans = deal(seed);
+        self.policies = std::array::from_fn(|_| self.opponent_policy.clone());
+        self.last_prep = 0.0;
+        self.last_town = None;
+        self.fast = false;
+        self.prep_remaining = 0;
+        self.fight_key = None;
+        self.pending_actions.clear();
+        self.last_life = self.g.world.players[seat].life;
+        self.last_history_len = self.g.world.players[seat].history.len();
+        self.pending_hp_delta = 0.0;
+        self.pending_round_result = 0;
+        self.finished = false;
+        self.last_placement = 0;
+        self.advance_to_decision()?;
+        self.build_output(false, 0, 0.0)
+    }
+
+    fn step(&mut self, action_idx: i32, steer_dx: f32, steer_dy: f32) -> Result<SlotOutput, String> {
+        if self.finished {
+            if self.auto_reset {
+                let next_seed = self.seed.wrapping_add(1);
+                let next_seat = (self.seat + 1) % 8;
+                return self.reset(next_seed, next_seat);
+            }
+            return self.build_output(true, self.last_placement, (4.5 - self.last_placement as f32) / 3.5);
+        }
+
+        let idx = usize::try_from(action_idx)
+            .ok()
+            .filter(|&i| i < self.pending_actions.len())
+            .ok_or_else(|| {
+                format!(
+                    "action index {action_idx} out of range (legal count {})",
+                    self.pending_actions.len()
+                )
+            })?;
+        let chosen = self.pending_actions[idx].clone();
+        self.pending_actions.clear();
+
+        match chosen {
+            Action::Advance => {
+                self.prep_remaining = 0;
+            }
+            Action::Steer => {
+                let id = self.g.world.players[self.seat].id.clone();
+                let dx = if steer_dx.is_finite() { steer_dx as f64 } else { 0.0 };
+                let dy = if steer_dy.is_finite() { steer_dy as f64 } else { 0.0 };
+                mini_game::apply_vector(&mut self.g, &id, dx * 100.0, -dy * 100.0);
+                self.prep_remaining = self.prep_remaining.saturating_sub(1);
+            }
+            other => {
+                let val = other.to_value();
+                perform(&mut self.g, self.seat, &val)?;
+                self.prep_remaining = self.prep_remaining.saturating_sub(1);
+            }
+        }
+
+        self.advance_to_decision()?;
+
+        if self.finished {
+            let placement = self.last_placement;
+            let reward = (4.5 - placement as f32) / 3.5;
+            let hp_delta = self.pending_hp_delta;
+            let round_res = self.pending_round_result;
+            if self.auto_reset {
+                let next_seed = self.seed.wrapping_add(1);
+                let next_seat = (self.seat + 1) % 8;
+                let mut out = self.reset(next_seed, next_seat)?;
+                out.done = 1;
+                out.placement = placement;
+                out.reward = reward;
+                out.round_hp_delta = hp_delta;
+                out.round_result = round_res;
+                return Ok(out);
+            }
+            return self.build_output(true, placement, reward);
+        }
+
+        self.build_output(false, 0, 0.0)
+    }
+
+    fn update_round_feedback(&mut self) {
+        let p = &self.g.world.players[self.seat];
+        if p.history.len() > self.last_history_len {
+            self.last_history_len = p.history.len();
+            self.pending_hp_delta += (p.life - self.last_life) as f32;
+            self.last_life = p.life;
+            if let Some(last) = p.history.last() {
+                self.pending_round_result = match last.result.as_str() {
+                    "WIN" => 1,
+                    "DEFEAT" => -1,
+                    _ => 0,
+                };
+            }
+        }
+    }
+
+    fn check_terminal(&mut self) -> bool {
+        let seat_alive = self.g.state.players[self.seat].alive;
+        let seat_rank = self.g.state.players[self.seat].rank;
+        if self.g.state.game_finished || (!seat_alive && seat_rank >= 1.0) {
+            self.update_round_feedback();
+            self.finished = true;
+            self.last_placement = if seat_rank >= 1.0 {
+                seat_rank.round() as i32
+            } else {
+                // Fallback if finished without explicit rank (should not happen).
+                let better = (0..self.g.seats())
+                    .filter(|&s| s != self.seat && self.g.world.players[s].life > self.g.world.players[self.seat].life)
+                    .count();
+                (better + 1) as i32
+            };
+            return true;
+        }
+        false
+    }
+
+    fn capture_actions(&mut self, require_non_trivial: bool) -> bool {
+        let mut actions = legal_action_list(&mut self.g, self.seat);
+        if actions.len() > MAX_ACTIONS {
+            // Preserve all non-move actions before filling remaining slots with moves.
+            let mut non_moves = Vec::with_capacity(actions.len());
+            let mut moves = Vec::new();
+            for a in actions {
+                if matches!(a, Action::Move { .. }) {
+                    moves.push(a);
+                } else {
+                    non_moves.push(a);
+                }
+            }
+            let remaining = MAX_ACTIONS.saturating_sub(non_moves.len());
+            non_moves.extend(moves.into_iter().take(remaining));
+            non_moves.truncate(MAX_ACTIONS);
+            actions = non_moves;
+        }
+        let non_trivial = actions.len() > 1
+            || actions.first().is_some_and(|a| !matches!(a, Action::Advance));
+        if actions.is_empty() || (require_non_trivial && !non_trivial) {
+            return false;
+        }
+        self.pending_actions = actions;
+        true
+    }
+
+    fn advance_to_decision(&mut self) -> Result<(), String> {
+        if self.check_terminal() {
+            return Ok(());
+        }
+        // If we still have budget in the current prep/fight decision window, yield next menu.
+        if self.prep_remaining > 0 && self.g.state.players[self.seat].alive {
+            let require_non_trivial = self.g.state.phase != GamePhaseState::PICK;
+            if self.capture_actions(require_non_trivial) {
+                return Ok(());
+            }
+            self.prep_remaining = 0;
+        }
+
+        let mut dummy_actors = Actors::default();
+
+        for _ in 0..24000 {
+            if self.check_terminal() {
+                return Ok(());
+            }
+            let phase = self.g.state.phase;
+            let stage = self.g.state.stage_level;
+            let scripted: Vec<Seat> = (0..self.g.seats())
+                .filter(|&s| s != self.seat && self.g.state.players[s].alive)
+                .collect();
+
+            if phase == GamePhaseState::FIGHT {
+                self.fast = true;
+                if !self.g.state.simulation_paused && self.g.state.players[self.seat].alive {
+                    let key = (stage as u32, timed_signature(&self.g, self.seat));
+                    if self.fight_key != Some(key) {
+                        self.fight_key = Some(key);
+                        if self.capture_actions(true) {
+                            self.prep_remaining = 16;
+                            return Ok(());
+                        }
+                    }
+                }
+            }
+
+            if phase == GamePhaseState::PICK && self.last_prep != stage {
+                self.last_prep = stage;
+                self.fast = false;
+                let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
+                prepare(
+                    &mut self.g,
+                    &scripted,
+                    &mut self.plans,
+                    &base_refs,
+                    &mut self.policies,
+                    &mut (),
+                    &mut dummy_actors,
+                    false,
+                )?;
+                if self.g.state.players[self.seat].alive && self.capture_actions(false) {
+                    self.prep_remaining = 32;
+                    return Ok(());
+                }
+            }
+
+            if phase == GamePhaseState::TOWN {
+                let key = (stage as i32, (self.g.state.time / 500.0).floor() as i64);
+                if self.last_town != Some(key) {
+                    self.last_town = Some(key);
+                    let pol_refs: Vec<&Policy> = (0..self.g.seats()).map(|s| &self.policies[s]).collect();
+                    drive(&mut self.g, &scripted, &self.plans, &pol_refs);
+                    if self.g.state.players[self.seat].alive && self.capture_actions(true) {
+                        self.prep_remaining = 1;
+                        return Ok(());
+                    }
+                }
+            }
+
+            live_tick::tick(&mut self.g, 16.0, self.fast, phase == GamePhaseState::PICK, 2500.0);
+            self.update_round_feedback();
+        }
+
+        Err(format!(
+            "batch_env game {} timed out at stage {}",
+            self.seed, self.g.state.stage_level
+        ))
+    }
+
+    fn build_output(&mut self, done: bool, placement: i32, reward: f32) -> Result<SlotOutput, String> {
+        let mut out = SlotOutput::empty();
+        let state = observation(&self.g, self.seat);
+        let rich = rich_observation(&self.g, self.seat);
+
+        // 1. Global vector: 18 core + 354 rich global.
+        for (i, &v) in state.iter().take(18).enumerate() {
+            out.global[i] = f32_bounded(v);
+        }
+        for (i, &v) in rich.iter().take(RICH_GLOBAL).enumerate() {
+            out.global[18 + i] = f32_bounded(v);
+        }
+
+        // 2. Entity tokens from the 10 groups of `rich_observation` + unit/shop lookup tables
+        //    so pointer indices (`action_entity_idx`) map directly to entity rows.
+        let p = &self.g.world.players[self.seat];
+        let ps = &self.g.state.players[self.seat];
+        let mut unit_id_to_entity: HashMap<String, i32> = HashMap::new();
+        let mut hex_to_entity: HashMap<(i32, i32), i32> = HashMap::new();
+        let mut shop_slot_to_entity: HashMap<usize, i32> = HashMap::new();
+
+        let mut field_ids = Vec::new();
+        let mut bench_ids = Vec::new();
+        for id in p.board.keys() {
+            let u = &self.g.world[id];
+            if pokemon::does_count_for_team_size(&self.g, id) {
+                if u.position_y > 0 {
+                    field_ids.push(id);
+                } else if u.position_y == 0 && pokemon::can_be_placed(&self.g, id) {
+                    bench_ids.push(id);
+                }
+            }
+        }
+        let shop_slots: Vec<usize> = ps
+            .shop
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &n)| (n != Pkm::DEFAULT).then_some(i))
+            .collect();
+
+        let mut offset = RICH_GLOBAL + GROUPS;
+        let mut ent_idx: usize = 0;
+        for group in 0..GROUPS {
+            let count = (rich[RICH_GLOBAL + group] as usize).min(GROUP_LIMITS[group]);
+            for local in 0..count {
+                let row_start = offset + local * RICH_UNIT;
+                let row_end = row_start + RICH_UNIT;
+                if ent_idx < MAX_ENTITIES && row_end <= rich.len() {
+                    let dst = ent_idx * ENTITY_DIM;
+                    for (j, &v) in rich[row_start..row_end].iter().enumerate() {
+                        out.entities[dst + j] = f32_bounded(v);
+                    }
+                    out.entity_group[ent_idx] = group as i32;
+                    match group {
+                        0 => {
+                            if let Some(&pid) = field_ids.get(local) {
+                                let u = &self.g.world[pid];
+                                unit_id_to_entity.insert(u.id.clone(), ent_idx as i32);
+                                hex_to_entity.insert((u.position_x, u.position_y), ent_idx as i32);
+                            }
+                        }
+                        1 => {
+                            if let Some(&pid) = bench_ids.get(local) {
+                                let u = &self.g.world[pid];
+                                unit_id_to_entity.insert(u.id.clone(), ent_idx as i32);
+                                hex_to_entity.insert((u.position_x, u.position_y), ent_idx as i32);
+                            }
+                        }
+                        2 => {
+                            if let Some(&slot) = shop_slots.get(local) {
+                                shop_slot_to_entity.insert(slot, ent_idx as i32);
+                            }
+                        }
+                        _ => {}
+                    }
+                    ent_idx += 1;
+                }
+            }
+            offset += count * RICH_UNIT;
+        }
+        out.entity_count = ent_idx as i32;
+
+        // 3. Legal actions: kind + pointer indices + 40 continuous features.
+        let opts = if self.pending_actions.is_empty() {
+            Vec::new()
+        } else {
+            action_features(&self.g, self.seat, &self.pending_actions, true, false, false, false)?
+        };
+        let n_actions = self.pending_actions.len().min(MAX_ACTIONS);
+        out.action_count = n_actions as i32;
+        for (i, (act, opt)) in self.pending_actions.iter().zip(opts.iter()).take(n_actions).enumerate() {
+            out.action_kind[i] = kind_index(&opt.kind);
+            let dst = i * ACTION_FEAT_DIM;
+            for (j, &v) in opt.details.iter().take(24).enumerate() {
+                out.action_feats[dst + j] = f32_bounded(v);
+            }
+            for (j, &v) in opt.entities.iter().take(16).enumerate() {
+                out.action_feats[dst + 24 + j] = f32_bounded(v);
+            }
+            let (e_idx, hex) = match act {
+                Action::Buy(slot) | Action::Remove(slot) => {
+                    (shop_slot_to_entity.get(slot).copied().unwrap_or(-1), -1)
+                }
+                Action::Sell(id) => (unit_id_to_entity.get(id.as_ref()).copied().unwrap_or(-1), -1),
+                Action::Move { id, x, y } | Action::Switch { id, x, y } => (
+                    unit_id_to_entity.get(id.as_ref()).copied().unwrap_or(-1),
+                    if (0..8).contains(x) && (0..4).contains(y) {
+                        y * 8 + x
+                    } else {
+                        -1
+                    },
+                ),
+                Action::Equip { x, y, .. } => (
+                    hex_to_entity.get(&(*x, *y)).copied().unwrap_or(-1),
+                    if (0..8).contains(x) && (0..4).contains(y) {
+                        y * 8 + x
+                    } else {
+                        -1
+                    },
+                ),
+                _ => (-1, -1),
+            };
+            out.action_entity_idx[i] = e_idx;
+            out.action_target_hex[i] = hex;
+        }
+
+        out.stage = self.g.state.stage_level as i32;
+        out.phase = match self.g.state.phase {
+            GamePhaseState::PICK => 0,
+            GamePhaseState::FIGHT => 1,
+            GamePhaseState::TOWN => 2,
+        };
+        out.seat = self.seat as i32;
+        out.life = self.g.world.players[self.seat].life as f32;
+        out.done = u8::from(done);
+        out.placement = placement;
+        out.reward = reward;
+        out.round_hp_delta = self.pending_hp_delta;
+        out.round_result = self.pending_round_result;
+        self.pending_hp_delta = 0.0;
+        self.pending_round_result = 0;
+
+        if self.record_teacher && !done && n_actions > 0 {
+            let advance_idx = self
+                .pending_actions
+                .iter()
+                .take(n_actions)
+                .position(|a| matches!(a, Action::Advance))
+                .unwrap_or(0) as i32;
+            match self.g.state.phase {
+                GamePhaseState::PICK => {
+                    let menu_vals = Action::values(&self.pending_actions[..n_actions]);
+                    let mut plan_copy = self.plans[self.seat].clone();
+                    let pol = self.policies[self.seat].clone();
+                    let chosen = craft_choice_full(
+                        &mut self.g,
+                        self.seat,
+                        &menu_vals,
+                        &pol,
+                        &mut plan_copy,
+                    );
+                    out.teacher_action = chosen.map_or(advance_idx, |i| i as i32);
+                }
+                GamePhaseState::TOWN => {
+                    let pol_refs: Vec<&Policy> =
+                        (0..self.g.seats()).map(|s| &self.policies[s]).collect();
+                    let steered = steer(&mut self.g, &[self.seat], &self.plans, &pol_refs, false);
+                    if let Some(&(_, tx, ty)) = steered.first() {
+                        if let Some(pos) = self
+                            .pending_actions
+                            .iter()
+                            .take(n_actions)
+                            .position(|a| matches!(a, Action::Town { x, y } if *x == tx && *y == ty))
+                        {
+                            out.teacher_action = pos as i32;
+                        } else if let Some(pos) = self
+                            .pending_actions
+                            .iter()
+                            .take(n_actions)
+                            .position(|a| matches!(a, Action::Steer))
+                        {
+                            out.teacher_action = pos as i32;
+                            if let Some(av) = self
+                                .g
+                                .state
+                                .avatars
+                                .iter()
+                                .find(|a| a.id == self.g.world.players[self.seat].id)
+                            {
+                                let dx = (tx - av.x) / 100.0;
+                                let dy = (ty - av.y) / 100.0;
+                                let norm = dx.hypot(dy).max(1e-6);
+                                out.teacher_steer = [(dx / norm) as f32, (dy / norm) as f32];
+                            }
+                        } else {
+                            out.teacher_action = advance_idx;
+                        }
+                    } else {
+                        out.teacher_action = advance_idx;
+                    }
+                }
+                GamePhaseState::FIGHT => {
+                    out.teacher_action = advance_idx;
+                }
+            }
+        }
+        Ok(out)
+    }
+}
+
+enum WorkerCmd {
+    Reset {
+        items: Vec<(usize, i64, Seat)>,
+        reply: Sender<Result<Vec<(usize, SlotOutput)>, String>>,
+    },
+    Step {
+        items: Vec<(usize, i32, f32, f32)>,
+        reply: Sender<Result<Vec<(usize, SlotOutput)>, String>>,
+    },
+    Shutdown,
+}
+
+struct WorkerHandle {
+    tx: Sender<WorkerCmd>,
+    join: Option<JoinHandle<()>>,
+}
+
+/// Multi-threaded pool of `EnvSlot` instances. `Send + Sync`-safe wrapper around `!Send` `Game`s.
+pub struct BatchEnv {
+    num_envs: usize,
+    workers: Vec<WorkerHandle>,
+}
+
+impl BatchEnv {
+    pub fn new(
+        num_envs: usize,
+        num_threads: usize,
+        opponent_policy: Policy,
+        auto_reset: bool,
+        record_teacher: bool,
+    ) -> Result<Self, String> {
+        if num_envs == 0 {
+            return Err("num_envs must be >= 1".into());
+        }
+        let threads = num_threads.max(1).min(num_envs);
+        let mut workers = Vec::with_capacity(threads);
+        for tid in 0..threads {
+            let owned: Vec<usize> = (0..num_envs).filter(|i| i % threads == tid).collect();
+            let pol = opponent_policy.clone();
+            let (tx, rx): (Sender<WorkerCmd>, Receiver<WorkerCmd>) = mpsc::channel();
+            let join = thread::Builder::new()
+                .name(format!("pac-batch-{tid}"))
+                .spawn(move || {
+                    let mut slots: HashMap<usize, EnvSlot> = owned
+                        .into_iter()
+                        .map(|idx| (idx, EnvSlot::new(pol.clone(), auto_reset, record_teacher)))
+                        .collect();
+                    while let Ok(cmd) = rx.recv() {
+                        match cmd {
+                            WorkerCmd::Reset { items, reply } => {
+                                let res = items
+                                    .into_iter()
+                                    .map(|(idx, seed, seat)| {
+                                        slots
+                                            .get_mut(&idx)
+                                            .ok_or_else(|| format!("missing slot {idx}"))?
+                                            .reset(seed, seat)
+                                            .map(|out| (idx, out))
+                                    })
+                                    .collect();
+                                let _ = reply.send(res);
+                            }
+                            WorkerCmd::Step { items, reply } => {
+                                let res = items
+                                    .into_iter()
+                                    .map(|(idx, act, dx, dy)| {
+                                        slots
+                                            .get_mut(&idx)
+                                            .ok_or_else(|| format!("missing slot {idx}"))?
+                                            .step(act, dx, dy)
+                                            .map(|out| (idx, out))
+                                    })
+                                    .collect();
+                                let _ = reply.send(res);
+                            }
+                            WorkerCmd::Shutdown => break,
+                        }
+                    }
+                })
+                .map_err(|e| format!("failed to spawn batch worker thread: {e}"))?;
+            workers.push(WorkerHandle { tx, join: Some(join) });
+        }
+        Ok(Self { num_envs, workers })
+    }
+
+    pub fn num_envs(&self) -> usize {
+        self.num_envs
+    }
+
+    pub fn reset(
+        &self,
+        seeds: &[i64],
+        seats: &[i32],
+        out: &mut BatchBuffers<'_>,
+    ) -> Result<(), String> {
+        if seeds.len() != self.num_envs || seats.len() != self.num_envs {
+            return Err("seeds/seats length mismatch".into());
+        }
+        let n_workers = self.workers.len();
+        let mut per_worker: Vec<Vec<(usize, i64, Seat)>> = vec![Vec::new(); n_workers];
+        for i in 0..self.num_envs {
+            let seat = usize::try_from(seats[i]).map_err(|_| format!("invalid seat {}", seats[i]))?;
+            per_worker[i % n_workers].push((i, seeds[i], seat));
+        }
+        let mut rxs = Vec::with_capacity(n_workers);
+        for (w, items) in per_worker.into_iter().enumerate() {
+            let (tx, rx) = mpsc::channel();
+            self.workers[w]
+                .tx
+                .send(WorkerCmd::Reset { items, reply: tx })
+                .map_err(|_| "batch worker thread exited".to_string())?;
+            rxs.push(rx);
+        }
+        for rx in rxs {
+            let batch = rx
+                .recv()
+                .map_err(|_| "batch worker failed to reply".to_string())??;
+            for (idx, slot) in batch {
+                out.write_slot(idx, &slot);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn step(
+        &self,
+        actions: &[i32],
+        steer: &[[f32; 2]],
+        out: &mut BatchBuffers<'_>,
+    ) -> Result<(), String> {
+        if actions.len() != self.num_envs || steer.len() != self.num_envs {
+            return Err("actions/steer length mismatch".into());
+        }
+        let n_workers = self.workers.len();
+        let mut per_worker: Vec<Vec<(usize, i32, f32, f32)>> = vec![Vec::new(); n_workers];
+        for i in 0..self.num_envs {
+            per_worker[i % n_workers].push((i, actions[i], steer[i][0], steer[i][1]));
+        }
+        let mut rxs = Vec::with_capacity(n_workers);
+        for (w, items) in per_worker.into_iter().enumerate() {
+            let (tx, rx) = mpsc::channel();
+            self.workers[w]
+                .tx
+                .send(WorkerCmd::Step { items, reply: tx })
+                .map_err(|_| "batch worker thread exited".to_string())?;
+            rxs.push(rx);
+        }
+        for rx in rxs {
+            let batch = rx
+                .recv()
+                .map_err(|_| "batch worker failed to reply".to_string())??;
+            for (idx, slot) in batch {
+                out.write_slot(idx, &slot);
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Drop for BatchEnv {
+    fn drop(&mut self) {
+        for w in &mut self.workers {
+            let _ = w.tx.send(WorkerCmd::Shutdown);
+            if let Some(join) = w.join.take() {
+                let _ = join.join();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct OwnedBuffers {
+        global: Vec<f32>,
+        entities: Vec<f32>,
+        entity_group: Vec<i32>,
+        entity_count: Vec<i32>,
+        action_feats: Vec<f32>,
+        action_kind: Vec<i32>,
+        action_entity_idx: Vec<i32>,
+        action_target_hex: Vec<i32>,
+        action_count: Vec<i32>,
+        stage: Vec<i32>,
+        phase: Vec<i32>,
+        seat: Vec<i32>,
+        life: Vec<f32>,
+        done: Vec<u8>,
+        placement: Vec<i32>,
+        reward: Vec<f32>,
+        round_hp_delta: Vec<f32>,
+        round_result: Vec<i32>,
+        teacher_action: Vec<i32>,
+        teacher_steer: Vec<f32>,
+    }
+
+    impl OwnedBuffers {
+        fn new(b: usize) -> Self {
+            Self {
+                global: vec![0.0; b * GLOBAL_DIM],
+                entities: vec![0.0; b * MAX_ENTITIES * ENTITY_DIM],
+                entity_group: vec![-1; b * MAX_ENTITIES],
+                entity_count: vec![0; b],
+                action_feats: vec![0.0; b * MAX_ACTIONS * ACTION_FEAT_DIM],
+                action_kind: vec![-1; b * MAX_ACTIONS],
+                action_entity_idx: vec![-1; b * MAX_ACTIONS],
+                action_target_hex: vec![-1; b * MAX_ACTIONS],
+                action_count: vec![0; b],
+                stage: vec![0; b],
+                phase: vec![0; b],
+                seat: vec![0; b],
+                life: vec![0.0; b],
+                done: vec![0; b],
+                placement: vec![0; b],
+                reward: vec![0.0; b],
+                round_hp_delta: vec![0.0; b],
+                round_result: vec![0; b],
+                teacher_action: vec![-1; b],
+                teacher_steer: vec![0.0; b * 2],
+            }
+        }
+        fn as_mut(&mut self) -> BatchBuffers<'_> {
+            BatchBuffers {
+                global: &mut self.global,
+                entities: &mut self.entities,
+                entity_group: &mut self.entity_group,
+                entity_count: &mut self.entity_count,
+                action_feats: &mut self.action_feats,
+                action_kind: &mut self.action_kind,
+                action_entity_idx: &mut self.action_entity_idx,
+                action_target_hex: &mut self.action_target_hex,
+                action_count: &mut self.action_count,
+                stage: &mut self.stage,
+                phase: &mut self.phase,
+                seat: &mut self.seat,
+                life: &mut self.life,
+                done: &mut self.done,
+                placement: &mut self.placement,
+                reward: &mut self.reward,
+                round_hp_delta: &mut self.round_hp_delta,
+                round_result: &mut self.round_result,
+                teacher_action: &mut self.teacher_action,
+                teacher_steer: &mut self.teacher_steer,
+            }
+        }
+    }
+
+    #[test]
+    fn batch_env_completes_full_game_and_is_deterministic() {
+        let run_once = |threads: usize| -> (i32, f32, usize, Vec<f32>) {
+            let env = BatchEnv::new(2, threads, Policy::default(), false, true).unwrap();
+            let mut buf = OwnedBuffers::new(2);
+            env.reset(&[4242, 4243], &[0, 3], &mut buf.as_mut()).unwrap();
+            let first_global = buf.global[..GLOBAL_DIM].to_vec();
+            let mut steps = 0usize;
+            while buf.done[0] == 0 {
+                assert!(buf.action_count[0] > 0);
+                assert!(buf.global.iter().all(|v| v.is_finite()));
+                let ec = buf.entity_count[0];
+                for a in 0..(buf.action_count[0] as usize) {
+                    let e = buf.action_entity_idx[a];
+                    assert!(e >= -1 && e < ec, "entity ptr {e} out of bounds {ec}");
+                    let h = buf.action_target_hex[a];
+                    assert!(h >= -1 && h < 32, "hex ptr {h} out of bounds");
+                }
+                // Pick a deterministic non-trivial action when possible, else advance (0).
+                let a0 = if buf.action_count[0] > 1 && steps % 3 == 0 {
+                    1
+                } else {
+                    0
+                };
+                let a1 = 0;
+                env.step(&[a0, a1], &[[0.5, -0.25], [0.0, 0.0]], &mut buf.as_mut())
+                    .unwrap();
+                steps += 1;
+                assert!(steps < 5000, "episode did not finish in 5000 steps");
+            }
+            assert!((1..=8).contains(&buf.placement[0]));
+            (buf.placement[0], buf.reward[0], steps, first_global)
+        };
+
+        let single = run_once(1);
+        let multi = run_once(2);
+        assert_eq!(single.0, multi.0, "placement must match across thread counts");
+        assert_eq!(single.1.to_bits(), multi.1.to_bits(), "reward must match");
+        assert_eq!(single.2, multi.2, "step count must match");
+        assert_eq!(single.3, multi.3, "initial observation must be bit-identical");
+    }
+}

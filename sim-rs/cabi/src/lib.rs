@@ -187,3 +187,220 @@ pub unsafe extern "C" fn pac_game_run(config: *const c_char, log: *const c_char)
         Err(error) => output(Err(error)),
     }
 }
+
+// --- Zero-copy batched binary environment C ABI (Milestone 0) ---
+
+use pac_sim::policy::Policy;
+use pac_sim::worker::batch_env::{
+    ACTION_FEAT_DIM, BatchBuffers, BatchEnv, ENTITY_DIM, GLOBAL_DIM, MAX_ACTIONS, MAX_ENTITIES,
+    NUM_ACTION_KINDS,
+};
+use std::sync::{LazyLock, Mutex};
+
+static NEXT_BATCH: AtomicU64 = AtomicU64::new(1);
+static BATCH_ENVS: LazyLock<Mutex<HashMap<u64, BatchEnv>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+#[repr(C)]
+pub struct PacBatchBuffers {
+    pub global: *mut f32,
+    pub entities: *mut f32,
+    pub entity_group: *mut i32,
+    pub entity_count: *mut i32,
+    pub action_feats: *mut f32,
+    pub action_kind: *mut i32,
+    pub action_entity_idx: *mut i32,
+    pub action_target_hex: *mut i32,
+    pub action_count: *mut i32,
+    pub stage: *mut i32,
+    pub phase: *mut i32,
+    pub seat: *mut i32,
+    pub life: *mut f32,
+    pub done: *mut u8,
+    pub placement: *mut i32,
+    pub reward: *mut f32,
+    pub round_hp_delta: *mut f32,
+    pub round_result: *mut i32,
+    pub teacher_action: *mut i32,
+    pub teacher_steer: *mut f32,
+}
+
+unsafe fn buffers_from_raw<'a>(
+    raw: *const PacBatchBuffers,
+    b: usize,
+) -> Result<BatchBuffers<'a>, String> {
+    if raw.is_null() {
+        return Err("null PacBatchBuffers pointer".into());
+    }
+    let p = unsafe { &*raw };
+    if p.global.is_null()
+        || p.entities.is_null()
+        || p.entity_group.is_null()
+        || p.entity_count.is_null()
+        || p.action_feats.is_null()
+        || p.action_kind.is_null()
+        || p.action_entity_idx.is_null()
+        || p.action_target_hex.is_null()
+        || p.action_count.is_null()
+        || p.stage.is_null()
+        || p.phase.is_null()
+        || p.seat.is_null()
+        || p.life.is_null()
+        || p.done.is_null()
+        || p.placement.is_null()
+        || p.reward.is_null()
+        || p.round_hp_delta.is_null()
+        || p.round_result.is_null()
+        || p.teacher_action.is_null()
+        || p.teacher_steer.is_null()
+    {
+        return Err("one or more buffer pointers in PacBatchBuffers are null".into());
+    }
+    Ok(unsafe {
+        BatchBuffers {
+            global: std::slice::from_raw_parts_mut(p.global, b * GLOBAL_DIM),
+            entities: std::slice::from_raw_parts_mut(p.entities, b * MAX_ENTITIES * ENTITY_DIM),
+            entity_group: std::slice::from_raw_parts_mut(p.entity_group, b * MAX_ENTITIES),
+            entity_count: std::slice::from_raw_parts_mut(p.entity_count, b),
+            action_feats: std::slice::from_raw_parts_mut(
+                p.action_feats,
+                b * MAX_ACTIONS * ACTION_FEAT_DIM,
+            ),
+            action_kind: std::slice::from_raw_parts_mut(p.action_kind, b * MAX_ACTIONS),
+            action_entity_idx: std::slice::from_raw_parts_mut(p.action_entity_idx, b * MAX_ACTIONS),
+            action_target_hex: std::slice::from_raw_parts_mut(p.action_target_hex, b * MAX_ACTIONS),
+            action_count: std::slice::from_raw_parts_mut(p.action_count, b),
+            stage: std::slice::from_raw_parts_mut(p.stage, b),
+            phase: std::slice::from_raw_parts_mut(p.phase, b),
+            seat: std::slice::from_raw_parts_mut(p.seat, b),
+            life: std::slice::from_raw_parts_mut(p.life, b),
+            done: std::slice::from_raw_parts_mut(p.done, b),
+            placement: std::slice::from_raw_parts_mut(p.placement, b),
+            reward: std::slice::from_raw_parts_mut(p.reward, b),
+            round_hp_delta: std::slice::from_raw_parts_mut(p.round_hp_delta, b),
+            round_result: std::slice::from_raw_parts_mut(p.round_result, b),
+            teacher_action: std::slice::from_raw_parts_mut(p.teacher_action, b),
+            teacher_steer: std::slice::from_raw_parts_mut(p.teacher_steer, b * 2),
+        }
+    })
+}
+
+/// Return caller-owned JSON describing the exact binary tensor shapes and action kinds.
+#[unsafe(no_mangle)]
+pub extern "C" fn pac_batch_schema() -> *mut c_char {
+    output(Ok(serde_json::json!({
+        "globalDim": GLOBAL_DIM,
+        "maxEntities": MAX_ENTITIES,
+        "entityDim": ENTITY_DIM,
+        "maxActions": MAX_ACTIONS,
+        "actionFeatDim": ACTION_FEAT_DIM,
+        "numActionKinds": NUM_ACTION_KINDS,
+        "actionKinds": pac_sim::training::KINDS,
+    })))
+}
+
+/// # Safety
+/// `opponent_policy_json` may be NULL (uses default Policy) or a valid NUL-terminated JSON string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pac_batch_new(
+    num_envs: u32,
+    num_threads: u32,
+    opponent_policy_json: *const c_char,
+    auto_reset: u32,
+    record_teacher: u32,
+) -> *mut c_char {
+    output((|| {
+        let policy = if opponent_policy_json.is_null() {
+            Policy::default()
+        } else {
+            let text = unsafe { input(opponent_policy_json) }?;
+            if text.trim().is_empty() {
+                Policy::default()
+            } else {
+                let val: serde_json::Value =
+                    serde_json::from_str(text).map_err(|e| format!("invalid policy JSON: {e}"))?;
+                Policy::from_value(&val)?
+            }
+        };
+        let env = BatchEnv::new(
+            num_envs as usize,
+            num_threads as usize,
+            policy,
+            auto_reset != 0,
+            record_teacher != 0,
+        )?;
+        let id = NEXT_BATCH.fetch_add(1, Ordering::Relaxed);
+        BATCH_ENVS
+            .lock()
+            .map_err(|_| "batch env lock poisoned".to_string())?
+            .insert(id, env);
+        Ok(serde_json::json!({ "handle": id }))
+    })())
+}
+
+/// # Safety
+/// `seeds` (len `num_envs`), `seats` (len `num_envs`), and `out` buffers must be valid writable memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pac_batch_reset(
+    handle: u64,
+    seeds: *const i64,
+    seats: *const i32,
+    out: *const PacBatchBuffers,
+) -> *mut c_char {
+    output((|| {
+        if seeds.is_null() || seats.is_null() {
+            return Err("null seeds or seats pointer".into());
+        }
+        let guard = BATCH_ENVS
+            .lock()
+            .map_err(|_| "batch env lock poisoned".to_string())?;
+        let env = guard
+            .get(&handle)
+            .ok_or_else(|| "unknown batch env handle".to_string())?;
+        let b = env.num_envs();
+        let seeds_slice = unsafe { std::slice::from_raw_parts(seeds, b) };
+        let seats_slice = unsafe { std::slice::from_raw_parts(seats, b) };
+        let mut buffers = unsafe { buffers_from_raw(out, b) }?;
+        env.reset(seeds_slice, seats_slice, &mut buffers)?;
+        Ok(serde_json::Value::Null)
+    })())
+}
+
+/// # Safety
+/// `actions` (len `num_envs`), `steer` (len `num_envs * 2`), and `out` buffers must be valid memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pac_batch_step(
+    handle: u64,
+    actions: *const i32,
+    steer: *const f32,
+    out: *const PacBatchBuffers,
+) -> *mut c_char {
+    output((|| {
+        if actions.is_null() || steer.is_null() {
+            return Err("null actions or steer pointer".into());
+        }
+        let guard = BATCH_ENVS
+            .lock()
+            .map_err(|_| "batch env lock poisoned".to_string())?;
+        let env = guard
+            .get(&handle)
+            .ok_or_else(|| "unknown batch env handle".to_string())?;
+        let b = env.num_envs();
+        let actions_slice = unsafe { std::slice::from_raw_parts(actions, b) };
+        let steer_flat = unsafe { std::slice::from_raw_parts(steer, b * 2) };
+        let steer_pairs: Vec<[f32; 2]> = steer_flat.chunks_exact(2).map(|c| [c[0], c[1]]).collect();
+        let mut buffers = unsafe { buffers_from_raw(out, b) }?;
+        env.step(actions_slice, &steer_pairs, &mut buffers)?;
+        Ok(serde_json::Value::Null)
+    })())
+}
+
+/// Free a BatchEnv handle and join its worker threads. Returns 1 on success, 0 if unknown.
+#[unsafe(no_mangle)]
+pub extern "C" fn pac_batch_free(handle: u64) -> u32 {
+    BATCH_ENVS
+        .lock()
+        .ok()
+        .and_then(|mut map| map.remove(&handle))
+        .is_some() as u32
+}
