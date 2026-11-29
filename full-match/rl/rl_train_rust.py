@@ -304,6 +304,7 @@ def run_rust_rollout(
     lam: float,
     shape_scale: float,
     out_dir: Path,
+    step_penalty: float = 0.0,
     gpu_servers: Optional[str] = None,
     envs_per_thread: int = 8,
     max_batch: int = 512,
@@ -322,6 +323,7 @@ def run_rust_rollout(
         "--gamma", str(gamma),
         "--gae-lambda", str(lam),
         "--shape-scale", str(shape_scale),
+        "--step-penalty", str(step_penalty),
         "--out", str(out_dir),
     ]
     if gpu_servers:
@@ -460,6 +462,7 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=6e-5)
     parser.add_argument("--gamma", type=float, default=0.999)
     parser.add_argument("--gae-lambda", type=float, default=0.95)
+    parser.add_argument("--step-penalty", type=float, default=0.0, help="Per-prep-action penalty to prune zero-cost buy/sell/move/lock churn.")
     parser.add_argument("--clip-eps", type=float, default=0.15)
     parser.add_argument("--upgo-coef", type=float, default=0.25)
     parser.add_argument("--vf-coef", type=float, default=0.5)
@@ -583,6 +586,7 @@ def main() -> None:
                 bin_path, pacnet, craft_opp, args.selfplay_games, args.threads,
                 args.seed + update * 1000, True, args.temperature, args.max_moves_per_stage,
                 args.stateless, args.gamma, args.gae_lambda, shape_scale, buf / "sp",
+                step_penalty=args.step_penalty,
                 gpu_servers=srv_spec, envs_per_thread=args.envs_per_thread, max_batch=args.max_batch,
             )
             res["dirs"].append(buf / "sp")
@@ -591,6 +595,7 @@ def main() -> None:
                 bin_path, pacnet, craft_opp, args.craft_games, args.threads,
                 args.seed + 500000 + update * 1000, False, args.temperature, args.max_moves_per_stage,
                 args.stateless, args.gamma, args.gae_lambda, shape_scale, buf / "craft",
+                step_penalty=args.step_penalty,
                 gpu_servers=srv_spec, envs_per_thread=args.envs_per_thread, max_batch=args.max_batch,
             )
             res["dirs"].append(buf / "craft")

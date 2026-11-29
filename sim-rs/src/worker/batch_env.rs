@@ -1457,6 +1457,7 @@ struct RlShard {
     round_result: Vec<i8>,
     round_hp_delta: Vec<f32>,
     move_capped: Vec<u8>,
+    chosen_kind: Vec<i8>,
     episode_id: Vec<i32>,
     hidden_flat: Vec<u16>,
     hidden_dim: usize,
@@ -1504,6 +1505,8 @@ impl RlShard {
         self.round_result.push(out.round_result as i8);
         self.round_hp_delta.push(out.round_hp_delta);
         self.move_capped.push(u8::from(move_capped));
+        let ck = if (act as usize) < n_act { out.action_kind[act as usize] as i8 } else { 0 };
+        self.chosen_kind.push(ck);
         if !hidden_in.is_empty() {
             self.hidden_dim = hidden_in.len();
             for &v in hidden_in {
@@ -1519,6 +1522,7 @@ impl RlShard {
         gamma: f32,
         lam: f32,
         shape_scale: f32,
+        step_penalty: f32,
     ) {
         let n = self.entity_count.len();
         if n == 0 {
@@ -1531,7 +1535,16 @@ impl RlShard {
             let next_hp = if t + 1 < n { self.round_hp_delta[t + 1] } else { 0.0 };
             let next_res = if t + 1 < n { self.round_result[t + 1] as f32 } else { 0.0 };
             let shp = shape_scale * (0.003 * next_hp.clamp(-30.0, 30.0) + 0.01 * next_res);
-            self.reward[t] = shp + if t + 1 == n { term_r } else { 0.0 };
+            let pen = if step_penalty > 0.0 {
+                match self.chosen_kind[t] {
+                    0 | 6 | 9 | 15 => 0.0,
+                    10 => -2.0 * step_penalty,
+                    _ => -step_penalty,
+                }
+            } else {
+                0.0
+            };
+            self.reward[t] = shp + pen + if t + 1 == n { term_r } else { 0.0 };
         }
         self.returns.resize(n, 0.0);
         self.advantages.resize(n, 0.0);
@@ -1602,6 +1615,7 @@ pub fn rollout_entity_net(
     gamma: f32,
     lam: f32,
     shape_scale: f32,
+    step_penalty: f32,
     out_dir: &std::path::Path,
 ) -> Result<CollectSummary, String> {
     use crate::worker::entity_net::NetScratch;
@@ -1681,7 +1695,7 @@ pub fn rollout_entity_net(
                                 out.placement
                             };
                             let ep_id = shard.episodes as i32;
-                            sb.finalize_episode(place, ep_id, gamma, lam, shape_scale);
+                            sb.finalize_episode(place, ep_id, gamma, lam, shape_scale, step_penalty);
                             shard.merge_from(sb, 0);
                             *sb = RlShard::default();
                         }
@@ -1938,6 +1952,7 @@ pub fn rollout_entity_net_gpu(
     gamma: f32,
     lam: f32,
     shape_scale: f32,
+    step_penalty: f32,
     out_dir: &std::path::Path,
 ) -> Result<CollectSummary, String> {
     use crate::worker::gpu_client::GpuBatchClient;
@@ -2052,7 +2067,7 @@ pub fn rollout_entity_net_gpu(
                                         a.out.placement
                                     };
                                     let ep_id = shard.episodes as i32;
-                                    sb.finalize_episode(place, ep_id, gamma, lam, shape_scale);
+                                    sb.finalize_episode(place, ep_id, gamma, lam, shape_scale, step_penalty);
                                     shard.merge_from(sb, 0);
                                     *sb = RlShard::default();
                                 }

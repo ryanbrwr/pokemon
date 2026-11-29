@@ -54,6 +54,7 @@ fn main() {
     let mut gamma: f32 = 0.999;
     let mut lam: f32 = 0.95;
     let mut shape_scale: f32 = 1.0;
+    let mut step_penalty: f32 = 0.0;
 
     let mut i = 1;
     while i < args.len() {
@@ -76,6 +77,7 @@ fn main() {
             "--gamma" => { i += 1; gamma = args[i].parse().expect("invalid --gamma"); }
             "--gae-lambda" => { i += 1; lam = args[i].parse().expect("invalid --gae-lambda"); }
             "--shape-scale" => { i += 1; shape_scale = args[i].parse().expect("invalid --shape-scale"); }
+            "--step-penalty" => { i += 1; step_penalty = args[i].parse().expect("invalid --step-penalty"); }
             other => {
                 eprintln!("Unknown argument: {other}");
                 std::process::exit(2);
@@ -122,7 +124,7 @@ fn main() {
             let s = if let Some(srvs) = &gpu_servers {
                 rollout_entity_net_gpu(
                     srvs, max_batch, envs_per_thread, &opp, games, threads, seed, all_seats,
-                    temperature, max_moves, gamma, lam, shape_scale, &out_dir,
+                    temperature, max_moves, gamma, lam, shape_scale, step_penalty, &out_dir,
                 )
             } else {
                 let net = Arc::new(EntityNet::load(&model_path).unwrap_or_else(|e| {
@@ -131,7 +133,7 @@ fn main() {
                 }));
                 rollout_entity_net(
                     net, &opp, games, threads, seed, all_seats, temperature, stateless, max_moves,
-                    gamma, lam, shape_scale, &out_dir,
+                    gamma, lam, shape_scale, step_penalty, &out_dir,
                 )
             }
             .unwrap_or_else(|e| {
