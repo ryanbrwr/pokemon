@@ -1268,6 +1268,489 @@ pub fn collect_teacher_bc(
     })
 }
 
+/// Deterministic xorshift64* PRNG for lock-free per-thread categorical sampling.
+#[inline]
+fn rng_f32(state: &mut u64) -> f32 {
+    let mut x = *state;
+    x ^= x >> 12;
+    x ^= x << 25;
+    x ^= x >> 27;
+    *state = x;
+    let v = x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 40;
+    (v as f32) / ((1u32 << 24) as f32)
+}
+
+#[inline]
+fn sample_action(
+    joint_lp: &[f32],
+    n_act: usize,
+    greedy: bool,
+    temperature: f32,
+    rng: &mut u64,
+) -> (usize, f32) {
+    if n_act == 0 {
+        return (0, 0.0);
+    }
+    if greedy {
+        let mut best_i = 0usize;
+        let mut best_v = joint_lp[0];
+        for i in 1..n_act {
+            if joint_lp[i] > best_v {
+                best_v = joint_lp[i];
+                best_i = i;
+            }
+        }
+        return (best_i, best_v);
+    }
+    let inv_t = 1.0 / temperature.max(1e-4);
+    let mut max_v = f32::NEG_INFINITY;
+    for &v in &joint_lp[..n_act] {
+        let s = v * inv_t;
+        if s > max_v {
+            max_v = s;
+        }
+    }
+    let mut sum = 0.0f32;
+    for &v in &joint_lp[..n_act] {
+        sum += (v * inv_t - max_v).exp();
+    }
+    let mut u = rng_f32(rng) * sum;
+    for i in 0..n_act {
+        u -= (joint_lp[i] * inv_t - max_v).exp();
+        if u <= 0.0 {
+            return (i, joint_lp[i]);
+        }
+    }
+    (n_act - 1, joint_lp[n_act - 1])
+}
+
+pub struct EvalNetSummary {
+    pub games: usize,
+    pub decisions: usize,
+    pub mean_place: f64,
+    pub pairwise_winrate: f64,
+    pub top4_rate: f64,
+    pub first_rate: f64,
+    pub elapsed_secs: f64,
+}
+
+/// Pure-Rust multi-threaded evaluation of an `EntityNet` (`.pacnet`) against an opponent policy.
+pub fn eval_entity_net(
+    net: std::sync::Arc<crate::worker::entity_net::EntityNet>,
+    opponent: &Policy,
+    games: usize,
+    threads: usize,
+    seed_start: i64,
+    greedy: bool,
+    temperature: f32,
+    stateless: bool,
+    max_moves_per_stage: i32,
+) -> Result<EvalNetSummary, String> {
+    use crate::worker::entity_net::NetScratch;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use std::time::Instant;
+
+    let n_threads = threads.max(1).min(games.max(1));
+    let next_game = Arc::new(AtomicUsize::new(0));
+    let t0 = Instant::now();
+    let d_model = net.d_model;
+
+    let mut handles = Vec::with_capacity(n_threads);
+    for tid in 0..n_threads {
+        let net = Arc::clone(&net);
+        let opp = opponent.clone();
+        let next_game = Arc::clone(&next_game);
+        handles.push(
+            thread::Builder::new()
+                .name(format!("pac-eval-{tid}"))
+                .spawn(move || -> Result<(Vec<i32>, usize), String> {
+                    let mut slot = EnvSlot::new(opp, false, false, false);
+                    let mut scratch = NetScratch::new(d_model);
+                    let mut hidden = vec![0.0f32; d_model];
+                    let mut places = Vec::new();
+                    let mut decisions = 0usize;
+                    let mut rng = (seed_start as u64).wrapping_add((tid as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
+                    if rng == 0 {
+                        rng = 1;
+                    }
+                    loop {
+                        let g_idx = next_game.fetch_add(1, Ordering::Relaxed);
+                        if g_idx >= games {
+                            break;
+                        }
+                        hidden.fill(0.0);
+                        let seed = seed_start.wrapping_add(g_idx as i64);
+                        let seat = g_idx % 8;
+                        let mut out = slot.reset(seed, seat)?;
+                        let mut last_stage = out.stage;
+                        let mut move_budget = 0i32;
+                        while out.done == 0 {
+                            if out.stage != last_stage {
+                                move_budget = 0;
+                                last_stage = out.stage;
+                            }
+                            let mask_move = max_moves_per_stage > 0 && move_budget >= max_moves_per_stage;
+                            let net_out = net.forward(&out, &mut hidden, stateless, mask_move, &mut scratch);
+                            let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
+                            let (act, _) = sample_action(&scratch.joint_log_probs, n_act, greedy, temperature, &mut rng);
+                            if max_moves_per_stage > 0 && out.action_kind[act] == 5 {
+                                move_budget += 1;
+                            }
+                            decisions += 1;
+                            out = slot.step(act as i32, net_out.steer[0], net_out.steer[1])?;
+                        }
+                        places.push(out.placement.clamp(1, 8));
+                    }
+                    Ok((places, decisions))
+                })
+                .map_err(|e| format!("spawn eval worker {tid}: {e}"))?,
+        );
+    }
+
+    let mut all_places = Vec::with_capacity(games);
+    let mut total_decisions = 0usize;
+    for h in handles {
+        let (p, d) = h.join().map_err(|_| "eval worker panicked".to_string())??;
+        all_places.extend_from_slice(&p);
+        total_decisions += d;
+    }
+
+    let n = all_places.len().max(1) as f64;
+    let mean_place = all_places.iter().map(|&p| p as f64).sum::<f64>() / n;
+    let pairwise_winrate = all_places.iter().map(|&p| (8.0 - p as f64) / 7.0).sum::<f64>() / n;
+    let top4_rate = all_places.iter().filter(|&&p| p <= 4).count() as f64 / n;
+    let first_rate = all_places.iter().filter(|&&p| p == 1).count() as f64 / n;
+
+    Ok(EvalNetSummary {
+        games: all_places.len(),
+        decisions: total_decisions,
+        mean_place,
+        pairwise_winrate,
+        top4_rate,
+        first_rate,
+        elapsed_secs: t0.elapsed().as_secs_f64(),
+    })
+}
+
+#[derive(Default)]
+struct RlShard {
+    global_obs: Vec<f32>,
+    entities_flat: Vec<u16>,
+    entity_group_flat: Vec<i8>,
+    entity_count: Vec<i16>,
+    action_feats_flat: Vec<u16>,
+    action_kind_flat: Vec<i8>,
+    action_entity_idx_flat: Vec<i16>,
+    action_target_hex_flat: Vec<i8>,
+    action_count: Vec<i16>,
+    action: Vec<i16>,
+    old_log_prob: Vec<f32>,
+    value: Vec<f32>,
+    reward: Vec<f32>,
+    returns: Vec<f32>,
+    advantages: Vec<f32>,
+    upgo_adv: Vec<f32>,
+    placement: Vec<i8>,
+    round_result: Vec<i8>,
+    round_hp_delta: Vec<f32>,
+    move_capped: Vec<u8>,
+    episode_id: Vec<i32>,
+    episodes: usize,
+    lobbies: usize,
+    placement_sum: u64,
+}
+
+impl RlShard {
+    fn append_step(
+        &mut self,
+        out: &SlotOutput,
+        act: i16,
+        log_prob: f32,
+        value: f32,
+        move_capped: bool,
+    ) {
+        let n_ent = (out.entity_count.max(0) as usize).min(MAX_ENTITIES);
+        let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
+        self.global_obs.extend_from_slice(&out.global);
+        for &v in &out.entities[..n_ent * ENTITY_DIM] {
+            self.entities_flat.push(f32_to_f16_bits(v));
+        }
+        for &g in &out.entity_group[..n_ent] {
+            self.entity_group_flat.push(g as i8);
+        }
+        self.entity_count.push(n_ent as i16);
+        for &v in &out.action_feats[..n_act * ACTION_FEAT_DIM] {
+            self.action_feats_flat.push(f32_to_f16_bits(v));
+        }
+        for &k in &out.action_kind[..n_act] {
+            self.action_kind_flat.push(k as i8);
+        }
+        for &e in &out.action_entity_idx[..n_act] {
+            self.action_entity_idx_flat.push(e as i16);
+        }
+        for &h in &out.action_target_hex[..n_act] {
+            self.action_target_hex_flat.push(h as i8);
+        }
+        self.action_count.push(n_act as i16);
+        self.action.push(act);
+        self.old_log_prob.push(log_prob);
+        self.value.push(value);
+        self.round_result.push(out.round_result as i8);
+        self.round_hp_delta.push(out.round_hp_delta);
+        self.move_capped.push(u8::from(move_capped));
+    }
+
+    fn finalize_episode(
+        &mut self,
+        place: i32,
+        ep_id: i32,
+        gamma: f32,
+        lam: f32,
+        shape_scale: f32,
+    ) {
+        let n = self.entity_count.len();
+        if n == 0 {
+            return;
+        }
+        let term_r = (4.5 - place as f32) / 3.5;
+        self.reward.resize(n, 0.0);
+        for t in 0..n {
+            // Round feedback arrives on the step AFTER combat; attribute shaping to step t.
+            let next_hp = if t + 1 < n { self.round_hp_delta[t + 1] } else { 0.0 };
+            let next_res = if t + 1 < n { self.round_result[t + 1] as f32 } else { 0.0 };
+            let shp = shape_scale * (0.003 * next_hp.clamp(-30.0, 30.0) + 0.01 * next_res);
+            self.reward[t] = shp + if t + 1 == n { term_r } else { 0.0 };
+        }
+        self.returns.resize(n, 0.0);
+        self.advantages.resize(n, 0.0);
+        self.upgo_adv.resize(n, 0.0);
+        let mut gae = 0.0f32;
+        let mut upgo_g = 0.0f32;
+        for t in (0..n).rev() {
+            let next_v = if t + 1 < n { self.value[t + 1] } else { 0.0 };
+            let delta = self.reward[t] + gamma * next_v - self.value[t];
+            gae = delta + gamma * lam * gae;
+            self.advantages[t] = gae;
+            self.returns[t] = gae + self.value[t];
+            let upgo_next = if t + 1 < n { next_v.max(upgo_g) } else { 0.0 };
+            upgo_g = self.reward[t] + gamma * upgo_next;
+            self.upgo_adv[t] = (upgo_g - self.value[t]).max(0.0);
+        }
+        self.placement.resize(n, place.clamp(1, 8) as i8);
+        self.episode_id.resize(n, ep_id);
+        self.episodes = 1;
+        self.placement_sum = place.clamp(1, 8) as u64;
+    }
+
+    fn merge_from(&mut self, other: &RlShard, ep_id_offset: i32) {
+        self.global_obs.extend_from_slice(&other.global_obs);
+        self.entities_flat.extend_from_slice(&other.entities_flat);
+        self.entity_group_flat.extend_from_slice(&other.entity_group_flat);
+        self.entity_count.extend_from_slice(&other.entity_count);
+        self.action_feats_flat.extend_from_slice(&other.action_feats_flat);
+        self.action_kind_flat.extend_from_slice(&other.action_kind_flat);
+        self.action_entity_idx_flat.extend_from_slice(&other.action_entity_idx_flat);
+        self.action_target_hex_flat.extend_from_slice(&other.action_target_hex_flat);
+        self.action_count.extend_from_slice(&other.action_count);
+        self.action.extend_from_slice(&other.action);
+        self.old_log_prob.extend_from_slice(&other.old_log_prob);
+        self.value.extend_from_slice(&other.value);
+        self.reward.extend_from_slice(&other.reward);
+        self.returns.extend_from_slice(&other.returns);
+        self.advantages.extend_from_slice(&other.advantages);
+        self.upgo_adv.extend_from_slice(&other.upgo_adv);
+        self.placement.extend_from_slice(&other.placement);
+        self.round_result.extend_from_slice(&other.round_result);
+        self.round_hp_delta.extend_from_slice(&other.round_hp_delta);
+        self.move_capped.extend_from_slice(&other.move_capped);
+        self.episode_id
+            .extend(other.episode_id.iter().map(|&id| id + ep_id_offset));
+        self.episodes += other.episodes;
+        self.lobbies += other.lobbies;
+        self.placement_sum += other.placement_sum;
+    }
+}
+
+/// Pure-Rust multi-threaded full-episode RL rollout collector (1-seat vs opponent OR 8-seat self-play).
+/// Computes exact full-episode GAE + UPGO returns in Rust and writes CSR `.npy` arrays to `out_dir`.
+pub fn rollout_entity_net(
+    net: std::sync::Arc<crate::worker::entity_net::EntityNet>,
+    opponent: &Policy,
+    games: usize,
+    threads: usize,
+    seed_start: i64,
+    all_seats: bool,
+    temperature: f32,
+    stateless: bool,
+    max_moves_per_stage: i32,
+    gamma: f32,
+    lam: f32,
+    shape_scale: f32,
+    out_dir: &std::path::Path,
+) -> Result<CollectSummary, String> {
+    use crate::worker::entity_net::NetScratch;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use std::time::Instant;
+
+    let seats_per_lobby = if all_seats { 8usize } else { 1usize };
+    let target_lobbies = games.div_ceil(seats_per_lobby).max(1);
+    let n_threads = threads.max(1).min(target_lobbies);
+    let next_lobby = Arc::new(AtomicUsize::new(0));
+    let t0 = Instant::now();
+    let d_model = net.d_model;
+
+    let mut handles = Vec::with_capacity(n_threads);
+    for tid in 0..n_threads {
+        let net = Arc::clone(&net);
+        let opp = opponent.clone();
+        let next_lobby = Arc::clone(&next_lobby);
+        handles.push(
+            thread::Builder::new()
+                .name(format!("pac-rl-{tid}"))
+                .spawn(move || -> Result<RlShard, String> {
+                    let mut slot = EnvSlot::new(opp, false, false, all_seats);
+                    let mut scratch = NetScratch::new(d_model);
+                    let mut hiddens: [Vec<f32>; 8] = std::array::from_fn(|_| vec![0.0f32; d_model]);
+                    let mut seat_bufs: [RlShard; 8] = std::array::from_fn(|_| RlShard::default());
+                    let mut shard = RlShard::default();
+                    let mut rng = (seed_start as u64).wrapping_add((tid as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
+                    if rng == 0 {
+                        rng = 1;
+                    }
+                    loop {
+                        let lobby_idx = next_lobby.fetch_add(1, Ordering::Relaxed);
+                        if lobby_idx >= target_lobbies {
+                            break;
+                        }
+                        for h in &mut hiddens {
+                            h.fill(0.0);
+                        }
+                        let seed = seed_start.wrapping_add(lobby_idx as i64);
+                        let seat0 = if all_seats { 0 } else { lobby_idx % 8 };
+                        let mut out = slot.reset(seed, seat0)?;
+                        let mut last_stage = [out.stage; 8];
+                        let mut move_budget = [0i32; 8];
+                        while out.done == 0 {
+                            let s = (out.seat as usize).min(7);
+                            if out.stage != last_stage[s] {
+                                move_budget[s] = 0;
+                                last_stage[s] = out.stage;
+                            }
+                            let mask_move = max_moves_per_stage > 0 && move_budget[s] >= max_moves_per_stage;
+                            let net_out = net.forward(&out, &mut hiddens[s], stateless, mask_move, &mut scratch);
+                            let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
+                            let (act, lp) = sample_action(&scratch.joint_log_probs, n_act, false, temperature, &mut rng);
+                            seat_bufs[s].append_step(&out, act as i16, lp, net_out.value, mask_move);
+                            if max_moves_per_stage > 0 && out.action_kind[act] == 5 {
+                                move_budget[s] += 1;
+                            }
+                            out = slot.step(act as i32, net_out.steer[0], net_out.steer[1])?;
+                        }
+                        let seat_range = if all_seats { 0..8 } else { seat0..seat0 + 1 };
+                        for s in seat_range {
+                            let sb = &mut seat_bufs[s];
+                            if sb.entity_count.is_empty() {
+                                continue;
+                            }
+                            let place = if all_seats {
+                                out.all_placements[s]
+                            } else {
+                                out.placement
+                            };
+                            let ep_id = shard.episodes as i32;
+                            sb.finalize_episode(place, ep_id, gamma, lam, shape_scale);
+                            shard.merge_from(sb, 0);
+                            *sb = RlShard::default();
+                        }
+                        shard.lobbies += 1;
+                    }
+                    Ok(shard)
+                })
+                .map_err(|e| format!("spawn rl worker {tid}: {e}"))?,
+        );
+    }
+
+    let mut merged = RlShard::default();
+    let mut ep_offset = 0i32;
+    for h in handles {
+        let s = h.join().map_err(|_| "rl worker panicked".to_string())??;
+        let eps = s.episodes as i32;
+        merged.merge_from(&s, ep_offset);
+        ep_offset += eps;
+    }
+
+    let n = merged.entity_count.len();
+    if n == 0 {
+        return Err("No RL transitions collected.".into());
+    }
+    let mut entity_offsets = Vec::with_capacity(n + 1);
+    let mut action_offsets = Vec::with_capacity(n + 1);
+    entity_offsets.push(0i64);
+    action_offsets.push(0i64);
+    let mut e_acc = 0i64;
+    let mut a_acc = 0i64;
+    for i in 0..n {
+        e_acc += merged.entity_count[i] as i64;
+        a_acc += merged.action_count[i] as i64;
+        entity_offsets.push(e_acc);
+        action_offsets.push(a_acc);
+    }
+
+    std::fs::create_dir_all(out_dir)
+        .map_err(|e| format!("create dir {}: {e}", out_dir.display()))?;
+
+    let e_total = e_acc as usize;
+    let a_total = a_acc as usize;
+    let files: &[(&str, &str, &[usize], &[u8])] = &[
+        ("global_obs.npy", "<f4", &[n, GLOBAL_DIM], as_le_bytes(&merged.global_obs)),
+        ("entities_flat.npy", "<f2", &[e_total, ENTITY_DIM], as_le_bytes(&merged.entities_flat)),
+        ("entity_group_flat.npy", "|i1", &[e_total], as_le_bytes(&merged.entity_group_flat)),
+        ("entity_offsets.npy", "<i8", &[n + 1], as_le_bytes(&entity_offsets)),
+        ("entity_count.npy", "<i2", &[n], as_le_bytes(&merged.entity_count)),
+        ("action_feats_flat.npy", "<f2", &[a_total, ACTION_FEAT_DIM], as_le_bytes(&merged.action_feats_flat)),
+        ("action_kind_flat.npy", "|i1", &[a_total], as_le_bytes(&merged.action_kind_flat)),
+        ("action_entity_idx_flat.npy", "<i2", &[a_total], as_le_bytes(&merged.action_entity_idx_flat)),
+        ("action_target_hex_flat.npy", "|i1", &[a_total], as_le_bytes(&merged.action_target_hex_flat)),
+        ("action_offsets.npy", "<i8", &[n + 1], as_le_bytes(&action_offsets)),
+        ("action_count.npy", "<i2", &[n], as_le_bytes(&merged.action_count)),
+        ("action.npy", "<i2", &[n], as_le_bytes(&merged.action)),
+        ("old_log_prob.npy", "<f4", &[n], as_le_bytes(&merged.old_log_prob)),
+        ("value.npy", "<f4", &[n], as_le_bytes(&merged.value)),
+        ("returns.npy", "<f4", &[n], as_le_bytes(&merged.returns)),
+        ("advantages.npy", "<f4", &[n], as_le_bytes(&merged.advantages)),
+        ("upgo_adv.npy", "<f4", &[n], as_le_bytes(&merged.upgo_adv)),
+        ("placement.npy", "|i1", &[n], as_le_bytes(&merged.placement)),
+        ("round_result.npy", "|i1", &[n], as_le_bytes(&merged.round_result)),
+        ("round_hp_delta.npy", "<f4", &[n], as_le_bytes(&merged.round_hp_delta)),
+        ("move_capped.npy", "|u1", &[n], as_le_bytes(&merged.move_capped)),
+        ("episode_id.npy", "<i4", &[n], as_le_bytes(&merged.episode_id)),
+    ];
+
+    let mut total_bytes = 0u64;
+    for (name, descr, shape, bytes) in files {
+        let p = out_dir.join(name);
+        write_npy_bytes(&p, descr, shape, bytes)?;
+        total_bytes += std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+    }
+
+    Ok(CollectSummary {
+        episodes: merged.episodes,
+        lobbies: merged.lobbies,
+        decisions: n,
+        avg_entities: e_total as f64 / n as f64,
+        avg_actions: a_total as f64 / n as f64,
+        mean_placement: merged.placement_sum as f64 / merged.episodes.max(1) as f64,
+        elapsed_secs: t0.elapsed().as_secs_f64(),
+        total_bytes,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

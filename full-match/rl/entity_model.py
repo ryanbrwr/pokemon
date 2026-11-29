@@ -317,3 +317,40 @@ class EntityPolicy(nn.Module):
 
 def count_parameters(model: nn.Module) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+
+def export_pacnet(model: EntityPolicy, out_path: str | "os.PathLike[str]") -> None:
+    """Export EntityPolicy weights to a flat little-endian `.pacnet` binary for pure-Rust inference."""
+    import json
+    import struct
+    from pathlib import Path
+
+    path = Path(out_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = model.state_dict()
+    tensors_meta = []
+    chunks = []
+    offset = 0
+    for name, tensor in state.items():
+        arr = tensor.detach().cpu().contiguous().to(torch.float32).numpy()
+        raw = arr.tobytes()
+        tensors_meta.append(
+            {
+                "name": name,
+                "shape": list(arr.shape),
+                "offset": offset,
+                "len": int(arr.size),
+            }
+        )
+        chunks.append(raw)
+        offset += int(arr.size)
+    header = json.dumps({"config": model.cfg.to_dict(), "tensors": tensors_meta}).encode("utf-8")
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "wb") as f:
+        f.write(b"PACNET01")
+        f.write(struct.pack("<I", len(header)))
+        f.write(header)
+        for c in chunks:
+            f.write(c)
+    tmp.replace(path)
+
