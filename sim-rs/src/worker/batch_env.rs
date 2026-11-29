@@ -936,6 +936,338 @@ impl Drop for BatchEnv {
     }
 }
 
+/// Convert IEEE-754 f32 to IEEE-754 binary16 (f16) bits with round-to-nearest-even.
+#[inline]
+fn f32_to_f16_bits(v: f32) -> u16 {
+    let bits = v.to_bits();
+    let sign = ((bits >> 16) & 0x8000) as u16;
+    let exp = ((bits >> 23) & 0xff) as i32;
+    let mant = bits & 0x007f_ffff;
+    if exp == 255 {
+        return sign | 0x7c00 | if mant != 0 { 0x0200 } else { 0 };
+    }
+    let new_exp = exp - 127 + 15;
+    if new_exp >= 31 {
+        return sign | 0x7c00;
+    }
+    if new_exp <= 0 {
+        if new_exp < -10 {
+            return sign;
+        }
+        let m = (mant | 0x0080_0000) >> (14 - new_exp);
+        return sign | ((m + 1) >> 1) as u16;
+    }
+    let half_mant = (mant + 0x0000_0fff + ((mant >> 13) & 1)) >> 13;
+    if half_mant == 0x0400 {
+        sign | (((new_exp + 1) as u16) << 10)
+    } else {
+        sign | ((new_exp as u16) << 10) | (half_mant as u16)
+    }
+}
+
+fn write_npy_bytes(
+    path: &std::path::Path,
+    descr: &str,
+    shape: &[usize],
+    bytes: &[u8],
+) -> Result<(), String> {
+    use std::io::Write;
+    let shape_str = match shape.len() {
+        1 => format!("({},)", shape[0]),
+        _ => format!(
+            "({})",
+            shape.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ")
+        ),
+    };
+    let mut header = format!(
+        "{{'descr': '{descr}', 'fortran_order': False, 'shape': {shape_str}, }}"
+    );
+    // Pad header so 10 + header_len is a multiple of 64 bytes (NumPy v1.0 spec).
+    let base_len = 10 + header.len() + 1;
+    let pad = (64 - (base_len % 64)) % 64;
+    for _ in 0..pad {
+        header.push(' ');
+    }
+    header.push('\n');
+    let hlen = u16::try_from(header.len()).map_err(|_| "npy header too large".to_string())?;
+    let mut f = std::fs::File::create(path)
+        .map_err(|e| format!("create {}: {e}", path.display()))?;
+    let mut prefix = [0u8; 10];
+    prefix[0..6].copy_from_slice(b"\x93NUMPY");
+    prefix[6] = 1;
+    prefix[7] = 0;
+    prefix[8..10].copy_from_slice(&hlen.to_le_bytes());
+    let mut bw = std::io::BufWriter::with_capacity(4 * 1024 * 1024, &mut f);
+    bw.write_all(&prefix)
+        .and_then(|_| bw.write_all(header.as_bytes()))
+        .and_then(|_| bw.write_all(bytes))
+        .and_then(|_| bw.flush())
+        .map_err(|e| format!("write {}: {e}", path.display()))
+}
+
+#[inline]
+fn as_le_bytes<T>(slice: &[T]) -> &[u8] {
+    unsafe { std::slice::from_raw_parts(slice.as_ptr() as *const u8, std::mem::size_of_val(slice)) }
+}
+
+#[derive(Default)]
+struct CsrShard {
+    global_obs: Vec<f32>,
+    entities_flat: Vec<u16>,
+    entity_group_flat: Vec<i8>,
+    entity_count: Vec<i16>,
+    action_feats_flat: Vec<u16>,
+    action_kind_flat: Vec<i8>,
+    action_entity_idx_flat: Vec<i16>,
+    action_target_hex_flat: Vec<i8>,
+    action_count: Vec<i16>,
+    teacher_action: Vec<i16>,
+    teacher_steer: Vec<f32>,
+    placement: Vec<i8>,
+    round_result: Vec<i8>,
+    round_hp_delta: Vec<f32>,
+    episode_id: Vec<i32>,
+    episodes: usize,
+    lobbies: usize,
+    placement_sum: u64,
+}
+
+impl CsrShard {
+    fn append_step(&mut self, out: &SlotOutput) {
+        let n_ent = (out.entity_count.max(0) as usize).min(MAX_ENTITIES);
+        let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
+        self.global_obs.extend_from_slice(&out.global);
+        for &v in &out.entities[..n_ent * ENTITY_DIM] {
+            self.entities_flat.push(f32_to_f16_bits(v));
+        }
+        for &g in &out.entity_group[..n_ent] {
+            self.entity_group_flat.push(g as i8);
+        }
+        self.entity_count.push(n_ent as i16);
+        for &v in &out.action_feats[..n_act * ACTION_FEAT_DIM] {
+            self.action_feats_flat.push(f32_to_f16_bits(v));
+        }
+        for &k in &out.action_kind[..n_act] {
+            self.action_kind_flat.push(k as i8);
+        }
+        for &e in &out.action_entity_idx[..n_act] {
+            self.action_entity_idx_flat.push(e as i16);
+        }
+        for &h in &out.action_target_hex[..n_act] {
+            self.action_target_hex_flat.push(h as i8);
+        }
+        self.action_count.push(n_act as i16);
+        self.teacher_action.push(out.teacher_action as i16);
+        self.teacher_steer.extend_from_slice(&out.teacher_steer);
+        self.round_result.push(out.round_result as i8);
+        self.round_hp_delta.push(out.round_hp_delta);
+    }
+
+    fn merge_from(&mut self, other: &CsrShard, ep_id_offset: i32) {
+        self.global_obs.extend_from_slice(&other.global_obs);
+        self.entities_flat.extend_from_slice(&other.entities_flat);
+        self.entity_group_flat.extend_from_slice(&other.entity_group_flat);
+        self.entity_count.extend_from_slice(&other.entity_count);
+        self.action_feats_flat.extend_from_slice(&other.action_feats_flat);
+        self.action_kind_flat.extend_from_slice(&other.action_kind_flat);
+        self.action_entity_idx_flat.extend_from_slice(&other.action_entity_idx_flat);
+        self.action_target_hex_flat.extend_from_slice(&other.action_target_hex_flat);
+        self.action_count.extend_from_slice(&other.action_count);
+        self.teacher_action.extend_from_slice(&other.teacher_action);
+        self.teacher_steer.extend_from_slice(&other.teacher_steer);
+        self.placement.extend_from_slice(&other.placement);
+        self.round_result.extend_from_slice(&other.round_result);
+        self.round_hp_delta.extend_from_slice(&other.round_hp_delta);
+        self.episode_id
+            .extend(other.episode_id.iter().map(|&id| id + ep_id_offset));
+        self.episodes += other.episodes;
+        self.lobbies += other.lobbies;
+        self.placement_sum += other.placement_sum;
+    }
+}
+
+pub struct CollectSummary {
+    pub episodes: usize,
+    pub lobbies: usize,
+    pub decisions: usize,
+    pub avg_entities: f64,
+    pub avg_actions: f64,
+    pub mean_placement: f64,
+    pub elapsed_secs: f64,
+    pub total_bytes: u64,
+}
+
+/// Pure-Rust multi-threaded teacher BC collector.
+/// Runs all worker threads in parallel with zero Python/GIL overhead and writes flat CSR `.npy`
+/// arrays into `out_dir` ready for instant memory-mapped loading by `bc_train.py train`.
+pub fn collect_teacher_bc(
+    games: usize,
+    threads: usize,
+    seed_start: i64,
+    teacher_policy: &Policy,
+    all_seats: bool,
+    out_dir: &std::path::Path,
+) -> Result<CollectSummary, String> {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use std::time::Instant;
+
+    let seats_per_lobby = if all_seats { 8usize } else { 1usize };
+    let target_lobbies = games.div_ceil(seats_per_lobby).max(1);
+    let n_threads = threads.max(1).min(target_lobbies);
+    let next_lobby = Arc::new(AtomicUsize::new(0));
+    let done_lobbies = Arc::new(AtomicUsize::new(0));
+    let t0 = Instant::now();
+
+    let mut handles = Vec::with_capacity(n_threads);
+    for tid in 0..n_threads {
+        let pol = teacher_policy.clone();
+        let next_lobby = Arc::clone(&next_lobby);
+        let done_lobbies = Arc::clone(&done_lobbies);
+        handles.push(
+            thread::Builder::new()
+                .name(format!("pac-collect-{tid}"))
+                .spawn(move || -> Result<CsrShard, String> {
+                    let mut slot = EnvSlot::new(pol, false, true, all_seats);
+                    let mut shard = CsrShard::default();
+                    let mut seat_bufs: [CsrShard; 8] = std::array::from_fn(|_| CsrShard::default());
+                    loop {
+                        let lobby_idx = next_lobby.fetch_add(1, Ordering::Relaxed);
+                        if lobby_idx >= target_lobbies {
+                            break;
+                        }
+                        let seed = seed_start.wrapping_add(lobby_idx as i64);
+                        let seat0 = if all_seats { 0 } else { lobby_idx % 8 };
+                        let mut out = slot.reset(seed, seat0)?;
+                        while out.done == 0 {
+                            let n_act = out.action_count;
+                            let t_act = out.teacher_action;
+                            if n_act > 0 && t_act >= 0 && t_act < n_act {
+                                let s = (out.seat as usize).min(7);
+                                seat_bufs[s].append_step(&out);
+                            }
+                            let act = if t_act >= 0 && t_act < n_act { t_act } else { 0 };
+                            out = slot.step(act, out.teacher_steer[0], out.teacher_steer[1])?;
+                        }
+                        let seat_range = if all_seats { 0..8 } else { seat0..seat0 + 1 };
+                        for s in seat_range {
+                            let sb = &mut seat_bufs[s];
+                            let n_steps = sb.entity_count.len();
+                            if n_steps == 0 {
+                                continue;
+                            }
+                            let place = if all_seats {
+                                out.all_placements[s]
+                            } else {
+                                out.placement
+                            }
+                            .clamp(1, 8) as i8;
+                            let ep_id = shard.episodes as i32;
+                            sb.placement.resize(n_steps, place);
+                            sb.episode_id.resize(n_steps, ep_id);
+                            sb.episodes = 1;
+                            sb.placement_sum = place as u64;
+                            shard.merge_from(sb, 0);
+                            *sb = CsrShard::default();
+                        }
+                        shard.lobbies += 1;
+                        let completed = done_lobbies.fetch_add(1, Ordering::Relaxed) + 1;
+                        if completed % 25 == 0 || completed == target_lobbies {
+                            let dt = t0.elapsed().as_secs_f64().max(1e-6);
+                            let eps = (completed * seats_per_lobby).min(games);
+                            eprintln!(
+                                "[collect_bc] lobbies {completed}/{target_lobbies} (~{eps}/{games} eps) | {:.1} ep/s | {dt:.1}s",
+                                (completed * seats_per_lobby) as f64 / dt
+                            );
+                        }
+                    }
+                    Ok(shard)
+                })
+                .map_err(|e| format!("spawn worker {tid}: {e}"))?,
+        );
+    }
+
+    let mut shards = Vec::with_capacity(n_threads);
+    for h in handles {
+        let s = h
+            .join()
+            .map_err(|_| "collect worker thread panicked".to_string())??;
+        shards.push(s);
+    }
+
+    // Merge shards into one contiguous CSR dataset.
+    let mut merged = CsrShard::default();
+    let mut ep_offset = 0i32;
+    for s in shards {
+        let eps = s.episodes as i32;
+        merged.merge_from(&s, ep_offset);
+        ep_offset += eps;
+    }
+
+    let n = merged.entity_count.len();
+    if n == 0 {
+        return Err("No training decisions collected.".into());
+    }
+    let mut entity_offsets = Vec::with_capacity(n + 1);
+    let mut action_offsets = Vec::with_capacity(n + 1);
+    entity_offsets.push(0i64);
+    action_offsets.push(0i64);
+    let mut e_acc = 0i64;
+    let mut a_acc = 0i64;
+    for i in 0..n {
+        e_acc += merged.entity_count[i] as i64;
+        a_acc += merged.action_count[i] as i64;
+        entity_offsets.push(e_acc);
+        action_offsets.push(a_acc);
+    }
+
+    std::fs::create_dir_all(out_dir)
+        .map_err(|e| format!("create dir {}: {e}", out_dir.display()))?;
+
+    let e_total = e_acc as usize;
+    let a_total = a_acc as usize;
+    let files: &[(&str, &str, &[usize], &[u8])] = &[
+        ("global_obs.npy", "<f4", &[n, GLOBAL_DIM], as_le_bytes(&merged.global_obs)),
+        ("entities_flat.npy", "<f2", &[e_total, ENTITY_DIM], as_le_bytes(&merged.entities_flat)),
+        ("entity_group_flat.npy", "|i1", &[e_total], as_le_bytes(&merged.entity_group_flat)),
+        ("entity_offsets.npy", "<i8", &[n + 1], as_le_bytes(&entity_offsets)),
+        ("entity_count.npy", "<i2", &[n], as_le_bytes(&merged.entity_count)),
+        ("action_feats_flat.npy", "<f2", &[a_total, ACTION_FEAT_DIM], as_le_bytes(&merged.action_feats_flat)),
+        ("action_kind_flat.npy", "|i1", &[a_total], as_le_bytes(&merged.action_kind_flat)),
+        ("action_entity_idx_flat.npy", "<i2", &[a_total], as_le_bytes(&merged.action_entity_idx_flat)),
+        ("action_target_hex_flat.npy", "|i1", &[a_total], as_le_bytes(&merged.action_target_hex_flat)),
+        ("action_offsets.npy", "<i8", &[n + 1], as_le_bytes(&action_offsets)),
+        ("action_count.npy", "<i2", &[n], as_le_bytes(&merged.action_count)),
+        ("teacher_action.npy", "<i2", &[n], as_le_bytes(&merged.teacher_action)),
+        ("teacher_steer.npy", "<f4", &[n, 2], as_le_bytes(&merged.teacher_steer)),
+        ("placement.npy", "|i1", &[n], as_le_bytes(&merged.placement)),
+        ("round_result.npy", "|i1", &[n], as_le_bytes(&merged.round_result)),
+        ("round_hp_delta.npy", "<f4", &[n], as_le_bytes(&merged.round_hp_delta)),
+        ("episode_id.npy", "<i4", &[n], as_le_bytes(&merged.episode_id)),
+    ];
+
+    let mut total_bytes = 0u64;
+    for (name, descr, shape, bytes) in files {
+        let p = out_dir.join(name);
+        write_npy_bytes(&p, descr, shape, bytes)?;
+        total_bytes += std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+    }
+
+    let elapsed_secs = t0.elapsed().as_secs_f64();
+    Ok(CollectSummary {
+        episodes: merged.episodes,
+        lobbies: merged.lobbies,
+        decisions: n,
+        avg_entities: e_total as f64 / n as f64,
+        avg_actions: a_total as f64 / n as f64,
+        mean_placement: merged.placement_sum as f64 / merged.episodes.max(1) as f64,
+        elapsed_secs,
+        total_bytes,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

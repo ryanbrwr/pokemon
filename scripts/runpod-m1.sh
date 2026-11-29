@@ -8,21 +8,21 @@ RAW_CORES=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
 CORES=$(( RAW_CORES > 32 ? 32 : RAW_CORES ))
 ENVS="${PAC_ENVS:-$(( CORES * 2 > 64 ? 64 : CORES * 2 ))}"
 THREADS="${PAC_THREADS:-$CORES}"
-BC_GAMES="${PAC_BC_GAMES:-4000}"
-DAGGER_GAMES="${PAC_DAGGER_GAMES:-1000}"
+BC_GAMES="${PAC_BC_GAMES:-2000}"
+DAGGER_GAMES="${PAC_DAGGER_GAMES:-500}"
 OUT="${PAC_OUT:-.full-build/runpod-m1}"
 mkdir -p "$OUT"
 
 echo "=== RunPod Milestone 1 | envs=$ENVS threads=$THREADS bc=$BC_GAMES dagger=$DAGGER_GAMES out=$OUT ==="
 
-echo "=== [1/6] Collecting $BC_GAMES Craft v11 episodes (all-8-seats, packed CSR) ==="
-"$PYTHON" -u full-match/rl/bc_train.py collect \
-  --games "$BC_GAMES" --envs "$ENVS" --threads "$THREADS" --all-seats \
-  --seed 500001 --teacher craft-v11.json --out "$OUT/bc.npz"
+echo "=== [1/6] Collecting $BC_GAMES Craft v11 episodes (pure Rust, all-8-seats, packed CSR .npy) ==="
+./sim-rs/target/release/collect_bc \
+  --games "$BC_GAMES" --threads "$THREADS" --all-seats \
+  --seed 500001 --teacher full-match/benchmark/craft-v11.json --out "$OUT/bc_csr"
 
 echo "=== [2/6] Training EntityPolicy on CUDA (bf16, bucketed bs=1024, 12 epochs) ==="
 "$PYTHON" -u full-match/rl/bc_train.py train \
-  --data "$OUT/bc.npz" --seq-len 1 --epochs 12 --batch-size 1024 --lr 1.5e-3 \
+  --data "$OUT/bc_csr" --seq-len 1 --epochs 12 --batch-size 1024 --lr 1.5e-3 \
   --out "$OUT/bc_model.pt"
 
 echo "=== [3/6] Pre-DAgger eval (64 games vs craft-v11.json) ==="
@@ -38,7 +38,7 @@ echo "=== [4/6] Collecting $DAGGER_GAMES DAgger Round 1 episodes (beta=0.25, all
 
 echo "=== [5/6] Fine-tuning EntityPolicy on BC + DAgger (8 epochs) ==="
 "$PYTHON" -u full-match/rl/bc_train.py train \
-  --data "$OUT/bc.npz" "$OUT/dagger_r1.npz" --init-checkpoint "$OUT/bc_model.pt" \
+  --data "$OUT/bc_csr" "$OUT/dagger_r1.npz" --init-checkpoint "$OUT/bc_model.pt" \
   --seq-len 1 --epochs 8 --batch-size 1024 --lr 5e-4 \
   --out "$OUT/bc_dagger.pt"
 

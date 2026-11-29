@@ -25,7 +25,8 @@ export PIP_BREAK_SYSTEM_PACKAGES=1
 "$PYTHON" -m pip install -q numpy onnx onnxruntime
 "$PYTHON" -c "import torch, numpy, onnxruntime; print('torch:', torch.__version__, 'cuda:', torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'none', 'ort:', onnxruntime.__version__)"
 
-echo "=== [4/4] Building Rust C ABI (libpac_sim_cabi.so) & smoke testing ==="
+echo "=== [4/4] Building Rust C ABI (libpac_sim_cabi.so) & collect_bc binary ==="
 sh sim-rs/cabi/build.sh
+cargo build --release --manifest-path sim-rs/Cargo.toml --bin collect_bc
 "$PYTHON" full-match/rl/batch_env.py --envs 16 --threads "$THREADS" --games 16
 echo "RunPod setup complete."

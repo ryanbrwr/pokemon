@@ -234,7 +234,29 @@ def cmd_collect(args: argparse.Namespace) -> None:
 
 
 def _load_csr_dataset(path: str) -> dict:
-    """Load a v2 CSR .npz (or convert a legacy v1 dense .npz on the fly)."""
+    """Load a CSR dataset from either a Rust-emitted `.npy` directory or a `.npz` archive."""
+    p = Path(path)
+    if p.is_dir():
+        keys = [
+            "global_obs",
+            "entities_flat",
+            "entity_group_flat",
+            "entity_offsets",
+            "entity_count",
+            "action_feats_flat",
+            "action_kind_flat",
+            "action_entity_idx_flat",
+            "action_target_hex_flat",
+            "action_offsets",
+            "action_count",
+            "teacher_action",
+            "teacher_steer",
+            "placement",
+            "round_result",
+            "round_hp_delta",
+            "episode_id",
+        ]
+        return {k: np.load(p / f"{k}.npy", mmap_mode="r") for k in keys}
     raw = np.load(path)
     if "entities_flat" in raw.files:
         return {k: raw[k] for k in raw.files if k != "format_version"}
