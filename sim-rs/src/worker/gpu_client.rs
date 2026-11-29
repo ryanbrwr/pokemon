@@ -217,7 +217,7 @@ fn batcher_loop(
     max_batch: usize,
 ) {
     let mut res_buf = Vec::<u8>::with_capacity(max_batch * 20);
-    let wait_budget = Duration::from_micros(400);
+    let wait_budget = Duration::from_millis(2);
 
     loop {
         let batch: Vec<PendingChunk> = {

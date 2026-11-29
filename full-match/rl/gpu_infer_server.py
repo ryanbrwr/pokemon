@@ -97,9 +97,15 @@ def main() -> None:
     model.load_state_dict(ckpt["model_state"])
     for p in model.parameters():
         p.requires_grad_(False)
-    run_model = torch.compile(model, dynamic=True) if args.compile and use_amp else model
+    run_model = torch.compile(model) if args.compile and use_amp else model
 
     placement_rewards = torch.tensor([(4.5 - p) / 3.5 for p in range(1, 9)], device=device, dtype=torch.float32)
+
+    def _bucket(n: int, buckets: tuple[int, ...]) -> int:
+        for bkt in buckets:
+            if n <= bkt:
+                return bkt
+        return n
 
     shm_path = Path(args.shm)
     shm_path.parent.mkdir(parents=True, exist_ok=True)
@@ -146,6 +152,23 @@ def main() -> None:
                             ah = torch.from_numpy(ah_np).to(device=device, dtype=torch.long, non_blocking=nb)
                             am = torch.from_numpy(am_np).to(device=device, dtype=torch.bool, non_blocking=nb)
 
+                            if args.compile and use_amp:
+                                pb = _bucket(b, (64, 128, 256, 512, 1024)) - b
+                                pe = _bucket(e, (32, 64, 128)) - e
+                                pa = _bucket(a, (64, 128, 256, 384)) - a
+                                if pb:
+                                    g = F.pad(g, (0, 0, 0, pb))
+                                if pb or pe:
+                                    ent = F.pad(ent, (0, 0, 0, pe, 0, pb))
+                                    eg = F.pad(eg, (0, pe, 0, pb), value=-1)
+                                    em = F.pad(em, (0, pe, 0, pb), value=False)
+                                if pb or pa:
+                                    af = F.pad(af, (0, 0, 0, pa, 0, pb))
+                                    ak = F.pad(ak, (0, pa, 0, pb), value=-1)
+                                    ae = F.pad(ae, (0, pa, 0, pb), value=-1)
+                                    ah = F.pad(ah, (0, pa, 0, pb), value=-1)
+                                    am = F.pad(am, (0, pa, 0, pb), value=False)
+
                             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                                 out = run_model(
                                     global_obs=g,
@@ -160,18 +183,19 @@ def main() -> None:
                                     hidden=None,
                                 )
 
-                            jlp = out["joint_log_probs"].float()
+                            jlp = out["joint_log_probs"][:b, :a].float()
+                            am_orig = am[:b, :a]
                             if flags & 1:
                                 act = jlp.argmax(dim=-1)
                             else:
                                 inv_t = 1.0 / max(temp, 1e-4)
-                                scaled = (jlp * inv_t).masked_fill(~am, -1e9)
+                                scaled = (jlp * inv_t).masked_fill(~am_orig, -1e9)
                                 probs = F.softmax(scaled, dim=-1)
                                 act = torch.multinomial(probs, num_samples=1).squeeze(-1)
                             lp = jlp.gather(1, act.unsqueeze(1)).squeeze(1)
-                            p_probs = F.softmax(out["placement_logits"].float(), dim=-1)
+                            p_probs = F.softmax(out["placement_logits"][:b].float(), dim=-1)
                             val = (p_probs * placement_rewards).sum(dim=-1)
-                            steer = out["steer_mean"].float()
+                            steer = out["steer_mean"][:b].float()
 
                             # Single D2H sync for all 5 scalars per row.
                             packed_gpu = torch.stack(

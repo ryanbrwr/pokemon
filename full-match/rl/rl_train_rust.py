@@ -132,6 +132,7 @@ class GpuInferPool:
                 "--sock", str(sock),
                 "--shm", str(shm),
                 "--device", dev,
+                "--compile",
             ]
             self.procs.append(subprocess.Popen(cmd))
             self.pairs.append((sock, shm))
