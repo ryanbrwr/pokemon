@@ -938,7 +938,7 @@ impl Drop for BatchEnv {
 
 /// Convert IEEE-754 f32 to IEEE-754 binary16 (f16) bits with round-to-nearest-even.
 #[inline]
-fn f32_to_f16_bits(v: f32) -> u16 {
+pub(crate) fn f32_to_f16_bits(v: f32) -> u16 {
     let bits = v.to_bits();
     let sign = ((bits >> 16) & 0x8000) as u16;
     let exp = ((bits >> 23) & 0xff) as i32;

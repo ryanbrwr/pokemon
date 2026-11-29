@@ -1,12 +1,12 @@
 //! Zero-copy `/dev/shm` batched GPU inference client for pure-Rust rollout workers.
 //!
-//! Multiple CPU worker threads submit chunks of `SlotOutput` observations into a shared
-//! queue; a dedicated batcher thread packs them densely into `/dev/shm`, pings the
-//! companion `gpu_infer_server.py` over a Unix domain socket, and wakes each worker with
-//! its sampled `(action, log_prob, value, steer)` tuples.
+//! Each CPU worker thread converts its own chunk's `entities` and `action_feats` to
+//! compact `f16` in parallel before entering the batcher queue; the batcher thread
+//! packs those `f16` slices into CUDA-pinned `/dev/shm`, pings `gpu_infer_server.py`
+//! over a Unix domain socket, and wakes each worker with `(action, log_prob, value, steer)`.
 
 use crate::worker::batch_env::{
-    ACTION_FEAT_DIM, ENTITY_DIM, GLOBAL_DIM, MAX_ACTIONS, MAX_ENTITIES, SlotOutput,
+    ACTION_FEAT_DIM, ENTITY_DIM, GLOBAL_DIM, MAX_ACTIONS, MAX_ENTITIES, SlotOutput, f32_to_f16_bits,
 };
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
@@ -35,17 +35,27 @@ pub struct GpuInferOut {
     pub steer: [f32; 2],
 }
 
+struct PackedRow {
+    global: [f32; GLOBAL_DIM],
+    ne: usize,
+    na: usize,
+    entities_f16: Vec<u16>,
+    entity_group: Vec<u8>,
+    action_feats_f16: Vec<u16>,
+    action_kind: Vec<u8>,
+    action_entity_idx: Vec<i16>,
+    action_target_hex: Vec<u8>,
+    action_mask: Vec<u8>,
+}
+
 struct PendingChunk {
-    /// Raw pointers into the calling worker thread's stack/heap slots. Safe because the
-    /// worker blocks on `reply` until the batcher finishes copying out of `slots`.
-    slots: Vec<*const SlotOutput>,
-    mask_moves: Vec<bool>,
+    rows: Vec<PackedRow>,
+    max_e: usize,
+    max_a: usize,
     greedy: bool,
     temperature: f32,
     reply: Arc<(Mutex<Option<Result<Vec<GpuInferOut>, String>>>, Condvar)>,
 }
-
-unsafe impl Send for PendingChunk {}
 
 struct QueueState {
     chunks: Vec<PendingChunk>,
@@ -145,8 +155,8 @@ impl GpuBatchClient {
         }))
     }
 
-    /// Submit a slice of observations from one worker thread and block until the GPU
-    /// returns the sampled actions, log-probs, values, and continuous steering.
+    /// Pack observations to compact `f16` on the calling worker thread (parallel across all
+    /// CPUs), submit to the shared batcher, and block until the GPU returns results.
     pub fn infer_chunk(
         &self,
         slots: &[&SlotOutput],
@@ -157,10 +167,67 @@ impl GpuBatchClient {
         if slots.is_empty() {
             return Ok(Vec::new());
         }
+        let mut rows = Vec::with_capacity(slots.len());
+        let mut max_e = 1usize;
+        let mut max_a = 1usize;
+
+        for (&slot, &mask_move) in slots.iter().zip(mask_moves.iter()) {
+            let ne = (slot.entity_count.max(0) as usize).min(MAX_ENTITIES);
+            let na = (slot.action_count.max(0) as usize).min(MAX_ACTIONS);
+            if ne > max_e {
+                max_e = ne;
+            }
+            if na > max_a {
+                max_a = na;
+            }
+
+            let mut entities_f16 = Vec::with_capacity(ne * ENTITY_DIM);
+            for &v in &slot.entities[..ne * ENTITY_DIM] {
+                entities_f16.push(f32_to_f16_bits(v));
+            }
+            let mut entity_group = Vec::with_capacity(ne);
+            for i in 0..ne {
+                entity_group.push((slot.entity_group[i] as i8) as u8);
+            }
+
+            let has_other_than_move = mask_move && (0..na).any(|a| slot.action_kind[a] != 5);
+            let suppress_move = mask_move && has_other_than_move;
+
+            let mut action_feats_f16 = Vec::with_capacity(na * ACTION_FEAT_DIM);
+            for &v in &slot.action_feats[..na * ACTION_FEAT_DIM] {
+                action_feats_f16.push(f32_to_f16_bits(v));
+            }
+            let mut action_kind = Vec::with_capacity(na);
+            let mut action_entity_idx = Vec::with_capacity(na);
+            let mut action_target_hex = Vec::with_capacity(na);
+            let mut action_mask = Vec::with_capacity(na);
+            for i in 0..na {
+                let k = slot.action_kind[i];
+                action_kind.push((k as i8) as u8);
+                action_entity_idx.push(slot.action_entity_idx[i] as i16);
+                action_target_hex.push((slot.action_target_hex[i] as i8) as u8);
+                action_mask.push(if suppress_move && k == 5 { 0 } else { 1 });
+            }
+
+            rows.push(PackedRow {
+                global: slot.global,
+                ne,
+                na,
+                entities_f16,
+                entity_group,
+                action_feats_f16,
+                action_kind,
+                action_entity_idx,
+                action_target_hex,
+                action_mask,
+            });
+        }
+
         let reply = Arc::new((Mutex::new(None), Condvar::new()));
         let chunk = PendingChunk {
-            slots: slots.iter().map(|s| *s as *const SlotOutput).collect(),
-            mask_moves: mask_moves.to_vec(),
+            rows,
+            max_e,
+            max_a,
             greedy,
             temperature,
             reply: Arc::clone(&reply),
@@ -168,7 +235,7 @@ impl GpuBatchClient {
         {
             let (lock, cv) = &*self.queue;
             let mut st = lock.lock().unwrap();
-            st.queued_items += chunk.slots.len();
+            st.queued_items += chunk.rows.len();
             st.chunks.push(chunk);
             cv.notify_one();
         }
@@ -229,8 +296,6 @@ fn batcher_loop(
             if st.chunks.is_empty() && st.shutdown {
                 break;
             }
-            // Wait briefly for peer workers to arrive so the GPU gets a full batch,
-            // but fire immediately once every active worker is waiting or we hit max_batch.
             let deadline = Instant::now() + wait_budget;
             loop {
                 let aw = active_workers.load(Ordering::Acquire);
@@ -247,17 +312,16 @@ fn batcher_loop(
                     break;
                 }
             }
-            // Take chunks up to max_batch (always at least 1 chunk).
             let mut taken = Vec::new();
             let mut count = 0usize;
             while !st.chunks.is_empty() {
-                let next_len = st.chunks[0].slots.len();
+                let next_len = st.chunks[0].rows.len();
                 if !taken.is_empty() && count + next_len > max_batch {
                     break;
                 }
                 let c = st.chunks.remove(0);
-                count += c.slots.len();
-                st.queued_items -= c.slots.len();
+                count += c.rows.len();
+                st.queued_items -= c.rows.len();
                 taken.push(c);
             }
             taken
@@ -268,7 +332,7 @@ fn batcher_loop(
             Ok(all_out) => {
                 let mut offset = 0usize;
                 for c in batch {
-                    let n = c.slots.len();
+                    let n = c.rows.len();
                     let slice = all_out[offset..offset + n].to_vec();
                     offset += n;
                     let (rlock, rcv) = &*c.reply;
@@ -293,32 +357,19 @@ fn dispatch_batch(
     batch: &[PendingChunk],
     res_buf: &mut Vec<u8>,
 ) -> Result<Vec<GpuInferOut>, String> {
-    let b: usize = batch.iter().map(|c| c.slots.len()).sum();
-    let mut max_e = 1usize;
-    let mut max_a = 1usize;
+    let b: usize = batch.iter().map(|c| c.rows.len()).sum();
+    let max_e = batch.iter().map(|c| c.max_e).max().unwrap_or(1).max(1);
+    let max_a = batch.iter().map(|c| c.max_a).max().unwrap_or(1).max(1);
     let greedy = batch[0].greedy;
     let temperature = batch[0].temperature;
 
-    for c in batch {
-        for &ptr in &c.slots {
-            let slot = unsafe { &*ptr };
-            let ne = (slot.entity_count.max(0) as usize).min(MAX_ENTITIES);
-            let na = (slot.action_count.max(0) as usize).min(MAX_ACTIONS);
-            if ne > max_e {
-                max_e = ne;
-            }
-            if na > max_a {
-                max_a = na;
-            }
-        }
-    }
-
+    // Compact f16 layout for entities and action_feats (2 bytes/elem, half the RAM & PCIe).
     let o0 = 0usize;
     let o1 = align64(o0 + b * GLOBAL_DIM * 4);
-    let o2 = align64(o1 + b * max_e * ENTITY_DIM * 4);
+    let o2 = align64(o1 + b * max_e * ENTITY_DIM * 2);
     let o3 = align64(o2 + b * max_e);
     let o4 = align64(o3 + b * max_e);
-    let o5 = align64(o4 + b * max_a * ACTION_FEAT_DIM * 4);
+    let o5 = align64(o4 + b * max_a * ACTION_FEAT_DIM * 2);
     let o6 = align64(o5 + b * max_a);
     let o7 = align64(o6 + b * max_a * 2);
     let o8 = align64(o7 + b * max_a);
@@ -328,93 +379,54 @@ fn dispatch_batch(
     }
 
     let raw = shm.as_mut_slice();
-    // Zero small mask/index regions; floats for unused rows are masked out by entity_mask/action_mask.
-    raw[o2..o3].fill(0xFF); // entity_group = -1
-    raw[o3..o4].fill(0);    // entity_mask = 0
-    raw[o5..o6].fill(0xFF); // action_kind = -1
-    raw[o6..o7].fill(0xFF); // action_entity_idx = -1
-    raw[o7..o8].fill(0xFF); // action_target_hex = -1
-    raw[o8..o8 + b * max_a].fill(0); // action_mask = 0
+    // Only fill tiny index/mask arrays; unused f16 rows are masked to 0 on GPU via entity_mask/action_mask.
+    raw[o2..o3].fill(0xFF);
+    raw[o3..o4].fill(0);
+    raw[o5..o6].fill(0xFF);
+    raw[o6..o7].fill(0xFF);
+    raw[o7..o8].fill(0xFF);
+    raw[o8..o8 + b * max_a].fill(0);
 
     let mut row = 0usize;
     for c in batch {
-        for (&ptr, &mask_move) in c.slots.iter().zip(c.mask_moves.iter()) {
-            let slot = unsafe { &*ptr };
-            let ne = (slot.entity_count.max(0) as usize).min(MAX_ENTITIES);
-            let na = (slot.action_count.max(0) as usize).min(MAX_ACTIONS);
-
-            // 1. global_obs
+        for r in &c.rows {
             let g_dst = &mut raw[o0 + row * GLOBAL_DIM * 4..o0 + (row + 1) * GLOBAL_DIM * 4];
             let g_src = unsafe {
-                std::slice::from_raw_parts(slot.global.as_ptr() as *const u8, GLOBAL_DIM * 4)
+                std::slice::from_raw_parts(r.global.as_ptr() as *const u8, GLOBAL_DIM * 4)
             };
             g_dst.copy_from_slice(g_src);
 
-            // 2. entities + group + mask
-            if ne > 0 {
-                let e_bytes = ne * ENTITY_DIM * 4;
-                let e_base = o1 + row * max_e * ENTITY_DIM * 4;
+            if r.ne > 0 {
+                let e_bytes = r.ne * ENTITY_DIM * 2;
+                let e_base = o1 + row * max_e * ENTITY_DIM * 2;
                 let e_src = unsafe {
-                    std::slice::from_raw_parts(slot.entities.as_ptr() as *const u8, e_bytes)
+                    std::slice::from_raw_parts(r.entities_f16.as_ptr() as *const u8, e_bytes)
                 };
                 raw[e_base..e_base + e_bytes].copy_from_slice(e_src);
-                // Zero-pad unused entity feature rows only if needed? Masked by entity_mask,
-                // but zeroing prevents NaN if garbage was in shm from a previous run.
-                let row_e_bytes = max_e * ENTITY_DIM * 4;
-                if e_bytes < row_e_bytes {
-                    raw[e_base + e_bytes..e_base + row_e_bytes].fill(0);
-                }
-
-                let eg_base = o2 + row * max_e;
-                let em_base = o3 + row * max_e;
-                for i in 0..ne {
-                    raw[eg_base + i] = (slot.entity_group[i] as i8) as u8;
-                    raw[em_base + i] = 1;
-                }
-            } else {
-                let e_base = o1 + row * max_e * ENTITY_DIM * 4;
-                raw[e_base..e_base + max_e * ENTITY_DIM * 4].fill(0);
+                raw[o2 + row * max_e..o2 + row * max_e + r.ne].copy_from_slice(&r.entity_group);
+                raw[o3 + row * max_e..o3 + row * max_e + r.ne].fill(1);
             }
 
-            // 3. actions + move-cap masking
-            let has_other_than_move = mask_move && (0..na).any(|a| slot.action_kind[a] != 5);
-            let suppress_move = mask_move && has_other_than_move;
-
-            if na > 0 {
-                let a_bytes = na * ACTION_FEAT_DIM * 4;
-                let a_base = o4 + row * max_a * ACTION_FEAT_DIM * 4;
+            if r.na > 0 {
+                let a_bytes = r.na * ACTION_FEAT_DIM * 2;
+                let a_base = o4 + row * max_a * ACTION_FEAT_DIM * 2;
                 let a_src = unsafe {
-                    std::slice::from_raw_parts(slot.action_feats.as_ptr() as *const u8, a_bytes)
+                    std::slice::from_raw_parts(r.action_feats_f16.as_ptr() as *const u8, a_bytes)
                 };
                 raw[a_base..a_base + a_bytes].copy_from_slice(a_src);
-                let row_a_bytes = max_a * ACTION_FEAT_DIM * 4;
-                if a_bytes < row_a_bytes {
-                    raw[a_base + a_bytes..a_base + row_a_bytes].fill(0);
-                }
-
-                let ak_base = o5 + row * max_a;
-                let ae_base = o6 + row * max_a * 2;
-                let ah_base = o7 + row * max_a;
-                let am_base = o8 + row * max_a;
-                for i in 0..na {
-                    let k = slot.action_kind[i];
-                    raw[ak_base + i] = (k as i8) as u8;
-                    let ei = (slot.action_entity_idx[i] as i16).to_le_bytes();
-                    raw[ae_base + i * 2] = ei[0];
-                    raw[ae_base + i * 2 + 1] = ei[1];
-                    raw[ah_base + i] = (slot.action_target_hex[i] as i8) as u8;
-                    raw[am_base + i] = if suppress_move && k == 5 { 0 } else { 1 };
-                }
-            } else {
-                let a_base = o4 + row * max_a * ACTION_FEAT_DIM * 4;
-                raw[a_base..a_base + max_a * ACTION_FEAT_DIM * 4].fill(0);
+                raw[o5 + row * max_a..o5 + row * max_a + r.na].copy_from_slice(&r.action_kind);
+                let ae_src = unsafe {
+                    std::slice::from_raw_parts(r.action_entity_idx.as_ptr() as *const u8, r.na * 2)
+                };
+                raw[o6 + row * max_a * 2..o6 + row * max_a * 2 + r.na * 2].copy_from_slice(ae_src);
+                raw[o7 + row * max_a..o7 + row * max_a + r.na].copy_from_slice(&r.action_target_hex);
+                raw[o8 + row * max_a..o8 + row * max_a + r.na].copy_from_slice(&r.action_mask);
             }
 
             row += 1;
         }
     }
 
-    // Send 24-byte request header: <IIIIIf
     let mut hdr = [0u8; 24];
     hdr[0..4].copy_from_slice(&1u32.to_le_bytes());
     hdr[4..8].copy_from_slice(&(b as u32).to_le_bytes());

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-copy /dev/shm batched GPU inference server for pure-Rust rollout_net actors.
+"""Zero-copy CUDA-pinned /dev/shm batched GPU inference server for pure-Rust rollout_net.
 
 Protocol over Unix domain socket:
   Request header (24 bytes, little-endian <IIIIIf):
@@ -9,12 +9,15 @@ Protocol over Unix domain socket:
     temperature: sampling temperature (ignored when greedy)
 
   For cmd=1 (INFER):
-    Input tensors are packed 64-byte-aligned in the companion /dev/shm file.
-    Response is B * 20 bytes (<iffff per row): action, log_prob, value, steer_x, steer_y.
+    Input tensors are packed 64-byte-aligned in the companion /dev/shm file, with
+    `entities` and `action_feats` stored as compact float16 (pinned via cudaHostRegister
+    for async PCIe DMA). Response is B * 20 bytes (<iffff per row):
+    action, log_prob, value, steer_x, steer_y.
 """
 from __future__ import annotations
 
 import argparse
+import ctypes
 import mmap
 import os
 import socket
@@ -37,7 +40,6 @@ GLOBAL_DIM = 372
 ENTITY_DIM = 91
 ACTION_FEAT_DIM = 40
 REQ_HDR = struct.Struct("<IIIIIf")
-RES_ROW = struct.Struct("<iffff")
 
 
 def _align64(n: int) -> int:
@@ -57,19 +59,19 @@ def _recv_exact(conn: socket.socket, n: int) -> bytes:
 def _views_from_shm(mm: mmap.mmap, b: int, e: int, a: int):
     o0 = 0
     o1 = _align64(o0 + b * GLOBAL_DIM * 4)
-    o2 = _align64(o1 + b * e * ENTITY_DIM * 4)
+    o2 = _align64(o1 + b * e * ENTITY_DIM * 2)
     o3 = _align64(o2 + b * e)
     o4 = _align64(o3 + b * e)
-    o5 = _align64(o4 + b * a * ACTION_FEAT_DIM * 4)
+    o5 = _align64(o4 + b * a * ACTION_FEAT_DIM * 2)
     o6 = _align64(o5 + b * a)
     o7 = _align64(o6 + b * a * 2)
     o8 = _align64(o7 + b * a)
     return (
         np.frombuffer(mm, dtype=np.float32, count=b * GLOBAL_DIM, offset=o0).reshape(b, GLOBAL_DIM),
-        np.frombuffer(mm, dtype=np.float32, count=b * e * ENTITY_DIM, offset=o1).reshape(b, e, ENTITY_DIM),
+        np.frombuffer(mm, dtype=np.float16, count=b * e * ENTITY_DIM, offset=o1).reshape(b, e, ENTITY_DIM),
         np.frombuffer(mm, dtype=np.int8, count=b * e, offset=o2).reshape(b, e),
         np.frombuffer(mm, dtype=np.uint8, count=b * e, offset=o3).reshape(b, e),
-        np.frombuffer(mm, dtype=np.float32, count=b * a * ACTION_FEAT_DIM, offset=o4).reshape(b, a, ACTION_FEAT_DIM),
+        np.frombuffer(mm, dtype=np.float16, count=b * a * ACTION_FEAT_DIM, offset=o4).reshape(b, a, ACTION_FEAT_DIM),
         np.frombuffer(mm, dtype=np.int8, count=b * a, offset=o5).reshape(b, a),
         np.frombuffer(mm, dtype=np.int16, count=b * a, offset=o6).reshape(b, a),
         np.frombuffer(mm, dtype=np.int8, count=b * a, offset=o7).reshape(b, a),
@@ -77,8 +79,30 @@ def _views_from_shm(mm: mmap.mmap, b: int, e: int, a: int):
     )
 
 
+def _pin_shm(mm: mmap.mmap, size: int):
+    """Register the /dev/shm mmap as CUDA pinned host memory for 20x faster async PCIe DMA."""
+    try:
+        cudart = ctypes.CDLL("libcudart.so")
+        anchor = np.frombuffer(mm, dtype=np.uint8, count=1)
+        ptr = anchor.ctypes.data
+        del anchor
+        err = cudart.cudaHostRegister(ctypes.c_void_p(ptr), ctypes.c_size_t(size), ctypes.c_uint(0))
+        if err == 0:
+            return cudart, ptr
+    except Exception:
+        pass
+    return None, 0
+
+
+def _bucket(n: int, buckets: tuple[int, ...]) -> int:
+    for bkt in buckets:
+        if n <= bkt:
+            return bkt
+    return n
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Batched GPU inference server for Rust rollout_net.")
+    parser = argparse.ArgumentParser(description="Pinned /dev/shm batched GPU inference server.")
     parser.add_argument("--checkpoint", type=str, required=True)
     parser.add_argument("--sock", type=str, required=True)
     parser.add_argument("--shm", type=str, required=True)
@@ -90,6 +114,8 @@ def main() -> None:
     device = torch.device(args.device)
     use_amp = device.type == "cuda"
     amp_dtype = torch.bfloat16 if use_amp else torch.float32
+    if use_amp:
+        torch.cuda.set_device(device)
 
     ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
     cfg = ModelConfig.from_dict(ckpt["config"])
@@ -97,21 +123,16 @@ def main() -> None:
     model.load_state_dict(ckpt["model_state"])
     for p in model.parameters():
         p.requires_grad_(False)
-    run_model = torch.compile(model) if args.compile and use_amp else model
+    compiled_model = torch.compile(model) if args.compile and use_amp else None
 
     placement_rewards = torch.tensor([(4.5 - p) / 3.5 for p in range(1, 9)], device=device, dtype=torch.float32)
-
-    def _bucket(n: int, buckets: tuple[int, ...]) -> int:
-        for bkt in buckets:
-            if n <= bkt:
-                return bkt
-        return n
 
     shm_path = Path(args.shm)
     shm_path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(shm_path, os.O_CREAT | os.O_RDWR, 0o600)
     os.ftruncate(fd, SHM_BYTES)
     mm = mmap.mmap(fd, SHM_BYTES, mmap.MAP_SHARED, mmap.PROT_READ | mmap.PROT_WRITE)
+    cudart, pinned_ptr = _pin_shm(mm, SHM_BYTES) if use_amp else (None, 0)
 
     sock_path = Path(args.sock)
     sock_path.parent.mkdir(parents=True, exist_ok=True)
@@ -120,9 +141,12 @@ def main() -> None:
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     srv.bind(str(sock_path))
     srv.listen(16)
-    print(f"GPU_INFER_READY device={device} sock={sock_path} shm={shm_path}", flush=True)
+    print(
+        f"GPU_INFER_READY device={device} pinned={cudart is not None} compile={compiled_model is not None} "
+        f"sock={sock_path} shm={shm_path}",
+        flush=True,
+    )
 
-    # Preallocated structured output buffer for zero-overhead packing.
     out_dtype = np.dtype(
         [("action", "<i4"), ("log_prob", "<f4"), ("value", "<f4"), ("sx", "<f4"), ("sy", "<f4")],
         align=False,
@@ -143,19 +167,26 @@ def main() -> None:
                         nb = use_amp
                         with torch.inference_mode():
                             g = torch.from_numpy(g_np).to(device, non_blocking=nb)
-                            ent = torch.from_numpy(ent_np).to(device, non_blocking=nb)
+                            ent = torch.from_numpy(ent_np).to(device=device, dtype=amp_dtype, non_blocking=nb)
                             eg = torch.from_numpy(eg_np).to(device=device, dtype=torch.long, non_blocking=nb)
                             em = torch.from_numpy(em_np).to(device=device, dtype=torch.bool, non_blocking=nb)
-                            af = torch.from_numpy(af_np).to(device, non_blocking=nb)
+                            af = torch.from_numpy(af_np).to(device=device, dtype=amp_dtype, non_blocking=nb)
                             ak = torch.from_numpy(ak_np).to(device=device, dtype=torch.long, non_blocking=nb)
                             ae = torch.from_numpy(ae_np).to(device=device, dtype=torch.long, non_blocking=nb)
                             ah = torch.from_numpy(ah_np).to(device=device, dtype=torch.long, non_blocking=nb)
                             am = torch.from_numpy(am_np).to(device=device, dtype=torch.bool, non_blocking=nb)
 
-                            if args.compile and use_amp:
-                                pb = _bucket(b, (64, 128, 256, 512, 1024)) - b
-                                pe = _bucket(e, (32, 64, 128)) - e
-                                pa = _bucket(a, (64, 128, 256, 384)) - a
+                            # Zero out unmasked padding lanes on GPU (avoids CPU memset in shm).
+                            ent = torch.where(em.unsqueeze(-1), ent, torch.zeros((), device=device, dtype=amp_dtype))
+                            af = torch.where(am.unsqueeze(-1), af, torch.zeros((), device=device, dtype=amp_dtype))
+
+                            # Use compiled graph only for medium/large batches with coarse buckets
+                            # so small tail/eval batches never trigger slow recompiles.
+                            use_compiled = compiled_model is not None and b >= 64
+                            if use_compiled:
+                                pb = _bucket(b, (128, 256, 512, 1024)) - b
+                                pe = _bucket(e, (64, 128)) - e
+                                pa = _bucket(a, (192, 384)) - a
                                 if pb:
                                     g = F.pad(g, (0, 0, 0, pb))
                                 if pb or pe:
@@ -169,8 +200,9 @@ def main() -> None:
                                     ah = F.pad(ah, (0, pa, 0, pb), value=-1)
                                     am = F.pad(am, (0, pa, 0, pb), value=False)
 
+                            fn = compiled_model if use_compiled else model
                             with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                                out = run_model(
+                                out = fn(
                                     global_obs=g,
                                     entities=ent,
                                     entity_group=eg,
@@ -197,7 +229,6 @@ def main() -> None:
                             val = (p_probs * placement_rewards).sum(dim=-1)
                             steer = out["steer_mean"][:b].float()
 
-                            # Single D2H sync for all 5 scalars per row.
                             packed_gpu = torch.stack(
                                 [act.float(), lp, val, steer[:, 0], steer[:, 1]], dim=1
                             ).cpu().numpy()
@@ -228,6 +259,8 @@ def main() -> None:
         srv.close()
         if sock_path.exists():
             sock_path.unlink()
+        if cudart is not None and pinned_ptr:
+            cudart.cudaHostUnregister(ctypes.c_void_p(pinned_ptr))
         mm.close()
         os.close(fd)
 

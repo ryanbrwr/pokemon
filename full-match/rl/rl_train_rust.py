@@ -66,20 +66,34 @@ def load_rl_shard_to_device(shard_dir: Path, device: torch.device) -> Dict[str, 
 
 
 def _csr_rows(
-    offsets: torch.Tensor, counts: torch.Tensor, total: int
+    offsets: torch.Tensor,
+    counts: torch.Tensor,
+    total: int,
+    buckets: Optional[tuple[int, ...]] = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     width = max(1, int(counts.max()))
+    if buckets:
+        for bkt in buckets:
+            if width <= bkt:
+                width = bkt
+                break
     ar = torch.arange(width, device=offsets.device)
     mask = ar.unsqueeze(0) < counts.unsqueeze(1)
     pos = torch.where(mask, offsets.unsqueeze(1) + ar.unsqueeze(0), torch.zeros_like(ar).unsqueeze(0))
     return pos.clamp_(0, max(total - 1, 0)), mask
 
 
-def gather_rl_csr_batch(data: Dict[str, torch.Tensor], idx: torch.Tensor) -> Dict[str, torch.Tensor]:
+def gather_rl_csr_batch(
+    data: Dict[str, torch.Tensor],
+    idx: torch.Tensor,
+    bucket_shapes: bool = False,
+) -> Dict[str, torch.Tensor]:
     ec = data["entity_count"][idx].long()
     ac = data["action_count"][idx].long()
-    e_pos, e_mask = _csr_rows(data["entity_offsets"][idx], ec, data["entity_group_flat"].shape[0])
-    a_pos, a_valid = _csr_rows(data["action_offsets"][idx], ac, data["action_kind_flat"].shape[0])
+    e_bkt = (64, 128) if bucket_shapes else None
+    a_bkt = (128, 256, 384) if bucket_shapes else None
+    e_pos, e_mask = _csr_rows(data["entity_offsets"][idx], ec, data["entity_group_flat"].shape[0], e_bkt)
+    a_pos, a_valid = _csr_rows(data["action_offsets"][idx], ac, data["action_kind_flat"].shape[0], a_bkt)
 
     neg = torch.tensor(-1, device=idx.device, dtype=torch.long)
     action_kind = torch.where(a_valid, data["action_kind_flat"][a_pos].long(), neg)
@@ -312,6 +326,8 @@ def ppo_update(
     kl_coef: float,
     rng: np.random.Generator,
     device: torch.device,
+    compiled_model=None,
+    compiled_ref=None,
 ) -> Dict[str, List[float]]:
     use_amp = device.type == "cuda"
     amp_dtype = torch.bfloat16 if use_amp else torch.float32
@@ -324,15 +340,18 @@ def ppo_update(
             for mb_idx in _bucketed_batches(all_idx, ac, args.batch_size, rng, shuffle=True):
                 if len(mb_idx) < 16:
                     continue
-                mb = gather_rl_csr_batch(shard, torch.from_numpy(mb_idx).to(device))
+                use_c = compiled_model is not None and len(mb_idx) == args.batch_size
+                mb = gather_rl_csr_batch(shard, torch.from_numpy(mb_idx).to(device), bucket_shapes=use_c)
                 inputs = {k: mb[k] for k in (
                     "global_obs", "entities", "entity_group", "entity_mask", "action_feats",
                     "action_kind", "action_entity_idx", "action_target_hex", "action_mask",
                 )}
+                fn_ref = compiled_ref if use_c and compiled_ref is not None else bc_ref
+                fn_mod = compiled_model if use_c else model
                 with torch.no_grad(), torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                    ref_jlp = bc_ref(**inputs, hidden=None)["joint_log_probs"].float()
+                    ref_jlp = fn_ref(**inputs, hidden=None)["joint_log_probs"].float()
                 with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                    out = model(**inputs, hidden=None)
+                    out = fn_mod(**inputs, hidden=None)
                     jlp = out["joint_log_probs"].float()
                     new_lp = torch.gather(jlp, 1, mb["action"].unsqueeze(1)).squeeze(1)
                     ratio = torch.exp((new_lp - mb["old_log_prob"]).clamp(-5.0, 5.0))
@@ -415,6 +434,7 @@ def main() -> None:
     )
     parser.add_argument("--envs-per-thread", type=int, default=8)
     parser.add_argument("--max-batch", type=int, default=512)
+    parser.add_argument("--compile", action="store_true", help="Use torch.compile with bucketed (E, A) shapes on the GPU learner.")
     args = parser.parse_args()
 
     device = select_device(args.device)
@@ -444,6 +464,9 @@ def main() -> None:
     bc_ref.load_state_dict(ref_ckpt["model_state"])
     for p in bc_ref.parameters():
         p.requires_grad_(False)
+
+    compiled_model = torch.compile(model) if args.compile and device.type == "cuda" else None
+    compiled_ref = torch.compile(bc_ref) if args.compile and device.type == "cuda" else None
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.updates, eta_min=args.lr * 0.1)
@@ -559,7 +582,10 @@ def main() -> None:
                 pending = pool.submit(collect, update + 1, actor_net, shm_root / f"buf_{slot}")
 
             t_l0 = time.perf_counter()
-            stats = ppo_update(model, bc_ref, optimizer, shards, args, kl_coef, rng, device)
+            stats = ppo_update(
+                model, bc_ref, optimizer, shards, args, kl_coef, rng, device,
+                compiled_model=compiled_model, compiled_ref=compiled_ref,
+            )
             scheduler.step()
             del shards
             t_learn = time.perf_counter() - t_l0
