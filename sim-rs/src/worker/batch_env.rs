@@ -1685,6 +1685,14 @@ pub fn rollout_entity_net(
         ep_offset += eps;
     }
 
+    write_rl_shard_npy(&merged, out_dir, t0.elapsed().as_secs_f64())
+}
+
+fn write_rl_shard_npy(
+    merged: &RlShard,
+    out_dir: &std::path::Path,
+    elapsed_secs: f64,
+) -> Result<CollectSummary, String> {
     let n = merged.entity_count.len();
     if n == 0 {
         return Err("No RL transitions collected.".into());
@@ -1746,9 +1754,323 @@ pub fn rollout_entity_net(
         avg_entities: e_total as f64 / n as f64,
         avg_actions: a_total as f64 / n as f64,
         mean_placement: merged.placement_sum as f64 / merged.episodes.max(1) as f64,
-        elapsed_secs: t0.elapsed().as_secs_f64(),
+        elapsed_secs,
         total_bytes,
     })
+}
+
+/// Multi-threaded evaluation backed by one or more `/dev/shm` GPU inference servers.
+pub fn eval_entity_net_gpu(
+    servers: &[(std::path::PathBuf, std::path::PathBuf)],
+    max_batch: usize,
+    envs_per_thread: usize,
+    opponent: &Policy,
+    games: usize,
+    threads: usize,
+    seed_start: i64,
+    greedy: bool,
+    temperature: f32,
+    max_moves_per_stage: i32,
+) -> Result<EvalNetSummary, String> {
+    use crate::worker::gpu_client::GpuBatchClient;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use std::time::Instant;
+
+    if servers.is_empty() {
+        return Err("no GPU servers specified".into());
+    }
+    let n_threads = threads.max(1).min(games.max(1));
+    let k_envs = envs_per_thread.max(1);
+    let mut workers_per_srv = vec![0usize; servers.len()];
+    for tid in 0..n_threads {
+        workers_per_srv[tid % servers.len()] += 1;
+    }
+    let mut clients = Vec::with_capacity(servers.len());
+    for (i, (sock, shm)) in servers.iter().enumerate() {
+        if workers_per_srv[i] > 0 {
+            clients.push(GpuBatchClient::connect(sock, shm, max_batch, workers_per_srv[i])?);
+        }
+    }
+
+    let next_game = Arc::new(AtomicUsize::new(0));
+    let t0 = Instant::now();
+
+    let mut handles = Vec::with_capacity(n_threads);
+    for tid in 0..n_threads {
+        let client = Arc::clone(&clients[tid % clients.len()]);
+        let opp = opponent.clone();
+        let next_game = Arc::clone(&next_game);
+        handles.push(
+            thread::Builder::new()
+                .name(format!("pac-geval-{tid}"))
+                .spawn(move || -> Result<(Vec<i32>, usize), String> {
+                    struct Active {
+                        slot: EnvSlot,
+                        out: SlotOutput,
+                        last_stage: i32,
+                        move_budget: i32,
+                    }
+                    let mut active: Vec<Active> = Vec::with_capacity(k_envs);
+                    for _ in 0..k_envs {
+                        let g_idx = next_game.fetch_add(1, Ordering::Relaxed);
+                        if g_idx >= games {
+                            break;
+                        }
+                        let mut slot = EnvSlot::new(opp.clone(), false, false, false);
+                        let out = slot.reset(seed_start.wrapping_add(g_idx as i64), g_idx % 8)?;
+                        let st = out.stage;
+                        active.push(Active { slot, out, last_stage: st, move_budget: 0 });
+                    }
+                    let mut places = Vec::new();
+                    let mut decisions = 0usize;
+                    let mut mask_moves = Vec::with_capacity(k_envs);
+                    while !active.is_empty() {
+                        mask_moves.clear();
+                        for a in &mut active {
+                            if a.out.stage != a.last_stage {
+                                a.move_budget = 0;
+                                a.last_stage = a.out.stage;
+                            }
+                            mask_moves.push(max_moves_per_stage > 0 && a.move_budget >= max_moves_per_stage);
+                        }
+                        let refs: Vec<&SlotOutput> = active.iter().map(|a| &a.out).collect();
+                        let res = match client.infer_chunk(&refs, &mask_moves, greedy, temperature) {
+                            Ok(r) => r,
+                            Err(e) => {
+                                client.worker_done();
+                                return Err(e);
+                            }
+                        };
+                        let mut i = 0;
+                        while i < active.len() {
+                            let r = res[i];
+                            let a = &mut active[i];
+                            let n_act = (a.out.action_count.max(0) as usize).min(MAX_ACTIONS);
+                            let act = if n_act > 0 { r.action.min(n_act - 1) } else { 0 };
+                            if max_moves_per_stage > 0 && a.out.action_kind[act] == 5 {
+                                a.move_budget += 1;
+                            }
+                            decisions += 1;
+                            a.out = a.slot.step(act as i32, r.steer[0], r.steer[1])?;
+                            if a.out.done != 0 {
+                                places.push(a.out.placement.clamp(1, 8));
+                                let g_idx = next_game.fetch_add(1, Ordering::Relaxed);
+                                if g_idx < games {
+                                    a.out = a.slot.reset(seed_start.wrapping_add(g_idx as i64), g_idx % 8)?;
+                                    a.last_stage = a.out.stage;
+                                    a.move_budget = 0;
+                                    i += 1;
+                                } else {
+                                    active.swap_remove(i);
+                                }
+                            } else {
+                                i += 1;
+                            }
+                        }
+                    }
+                    client.worker_done();
+                    Ok((places, decisions))
+                })
+                .map_err(|e| format!("spawn gpu eval worker {tid}: {e}"))?,
+        );
+    }
+
+    let mut all_places = Vec::with_capacity(games);
+    let mut total_decisions = 0usize;
+    for h in handles {
+        let (p, d) = h.join().map_err(|_| "gpu eval worker panicked".to_string())??;
+        all_places.extend_from_slice(&p);
+        total_decisions += d;
+    }
+    for c in &clients {
+        c.shutdown();
+    }
+
+    let n = all_places.len().max(1) as f64;
+    Ok(EvalNetSummary {
+        games: all_places.len(),
+        decisions: total_decisions,
+        mean_place: all_places.iter().map(|&p| p as f64).sum::<f64>() / n,
+        pairwise_winrate: all_places.iter().map(|&p| (8.0 - p as f64) / 7.0).sum::<f64>() / n,
+        top4_rate: all_places.iter().filter(|&&p| p <= 4).count() as f64 / n,
+        first_rate: all_places.iter().filter(|&&p| p == 1).count() as f64 / n,
+        elapsed_secs: t0.elapsed().as_secs_f64(),
+    })
+}
+
+/// Multi-threaded full-episode RL rollout collector backed by `/dev/shm` GPU inference servers.
+pub fn rollout_entity_net_gpu(
+    servers: &[(std::path::PathBuf, std::path::PathBuf)],
+    max_batch: usize,
+    envs_per_thread: usize,
+    opponent: &Policy,
+    games: usize,
+    threads: usize,
+    seed_start: i64,
+    all_seats: bool,
+    temperature: f32,
+    max_moves_per_stage: i32,
+    gamma: f32,
+    lam: f32,
+    shape_scale: f32,
+    out_dir: &std::path::Path,
+) -> Result<CollectSummary, String> {
+    use crate::worker::gpu_client::GpuBatchClient;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use std::time::Instant;
+
+    if servers.is_empty() {
+        return Err("no GPU servers specified".into());
+    }
+    let seats_per_lobby = if all_seats { 8usize } else { 1usize };
+    let target_lobbies = games.div_ceil(seats_per_lobby).max(1);
+    let n_threads = threads.max(1).min(target_lobbies);
+    let k_envs = envs_per_thread.max(1);
+
+    let mut workers_per_srv = vec![0usize; servers.len()];
+    for tid in 0..n_threads {
+        workers_per_srv[tid % servers.len()] += 1;
+    }
+    let mut clients = Vec::with_capacity(servers.len());
+    for (i, (sock, shm)) in servers.iter().enumerate() {
+        if workers_per_srv[i] > 0 {
+            clients.push(GpuBatchClient::connect(sock, shm, max_batch, workers_per_srv[i])?);
+        }
+    }
+
+    let next_lobby = Arc::new(AtomicUsize::new(0));
+    let t0 = Instant::now();
+
+    let mut handles = Vec::with_capacity(n_threads);
+    for tid in 0..n_threads {
+        let client = Arc::clone(&clients[tid % clients.len()]);
+        let opp = opponent.clone();
+        let next_lobby = Arc::clone(&next_lobby);
+        handles.push(
+            thread::Builder::new()
+                .name(format!("pac-grl-{tid}"))
+                .spawn(move || -> Result<RlShard, String> {
+                    struct ActiveLobby {
+                        slot: EnvSlot,
+                        out: SlotOutput,
+                        seat0: usize,
+                        last_stage: [i32; 8],
+                        move_budget: [i32; 8],
+                        seat_bufs: [RlShard; 8],
+                    }
+                    let mut active: Vec<ActiveLobby> = Vec::with_capacity(k_envs);
+                    for _ in 0..k_envs {
+                        let lobby_idx = next_lobby.fetch_add(1, Ordering::Relaxed);
+                        if lobby_idx >= target_lobbies {
+                            break;
+                        }
+                        let mut slot = EnvSlot::new(opp.clone(), false, false, all_seats);
+                        let seat0 = if all_seats { 0 } else { lobby_idx % 8 };
+                        let out = slot.reset(seed_start.wrapping_add(lobby_idx as i64), seat0)?;
+                        let st = out.stage;
+                        active.push(ActiveLobby {
+                            slot,
+                            out,
+                            seat0,
+                            last_stage: [st; 8],
+                            move_budget: [0; 8],
+                            seat_bufs: std::array::from_fn(|_| RlShard::default()),
+                        });
+                    }
+
+                    let mut shard = RlShard::default();
+                    let mut mask_moves = Vec::with_capacity(k_envs);
+                    while !active.is_empty() {
+                        mask_moves.clear();
+                        for a in &mut active {
+                            let s = (a.out.seat as usize).min(7);
+                            if a.out.stage != a.last_stage[s] {
+                                a.move_budget[s] = 0;
+                                a.last_stage[s] = a.out.stage;
+                            }
+                            mask_moves.push(max_moves_per_stage > 0 && a.move_budget[s] >= max_moves_per_stage);
+                        }
+                        let refs: Vec<&SlotOutput> = active.iter().map(|a| &a.out).collect();
+                        let res = match client.infer_chunk(&refs, &mask_moves, false, temperature) {
+                            Ok(r) => r,
+                            Err(e) => {
+                                client.worker_done();
+                                return Err(e);
+                            }
+                        };
+                        let mut i = 0;
+                        while i < active.len() {
+                            let r = res[i];
+                            let mm = mask_moves[i];
+                            let a = &mut active[i];
+                            let s = (a.out.seat as usize).min(7);
+                            let n_act = (a.out.action_count.max(0) as usize).min(MAX_ACTIONS);
+                            let act = if n_act > 0 { r.action.min(n_act - 1) } else { 0 };
+                            a.seat_bufs[s].append_step(&a.out, act as i16, r.log_prob, r.value, mm);
+                            if max_moves_per_stage > 0 && a.out.action_kind[act] == 5 {
+                                a.move_budget[s] += 1;
+                            }
+                            a.out = a.slot.step(act as i32, r.steer[0], r.steer[1])?;
+                            if a.out.done != 0 {
+                                let seat_range = if all_seats { 0..8 } else { a.seat0..a.seat0 + 1 };
+                                for seat in seat_range {
+                                    let sb = &mut a.seat_bufs[seat];
+                                    if sb.entity_count.is_empty() {
+                                        continue;
+                                    }
+                                    let place = if all_seats {
+                                        a.out.all_placements[seat]
+                                    } else {
+                                        a.out.placement
+                                    };
+                                    let ep_id = shard.episodes as i32;
+                                    sb.finalize_episode(place, ep_id, gamma, lam, shape_scale);
+                                    shard.merge_from(sb, 0);
+                                    *sb = RlShard::default();
+                                }
+                                shard.lobbies += 1;
+                                let lobby_idx = next_lobby.fetch_add(1, Ordering::Relaxed);
+                                if lobby_idx < target_lobbies {
+                                    let seat0 = if all_seats { 0 } else { lobby_idx % 8 };
+                                    a.seat0 = seat0;
+                                    a.out = a.slot.reset(seed_start.wrapping_add(lobby_idx as i64), seat0)?;
+                                    a.last_stage = [a.out.stage; 8];
+                                    a.move_budget = [0; 8];
+                                    i += 1;
+                                } else {
+                                    active.swap_remove(i);
+                                }
+                            } else {
+                                i += 1;
+                            }
+                        }
+                    }
+                    client.worker_done();
+                    Ok(shard)
+                })
+                .map_err(|e| format!("spawn gpu rl worker {tid}: {e}"))?,
+        );
+    }
+
+    let mut merged = RlShard::default();
+    let mut ep_offset = 0i32;
+    for h in handles {
+        let s = h.join().map_err(|_| "gpu rl worker panicked".to_string())??;
+        let eps = s.episodes as i32;
+        merged.merge_from(&s, ep_offset);
+        ep_offset += eps;
+    }
+    for c in &clients {
+        c.shutdown();
+    }
+
+    write_rl_shard_npy(&merged, out_dir, t0.elapsed().as_secs_f64())
 }
 
 #[cfg(test)]

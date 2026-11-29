@@ -1,5 +1,7 @@
 use pac_sim::policy::Policy;
-use pac_sim::worker::batch_env::{eval_entity_net, rollout_entity_net};
+use pac_sim::worker::batch_env::{
+    eval_entity_net, eval_entity_net_gpu, rollout_entity_net, rollout_entity_net_gpu,
+};
 use pac_sim::worker::entity_net::EntityNet;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,10 +20,25 @@ fn load_policy(path: Option<&PathBuf>) -> Policy {
     }
 }
 
+fn parse_gpu_servers(spec: &str) -> Vec<(PathBuf, PathBuf)> {
+    spec.split(',')
+        .filter(|s| !s.is_empty())
+        .map(|entry| {
+            let mut parts = entry.splitn(2, ':');
+            let sock = PathBuf::from(parts.next().expect("missing sock path"));
+            let shm = PathBuf::from(parts.next().expect("expected sock:shm pair"));
+            (sock, shm)
+        })
+        .collect()
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let mut mode = String::from("eval");
     let mut model_path = PathBuf::new();
+    let mut gpu_servers_spec: Option<String> = None;
+    let mut max_batch: usize = 512;
+    let mut envs_per_thread: usize = 8;
     let mut opponent_path: Option<PathBuf> = None;
     let mut out_dir = PathBuf::from(".full-build/rl-shard");
     let mut games: usize = 128;
@@ -43,6 +60,9 @@ fn main() {
         match args[i].as_str() {
             "--mode" => { i += 1; mode = args[i].clone(); }
             "--model" => { i += 1; model_path = PathBuf::from(&args[i]); }
+            "--gpu-servers" => { i += 1; gpu_servers_spec = Some(args[i].clone()); }
+            "--max-batch" => { i += 1; max_batch = args[i].parse().expect("invalid --max-batch"); }
+            "--envs-per-thread" => { i += 1; envs_per_thread = args[i].parse().expect("invalid --envs-per-thread"); }
             "--opponent" => { i += 1; opponent_path = Some(PathBuf::from(&args[i])); }
             "--out" => { i += 1; out_dir = PathBuf::from(&args[i]); }
             "--games" => { i += 1; games = args[i].parse().expect("invalid --games"); }
@@ -64,27 +84,25 @@ fn main() {
         i += 1;
     }
 
-    let net = Arc::new(EntityNet::load(&model_path).unwrap_or_else(|e| {
-        eprintln!("failed to load .pacnet {}: {e}", model_path.display());
-        std::process::exit(1);
-    }));
     let opp = load_policy(opponent_path.as_ref());
+    let gpu_servers = gpu_servers_spec.as_deref().map(parse_gpu_servers);
 
     match mode.as_str() {
         "eval" => {
-            let s = eval_entity_net(
-                net,
-                &opp,
-                games,
-                threads,
-                seed,
-                greedy,
-                temperature,
-                stateless,
-                max_moves,
-            )
+            let s = if let Some(srvs) = &gpu_servers {
+                eval_entity_net_gpu(
+                    srvs, max_batch, envs_per_thread, &opp, games, threads, seed, greedy,
+                    temperature, max_moves,
+                )
+            } else {
+                let net = Arc::new(EntityNet::load(&model_path).unwrap_or_else(|e| {
+                    eprintln!("failed to load .pacnet {}: {e}", model_path.display());
+                    std::process::exit(1);
+                }));
+                eval_entity_net(net, &opp, games, threads, seed, greedy, temperature, stateless, max_moves)
+            }
             .unwrap_or_else(|e| {
-                eprintln!("eval_entity_net failed: {e}");
+                eprintln!("eval failed: {e}");
                 std::process::exit(1);
             });
             println!(
@@ -101,23 +119,23 @@ fn main() {
             );
         }
         "rollout" => {
-            let s = rollout_entity_net(
-                net,
-                &opp,
-                games,
-                threads,
-                seed,
-                all_seats,
-                temperature,
-                stateless,
-                max_moves,
-                gamma,
-                lam,
-                shape_scale,
-                &out_dir,
-            )
+            let s = if let Some(srvs) = &gpu_servers {
+                rollout_entity_net_gpu(
+                    srvs, max_batch, envs_per_thread, &opp, games, threads, seed, all_seats,
+                    temperature, max_moves, gamma, lam, shape_scale, &out_dir,
+                )
+            } else {
+                let net = Arc::new(EntityNet::load(&model_path).unwrap_or_else(|e| {
+                    eprintln!("failed to load .pacnet {}: {e}", model_path.display());
+                    std::process::exit(1);
+                }));
+                rollout_entity_net(
+                    net, &opp, games, threads, seed, all_seats, temperature, stateless, max_moves,
+                    gamma, lam, shape_scale, &out_dir,
+                )
+            }
             .unwrap_or_else(|e| {
-                eprintln!("rollout_entity_net failed: {e}");
+                eprintln!("rollout failed: {e}");
                 std::process::exit(1);
             });
             let mb = s.total_bytes as f64 / (1024.0 * 1024.0);
