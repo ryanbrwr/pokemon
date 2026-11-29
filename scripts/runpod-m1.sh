@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PYTHON="${PYTHON:-$(command -v python3)}"
-CORES=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
+RAW_CORES=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
+CORES=$(( RAW_CORES > 32 ? 32 : RAW_CORES ))
 ENVS="${PAC_ENVS:-$(( CORES * 2 > 64 ? 64 : CORES * 2 ))}"
 THREADS="${PAC_THREADS:-$CORES}"
 BC_GAMES="${PAC_BC_GAMES:-4000}"
