@@ -1,5 +1,6 @@
 //! Standalone Rust self-play worker for headless policy evaluation and training.
 pub mod actions;
+pub mod batch_env;
 pub mod observation;
 pub mod rich_observation;
 pub mod schedule;

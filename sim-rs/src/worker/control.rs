@@ -167,6 +167,7 @@ struct Probe {
     game: usize,
     seat: Seat,
     menu: Vec<Value>,
+    include_moves: bool,
     found: Option<usize>,
 }
 thread_local! {static PROBE: RefCell<Option<Probe>> = const { RefCell::new(None) };}
@@ -213,9 +214,9 @@ fn probe_proposal(g: &Game, s: Seat, proposal: &Value) -> Option<bool> {
         if s != p.seat {
             return Some(true);
         }
-        // Craft's next non-move action: its formation steps are skipped (Craft positions the board
-        // itself under --rl-craft-formation, and first-action labels were mostly moves).
-        if p.found.is_none() && !matches!(proposal["type"].as_str(), Some("move" | "switch")) {
+        if p.found.is_none()
+            && (p.include_moves || !matches!(proposal["type"].as_str(), Some("move" | "switch")))
+        {
             p.found = p.menu.iter().position(|a| {
                 proposal.as_object().unwrap().iter().all(|(k, v)| &a[k] == v)
                     || proposal["type"] == "combine"
@@ -227,13 +228,13 @@ fn probe_proposal(g: &Game, s: Seat, proposal: &Value) -> Option<bool> {
         Some(false)
     })
 }
-/// Craft's first choice from this state that the menu offers, or None when it would do nothing offered.
-pub fn craft_choice(
+fn craft_choice_with(
     g: &mut Game,
     s: Seat,
     menu: &[Value],
     craft: &Policy,
     plan: &mut Plan,
+    include_moves: bool,
 ) -> Option<usize> {
     let stage = g.state.stage_level as i32;
     PROBE.with(|p| {
@@ -241,6 +242,7 @@ pub fn craft_choice(
             game: g as *const Game as usize,
             seat: s,
             menu: menu.to_vec(),
+            include_moves,
             found: None,
         }))
     });
@@ -249,6 +251,26 @@ pub fn craft_choice(
     let _ = seeded(g, stage, |g| policy::play_prep(g, s, plan, craft));
     g.world.rng = world;
     PROBE.with(|p| p.take()).and_then(|p| p.found)
+}
+/// Craft's first non-move choice from this state that the menu offers, or None when it would do nothing offered.
+pub fn craft_choice(
+    g: &mut Game,
+    s: Seat,
+    menu: &[Value],
+    craft: &Policy,
+    plan: &mut Plan,
+) -> Option<usize> {
+    craft_choice_with(g, s, menu, craft, plan, false)
+}
+/// Craft's first choice (including board moves and swaps) from this state that the menu offers.
+pub fn craft_choice_full(
+    g: &mut Game,
+    s: Seat,
+    menu: &[Value],
+    craft: &Policy,
+    plan: &mut Plan,
+) -> Option<usize> {
+    craft_choice_with(g, s, menu, craft, plan, true)
 }
 
 /// Per-seat DAgger state: Craft labels the learner's states, and with probability `beta` per turn
