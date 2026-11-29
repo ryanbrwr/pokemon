@@ -354,3 +354,78 @@ def export_pacnet(model: EntityPolicy, out_path: str | "os.PathLike[str]") -> No
             f.write(c)
     tmp.replace(path)
 
+
+
+class _ActorExport(nn.Module):
+    """Inference-only actor signature for the Rust GPU batcher: dense padded tensors in, tuple out."""
+
+    def __init__(self, model: EntityPolicy):
+        super().__init__()
+        self.model = model
+
+    def forward(
+        self,
+        global_obs: torch.Tensor,
+        entities: torch.Tensor,
+        entity_group: torch.Tensor,
+        entity_mask: torch.Tensor,
+        action_feats: torch.Tensor,
+        action_kind: torch.Tensor,
+        action_entity_idx: torch.Tensor,
+        action_target_hex: torch.Tensor,
+        action_mask: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        out = self.model(
+            global_obs=global_obs,
+            entities=entities,
+            entity_group=entity_group,
+            entity_mask=entity_mask,
+            action_feats=action_feats,
+            action_kind=action_kind,
+            action_entity_idx=action_entity_idx,
+            action_target_hex=action_target_hex,
+            action_mask=action_mask,
+            hidden=None,
+        )
+        probs = F.softmax(out["placement_logits"].float(), dim=-1)
+        rewards = torch.linspace(1.0, -1.0, 8, device=probs.device, dtype=probs.dtype)
+        value = (probs * rewards).sum(dim=-1)
+        return out["joint_log_probs"].float(), out["steer_mean"].float(), value
+
+
+def _actor_example_inputs(cfg: ModelConfig, b: int, e: int, a: int, device: torch.device):
+    g = torch.Generator().manual_seed(b * 1000 + e * 10 + a)
+    ec = torch.randint(1, e + 1, (b,), generator=g)
+    ac = torch.randint(1, a + 1, (b,), generator=g)
+    entity_mask = torch.arange(e)[None, :] < ec[:, None]
+    action_mask = torch.arange(a)[None, :] < ac[:, None]
+    akind = torch.randint(0, cfg.num_action_kinds, (b, a), generator=g).masked_fill(~action_mask, -1)
+    return [
+        t.to(device)
+        for t in (
+            torch.randn(b, cfg.global_dim, generator=g),
+            torch.randn(b, e, cfg.entity_dim, generator=g) * entity_mask[..., None],
+            torch.randint(0, NUM_ENTITY_GROUPS, (b, e), generator=g).masked_fill(~entity_mask, -1),
+            entity_mask,
+            torch.randn(b, a, cfg.action_feat_dim, generator=g) * action_mask[..., None],
+            akind,
+            torch.randint(-1, e, (b, a), generator=g).masked_fill(~action_mask, -1),
+            torch.randint(-1, NUM_HEXES, (b, a), generator=g).masked_fill(~action_mask, -1),
+            action_mask,
+        )
+    ]
+
+
+def export_actor_torchscript(model: EntityPolicy, out_path: str | "os.PathLike[str]") -> None:
+    """Trace a CPU fp32 copy of the actor to TorchScript for the Rust (`tch`) GPU inference batcher."""
+    import copy
+    from pathlib import Path
+
+    path = Path(out_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    actor = _ActorExport(copy.deepcopy(model).float().cpu().eval())
+    with torch.no_grad():
+        traced = torch.jit.trace(actor, tuple(_actor_example_inputs(model.cfg, 3, 17, 29, torch.device("cpu"))))
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    traced.save(str(tmp))
+    tmp.replace(path)
