@@ -11,12 +11,14 @@ from __future__ import annotations
 import argparse
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import numpy as np
 import torch
@@ -109,20 +111,99 @@ def gather_rl_csr_batch(data: Dict[str, torch.Tensor], idx: torch.Tensor) -> Dic
     }
 
 
+class GpuInferPool:
+    """Manages one or more local /dev/shm GPU inference servers for pure-Rust rollout_net."""
+
+    REQ_HDR = struct.Struct("<IIIIIf")
+
+    def __init__(self, devices: List[str], init_ckpt: Path, shm_root: Path) -> None:
+        self.procs: List[subprocess.Popen] = []
+        self.pairs: List[tuple[Path, Path]] = []
+        srv_script = SCRIPT_DIR / "gpu_infer_server.py"
+        for i, dev in enumerate(devices):
+            sock = shm_root / f"inf_{i}.sock"
+            shm = shm_root / f"inf_{i}.bin"
+            for p in (sock, shm):
+                if p.exists():
+                    p.unlink()
+            cmd = [
+                sys.executable, "-u", str(srv_script),
+                "--checkpoint", str(init_ckpt),
+                "--sock", str(sock),
+                "--shm", str(shm),
+                "--device", dev,
+            ]
+            self.procs.append(subprocess.Popen(cmd))
+            self.pairs.append((sock, shm))
+
+        deadline = time.perf_counter() + 60.0
+        for proc, (sock, _) in zip(self.procs, self.pairs):
+            while not sock.exists():
+                if proc.poll() is not None:
+                    self.close()
+                    raise RuntimeError(f"gpu_infer_server exited early with code {proc.returncode}")
+                if time.perf_counter() > deadline:
+                    self.close()
+                    raise RuntimeError(f"Timed out waiting for GPU inference socket {sock}")
+                time.sleep(0.1)
+
+    @property
+    def spec(self) -> str:
+        return ",".join(f"{sock}:{shm}" for sock, shm in self.pairs)
+
+    def reload(self, ckpt_path: Path) -> None:
+        raw = str(ckpt_path).encode("utf-8")
+        hdr = self.REQ_HDR.pack(2, len(raw), 0, 0, 0, 0.0)
+        for sock, _ in self.pairs:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.connect(str(sock))
+                s.sendall(hdr + raw)
+                ack = s.recv(4)
+                if len(ack) != 4 or struct.unpack("<I", ack)[0] != 0:
+                    raise RuntimeError(f"GPU server {sock} failed to reload {ckpt_path}")
+
+    def close(self) -> None:
+        hdr = self.REQ_HDR.pack(3, 0, 0, 0, 0, 0.0)
+        for sock, _ in self.pairs:
+            if sock.exists():
+                try:
+                    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                        s.settimeout(2.0)
+                        s.connect(str(sock))
+                        s.sendall(hdr)
+                        s.recv(4)
+                except OSError:
+                    pass
+        for p in self.procs:
+            try:
+                p.wait(timeout=5.0)
+            except subprocess.TimeoutExpired:
+                p.kill()
+        for sock, shm in self.pairs:
+            for p in (sock, shm):
+                try:
+                    if p.exists():
+                        p.unlink()
+                except OSError:
+                    pass
+
+
 def run_rust_eval(
     bin_path: Path,
-    pacnet_path: Path,
+    pacnet_path: Optional[Path],
     opponent_path: Path,
     games: int,
     threads: int,
     seed: int,
     max_moves: int,
     stateless: bool,
+    gpu_servers: Optional[str] = None,
+    envs_per_thread: int = 8,
+    max_batch: int = 512,
 ) -> Dict[str, float]:
     cmd = [
         str(bin_path),
         "--mode", "eval",
-        "--model", str(pacnet_path),
         "--opponent", str(opponent_path),
         "--games", str(games),
         "--threads", str(threads),
@@ -130,6 +211,14 @@ def run_rust_eval(
         "--greedy",
         "--max-moves-per-stage", str(max_moves),
     ]
+    if gpu_servers:
+        cmd.extend([
+            "--gpu-servers", gpu_servers,
+            "--envs-per-thread", str(envs_per_thread),
+            "--max-batch", str(max_batch),
+        ])
+    else:
+        cmd.extend(["--model", str(pacnet_path)])
     if stateless:
         cmd.append("--stateless")
     res = subprocess.run(cmd, capture_output=True, text=True, check=True)
@@ -151,7 +240,7 @@ def run_rust_eval(
 
 def run_rust_rollout(
     bin_path: Path,
-    pacnet_path: Path,
+    pacnet_path: Optional[Path],
     opponent_path: Path,
     games: int,
     threads: int,
@@ -164,13 +253,15 @@ def run_rust_rollout(
     lam: float,
     shape_scale: float,
     out_dir: Path,
+    gpu_servers: Optional[str] = None,
+    envs_per_thread: int = 8,
+    max_batch: int = 512,
 ) -> Dict[str, float]:
     if out_dir.exists():
         shutil.rmtree(out_dir)
     cmd = [
         str(bin_path),
         "--mode", "rollout",
-        "--model", str(pacnet_path),
         "--opponent", str(opponent_path),
         "--games", str(games),
         "--threads", str(threads),
@@ -182,6 +273,14 @@ def run_rust_rollout(
         "--shape-scale", str(shape_scale),
         "--out", str(out_dir),
     ]
+    if gpu_servers:
+        cmd.extend([
+            "--gpu-servers", gpu_servers,
+            "--envs-per-thread", str(envs_per_thread),
+            "--max-batch", str(max_batch),
+        ])
+    else:
+        cmd.extend(["--model", str(pacnet_path)])
     if all_seats:
         cmd.append("--all-seats")
     if stateless:
@@ -307,6 +406,14 @@ def main() -> None:
     parser.add_argument("--eval-games", type=int, default=128)
     parser.add_argument("--seed", type=int, default=800001)
     parser.add_argument("--device", type=str, default="auto")
+    parser.add_argument(
+        "--gpu-infer-devices",
+        type=str,
+        default="",
+        help="Comma-separated torch devices for batched GPU inference servers (e.g. 'cuda:1,cuda:2,cuda:3'). Empty uses CPU EntityNet.",
+    )
+    parser.add_argument("--envs-per-thread", type=int, default=8)
+    parser.add_argument("--max-batch", type=int, default=512)
     args = parser.parse_args()
 
     device = select_device(args.device)
@@ -351,8 +458,16 @@ def main() -> None:
         print(f"Resumed from {latest_path} at update {start_update} (best_avg_wr={best_avg_wr*100:.1f}%)")
     rng = np.random.default_rng(args.seed + start_update)
 
+    gpu_devices = [d.strip() for d in args.gpu_infer_devices.split(",") if d.strip()]
+    gpu_pool: Optional[GpuInferPool] = None
+    if gpu_devices:
+        init_weights_path = shm_root / "actor_init.pt"
+        torch.save({"config": cfg.to_dict(), "model_state": model.state_dict()}, init_weights_path)
+        gpu_pool = GpuInferPool(gpu_devices, init_weights_path, shm_root)
+
+    actor_mode = f"gpu_infer={','.join(gpu_devices)} (K={args.envs_per_thread}, B={args.max_batch})" if gpu_pool else "cpu_entity_net"
     print(
-        f"Milestone 2 Pure-Rust RL (async actors) | params={count_parameters(model):,} device={device} "
+        f"Milestone 2 Pure-Rust RL (async actors, {actor_mode}) | params={count_parameters(model):,} device={device} "
         f"| selfplay={args.selfplay_games} + craft={args.craft_games} eps/upd | threads={args.threads} "
         f"| updates={start_update}..{args.updates} lr={args.lr} kl={args.kl_start}->{args.kl_end} "
         f"stateless={args.stateless} shm={shm_root}"
@@ -362,16 +477,30 @@ def main() -> None:
         frac = (update - 1) / max(1, args.updates - 1)
         return args.kl_start + (args.kl_end - args.kl_start) * frac, max(0.05, 1.0 - 0.95 * frac)
 
-    def collect(update: int, pacnet: Path, buf: Path) -> Dict[str, object]:
+    def sync_actor_weights(slot_name: str) -> Optional[Path]:
+        if gpu_pool is not None:
+            w_path = shm_root / f"actor_{slot_name}.pt"
+            tmp = w_path.with_suffix(".pt.tmp")
+            torch.save({"model_state": model.state_dict()}, tmp)
+            tmp.replace(w_path)
+            gpu_pool.reload(w_path)
+            return None
+        p_path = shm_root / f"actor_{slot_name}.pacnet"
+        export_pacnet(model, p_path)
+        return p_path
+
+    def collect(update: int, pacnet: Optional[Path], buf: Path) -> Dict[str, object]:
         """Runs in a background thread: Rust actors write shards for `update` into /dev/shm."""
         _, shape_scale = schedule(update)
         t0 = time.perf_counter()
         res: Dict[str, object] = {"dirs": []}
+        srv_spec = gpu_pool.spec if gpu_pool is not None else None
         if args.selfplay_games > 0:
             res["sp"] = run_rust_rollout(
                 bin_path, pacnet, craft_opp, args.selfplay_games, args.threads,
                 args.seed + update * 1000, True, args.temperature, args.max_moves_per_stage,
                 args.stateless, args.gamma, args.gae_lambda, shape_scale, buf / "sp",
+                gpu_servers=srv_spec, envs_per_thread=args.envs_per_thread, max_batch=args.max_batch,
             )
             res["dirs"].append(buf / "sp")
         if args.craft_games > 0:
@@ -379,6 +508,7 @@ def main() -> None:
                 bin_path, pacnet, craft_opp, args.craft_games, args.threads,
                 args.seed + 500000 + update * 1000, False, args.temperature, args.max_moves_per_stage,
                 args.stateless, args.gamma, args.gae_lambda, shape_scale, buf / "craft",
+                gpu_servers=srv_spec, envs_per_thread=args.envs_per_thread, max_batch=args.max_batch,
             )
             res["dirs"].append(buf / "craft")
         res["sec"] = time.perf_counter() - t0
@@ -403,81 +533,85 @@ def main() -> None:
     t_start = time.perf_counter()
     pool = ThreadPoolExecutor(max_workers=1)
 
-    # Behaviour policy for update u is the weights after update u-2 (one update stale);
-    # PPO ratios use the stored behaviour log-probs, so this stays on-policy-corrected.
-    export_pacnet(model, shm_root / "actor_0.pacnet")
-    pending = pool.submit(collect, start_update, shm_root / "actor_0.pacnet", shm_root / "buf_0")
+    try:
+        # Behaviour policy for update u is the weights after update u-2 (one update stale);
+        # PPO ratios use the stored behaviour log-probs, so this stays on-policy-corrected.
+        actor_0 = sync_actor_weights("0")
+        pending = pool.submit(collect, start_update, actor_0, shm_root / "buf_0")
 
-    for update in range(start_update, args.updates + 1):
-        kl_coef, shape_scale = schedule(update)
-        t_w0 = time.perf_counter()
-        roll = pending.result()
-        t_wait = time.perf_counter() - t_w0
-        shards = [load_rl_shard_to_device(d, device) for d in roll["dirs"]]
-        for d in roll["dirs"]:
-            shutil.rmtree(d, ignore_errors=True)
-        step_decisions = sum(int(s["action"].shape[0]) for s in shards)
-        total_decisions += step_decisions
-        sp_stats, cr_stats = roll.get("sp"), roll.get("craft")
-        total_episodes += sum(int(st["episodes"]) for st in (sp_stats, cr_stats) if st)
+        for update in range(start_update, args.updates + 1):
+            kl_coef, shape_scale = schedule(update)
+            t_w0 = time.perf_counter()
+            roll = pending.result()
+            t_wait = time.perf_counter() - t_w0
+            shards = [load_rl_shard_to_device(d, device) for d in roll["dirs"]]
+            for d in roll["dirs"]:
+                shutil.rmtree(d, ignore_errors=True)
+            step_decisions = sum(int(s["action"].shape[0]) for s in shards)
+            total_decisions += step_decisions
+            sp_stats, cr_stats = roll.get("sp"), roll.get("craft")
+            total_episodes += sum(int(st["episodes"]) for st in (sp_stats, cr_stats) if st)
 
-        if update < args.updates:
-            slot = update % 2
-            actor_net = shm_root / f"actor_{slot}.pacnet"
-            export_pacnet(model, actor_net)
-            pending = pool.submit(collect, update + 1, actor_net, shm_root / f"buf_{slot}")
-
-        t_l0 = time.perf_counter()
-        stats = ppo_update(model, bc_ref, optimizer, shards, args, kl_coef, rng, device)
-        scheduler.step()
-        del shards
-        t_learn = time.perf_counter() - t_l0
-        wall = time.perf_counter() - t_w0
-        wr_cr = cr_stats["winrate"] * 100.0 if cr_stats else 0.0
-        sp_place = sp_stats["mean_place"] if sp_stats else 0.0
-        print(
-            f"Upd {update:03d}/{args.updates} | roll={roll['sec']:.1f}s lrn={t_learn:.1f}s wait={t_wait:.1f}s "
-            f"wall={wall:.1f}s ({step_decisions / max(wall, 1e-6):.0f} dec/s) "
-            f"| sp_place={sp_place:.2f}(eps={total_episodes}) wr_craft={wr_cr:4.1f}%(n={args.craft_games}) "
-            f"| kl={np.mean(stats['kl']):.3f} ent={np.mean(stats['ent']):.2f} vf={np.mean(stats['vf']):.3f} "
-            f"clip={100*np.mean(stats['clip']):.1f}% shp={shape_scale:.2f}",
-            flush=True,
-        )
-
-        if update % args.eval_every == 0 or update == args.updates:
             if update < args.updates:
-                pending.result()
-            eval_net = shm_root / "eval.pacnet"
-            export_pacnet(model, eval_net)
-            ev_p = run_rust_eval(
-                bin_path, eval_net, prac_opp, args.eval_games, args.threads,
-                args.seed + 900000, args.max_moves_per_stage, args.stateless,
-            )
-            ev_c = run_rust_eval(
-                bin_path, eval_net, craft_opp, args.eval_games, args.threads,
-                args.seed + 950000, args.max_moves_per_stage, args.stateless,
-            )
-            avg_wr = 0.5 * (ev_p["winrate"] + ev_c["winrate"])
+                slot = update % 2
+                actor_net = sync_actor_weights(str(slot))
+                pending = pool.submit(collect, update + 1, actor_net, shm_root / f"buf_{slot}")
+
+            t_l0 = time.perf_counter()
+            stats = ppo_update(model, bc_ref, optimizer, shards, args, kl_coef, rng, device)
+            scheduler.step()
+            del shards
+            t_learn = time.perf_counter() - t_l0
+            wall = time.perf_counter() - t_w0
+            wr_cr = cr_stats["winrate"] * 100.0 if cr_stats else 0.0
+            sp_place = sp_stats["mean_place"] if sp_stats else 0.0
             print(
-                f"[EVAL upd={update:03d} n={args.eval_games}] "
-                f"vs practice-policy.json: wr={ev_p['winrate']*100:.1f}% place={ev_p['mean_place']:.2f} 1st={ev_p['first']*100:.1f}% ({ev_p['sec']:.1f}s) | "
-                f"vs craft-v11.json: wr={ev_c['winrate']*100:.1f}% place={ev_c['mean_place']:.2f} 1st={ev_c['first']*100:.1f}% ({ev_c['sec']:.1f}s)",
+                f"Upd {update:03d}/{args.updates} | roll={roll['sec']:.1f}s lrn={t_learn:.1f}s wait={t_wait:.1f}s "
+                f"wall={wall:.1f}s ({step_decisions / max(wall, 1e-6):.0f} dec/s) "
+                f"| sp_place={sp_place:.2f}(eps={total_episodes}) wr_craft={wr_cr:4.1f}%(n={args.craft_games}) "
+                f"| kl={np.mean(stats['kl']):.3f} ent={np.mean(stats['ent']):.2f} vf={np.mean(stats['vf']):.3f} "
+                f"clip={100*np.mean(stats['clip']):.1f}% shp={shape_scale:.2f}",
                 flush=True,
             )
-            if avg_wr > best_avg_wr:
-                best_avg_wr = avg_wr
-                torch.save(
-                    {"config": cfg.to_dict(), "model_state": model.state_dict(), "update": update,
-                     "eval_practice": ev_p, "eval_craft": ev_c},
-                    out_dir / "best_rl.pt",
-                )
-                export_pacnet(model, out_dir / "best_rl.pacnet")
-                print(f"  -> Saved new best_rl.pt (avg_wr={avg_wr*100:.1f}%)", flush=True)
-            save(update, ev_p, ev_c)
-        else:
-            save(update)
 
-    pool.shutdown()
+            if update % args.eval_every == 0 or update == args.updates:
+                if update < args.updates:
+                    pending.result()
+                eval_net = sync_actor_weights("eval")
+                srv_spec = gpu_pool.spec if gpu_pool is not None else None
+                ev_p = run_rust_eval(
+                    bin_path, eval_net, prac_opp, args.eval_games, args.threads,
+                    args.seed + 900000, args.max_moves_per_stage, args.stateless,
+                    gpu_servers=srv_spec, envs_per_thread=args.envs_per_thread, max_batch=args.max_batch,
+                )
+                ev_c = run_rust_eval(
+                    bin_path, eval_net, craft_opp, args.eval_games, args.threads,
+                    args.seed + 950000, args.max_moves_per_stage, args.stateless,
+                    gpu_servers=srv_spec, envs_per_thread=args.envs_per_thread, max_batch=args.max_batch,
+                )
+                avg_wr = 0.5 * (ev_p["winrate"] + ev_c["winrate"])
+                print(
+                    f"[EVAL upd={update:03d} n={args.eval_games}] "
+                    f"vs practice-policy.json: wr={ev_p['winrate']*100:.1f}% place={ev_p['mean_place']:.2f} 1st={ev_p['first']*100:.1f}% ({ev_p['sec']:.1f}s) | "
+                    f"vs craft-v11.json: wr={ev_c['winrate']*100:.1f}% place={ev_c['mean_place']:.2f} 1st={ev_c['first']*100:.1f}% ({ev_c['sec']:.1f}s)",
+                    flush=True,
+                )
+                if avg_wr > best_avg_wr:
+                    best_avg_wr = avg_wr
+                    torch.save(
+                        {"config": cfg.to_dict(), "model_state": model.state_dict(), "update": update,
+                         "eval_practice": ev_p, "eval_craft": ev_c},
+                        out_dir / "best_rl.pt",
+                    )
+                    export_pacnet(model, out_dir / "best_rl.pacnet")
+                    print(f"  -> Saved new best_rl.pt (avg_wr={avg_wr*100:.1f}%)", flush=True)
+                save(update, ev_p, ev_c)
+            else:
+                save(update)
+    finally:
+        pool.shutdown()
+        if gpu_pool is not None:
+            gpu_pool.close()
     total_min = (time.perf_counter() - t_start) / 60.0
     print(
         f"Milestone 2 Pure-Rust RL complete in {total_min:.1f} min "

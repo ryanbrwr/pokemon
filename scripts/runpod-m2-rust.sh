@@ -29,6 +29,10 @@ RESUME_FLAG=""
 if [ "${PAC_RESUME:-0}" = "1" ]; then
   RESUME_FLAG="--resume"
 fi
+GPU_INFER_FLAGS=""
+if [ -n "${PAC_GPU_INFER_DEVICES:-}" ]; then
+  GPU_INFER_FLAGS="--gpu-infer-devices ${PAC_GPU_INFER_DEVICES} --envs-per-thread ${PAC_ENVS_PER_THREAD:-8} --max-batch ${PAC_MAX_BATCH:-512}"
+fi
 mkdir -p "$OUT"
 
 echo "=== Building pure-Rust rollout_net with -C target-cpu=native ==="
@@ -39,6 +43,7 @@ echo "=== RunPod Milestone 2 (Pure-Rust Actors) | threads=$THREADS (cpu quota=$Q
   --init-checkpoint "$INIT_CKPT" \
   --bc-ref-checkpoint "$BC_REF" \
   $RESUME_FLAG \
+  $GPU_INFER_FLAGS \
   --out-dir "$OUT" \
   --updates "$UPDATES" \
   --selfplay-games "$SELFPLAY_GAMES" \
