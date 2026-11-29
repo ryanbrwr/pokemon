@@ -179,8 +179,24 @@ fn sigmoid(x: f32) -> f32 {
     1.0 / (1.0 + (-x).exp())
 }
 
+/// Branch-free, auto-vectorizable `exp` (Cephes polynomial, ~1 ulp on the clamped range).
+#[inline(always)]
+fn fast_exp(x: f32) -> f32 {
+    let x = x.clamp(-87.3, 88.7);
+    let n = (x * std::f32::consts::LOG2_E).round();
+    let r = x - n * 0.693_359_4 + n * 2.121_944_4e-4;
+    let p = 1.987_569_1e-4f32;
+    let p = p * r + 1.398_199_9e-3;
+    let p = p * r + 8.333_452e-3;
+    let p = p * r + 4.166_579_6e-2;
+    let p = p * r + 1.666_666_5e-1;
+    let p = p * r + 5.000_000_1e-1;
+    let y = p * r * r + r + 1.0;
+    f32::from_bits(((n as i32 + 127) << 23) as u32) * y
+}
+
 /// Exact GELU using Abramowitz & Stegun 7.1.26 erf approximation (max error < 1.5e-7).
-#[inline]
+#[inline(always)]
 fn gelu(x: f32) -> f32 {
     let z = x * std::f32::consts::FRAC_1_SQRT_2;
     let sign = if z < 0.0 { -1.0 } else { 1.0 };
@@ -189,7 +205,7 @@ fn gelu(x: f32) -> f32 {
     let poly = t
         * (0.254829592
             + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
-    let erf = sign * (1.0 - poly * (-az * az).exp());
+    let erf = sign * (1.0 - poly * fast_exp(-az * az));
     0.5 * x * (1.0 + erf)
 }
 
@@ -219,12 +235,15 @@ pub struct EntityNet {
     gru: GruCell,
     core_norm: LayerNorm,
     kind_head: Linear,
-    kind_emb: Embedding,
-    hex_emb: Embedding,
     action_feat_0: Linear,
     action_feat_1: LayerNorm,
     option_query: Linear,
-    option_key_0: Linear,
+    // option_key.0 (Linear 4d->d) split by input block: kind/hex rows are precomputed tables
+    // (bias folded into kind_tab); action-feat and entity blocks run as d->d SGEMMs.
+    ok_kind_tab: Vec<f32>,
+    ok_hex_tab: Vec<f32>,
+    ok_af: Linear,
+    ok_ent: Linear,
     option_key_1: LayerNorm,
     option_key_3: Linear,
     option_bias: Linear,
@@ -239,11 +258,11 @@ pub struct NetScratch {
     pub ent_norm: Vec<f32>,
     pub qkv: Vec<f32>,
     pub attn_out: Vec<f32>,
-    pub scores: Vec<f32>,
+    pub scores: Vec<f32>, // [MAX_ENTITIES * MAX_ENTITIES] attention matrix
     pub ffn_mid: Vec<f32>,
     pub ffn_out: Vec<f32>,
     pub af_emb: Vec<f32>,
-    pub opt_in: Vec<f32>,
+    pub ent_proj: Vec<f32>,
     pub opt_mid: Vec<f32>,
     pub opt_key: Vec<f32>,
     pub option_logits: Vec<f32>,
@@ -257,11 +276,11 @@ impl NetScratch {
             ent_norm: vec![0.0; MAX_ENTITIES * d],
             qkv: vec![0.0; MAX_ENTITIES * 3 * d],
             attn_out: vec![0.0; MAX_ENTITIES * d],
-            scores: vec![0.0; MAX_ENTITIES],
+            scores: vec![0.0; MAX_ENTITIES * MAX_ENTITIES],
             ffn_mid: vec![0.0; MAX_ENTITIES * d * 2],
             ffn_out: vec![0.0; MAX_ENTITIES * d],
             af_emb: vec![0.0; MAX_ACTIONS * d],
-            opt_in: vec![0.0; MAX_ACTIONS * d * 4],
+            ent_proj: vec![0.0; MAX_ENTITIES * d],
             opt_mid: vec![0.0; MAX_ACTIONS * d],
             opt_key: vec![0.0; MAX_ACTIONS * d],
             option_logits: vec![0.0; MAX_ACTIONS],
@@ -357,6 +376,40 @@ impl EntityNet {
             d: d_model,
         };
 
+        let kind_emb = take_emb(&mut map, "kind_emb")?;
+        let hex_emb = take_emb(&mut map, "hex_emb")?;
+        let ok0 = take_linear(&mut map, "option_key.0")?;
+        if ok0.in_dim != 4 * d_model || ok0.out_dim != d_model {
+            return Err("option_key.0 must be Linear(4d -> d)".into());
+        }
+        let block = |blk: usize| -> Vec<f32> {
+            let mut w = vec![0.0f32; d_model * d_model];
+            for o in 0..d_model {
+                let src = &ok0.w[o * 4 * d_model + blk * d_model..o * 4 * d_model + (blk + 1) * d_model];
+                w[o * d_model..(o + 1) * d_model].copy_from_slice(src);
+            }
+            w
+        };
+        let table = |emb: &Embedding, w: &[f32], bias: Option<&[f32]>| -> Vec<f32> {
+            let mut out = vec![0.0f32; emb.num_embeddings * d_model];
+            for r in 0..emb.num_embeddings {
+                let x = emb.row(r);
+                for o in 0..d_model {
+                    let row = &w[o * d_model..(o + 1) * d_model];
+                    let mut acc = bias.map_or(0.0, |b| b[o]);
+                    for i in 0..d_model {
+                        acc += row[i] * x[i];
+                    }
+                    out[r * d_model + o] = acc;
+                }
+            }
+            out
+        };
+        let ok_kind_tab = table(&kind_emb, &block(0), Some(&ok0.b));
+        let ok_hex_tab = table(&hex_emb, &block(3), None);
+        let ok_af = Linear { w: block(1), b: vec![0.0; d_model], in_dim: d_model, out_dim: d_model };
+        let ok_ent = Linear { w: block(2), b: vec![0.0; d_model], in_dim: d_model, out_dim: d_model };
+
         Ok(Self {
             d_model,
             n_heads,
@@ -375,12 +428,13 @@ impl EntityNet {
             gru,
             core_norm: take_ln(&mut map, "core_norm")?,
             kind_head: take_linear(&mut map, "kind_head")?,
-            kind_emb: take_emb(&mut map, "kind_emb")?,
-            hex_emb: take_emb(&mut map, "hex_emb")?,
             action_feat_0: take_linear(&mut map, "action_feat_enc.0")?,
             action_feat_1: take_ln(&mut map, "action_feat_enc.1")?,
             option_query: take_linear(&mut map, "option_query")?,
-            option_key_0: take_linear(&mut map, "option_key.0")?,
+            ok_kind_tab,
+            ok_hex_tab,
+            ok_af,
+            ok_ent,
             option_key_1: take_ln(&mut map, "option_key.1")?,
             option_key_3: take_linear(&mut map, "option_key.3")?,
             option_bias: take_linear(&mut map, "option_bias")?,
@@ -442,44 +496,40 @@ impl EntityNet {
                     n_ent,
                     &mut scratch.qkv[..n_ent * 3 * d],
                 );
-                // Multi-head self-attention
+                // Multi-head self-attention: S = QK^T and O = PV as strided SGEMMs per head
                 let scale = 1.0f32 / (blk.head_dim as f32).sqrt();
                 let hd = blk.head_dim;
-                for i in 0..n_ent {
-                    let out_i = &mut scratch.attn_out[i * d..(i + 1) * d];
-                    for v in out_i.iter_mut() {
-                        *v = 0.0;
+                let ld = 3 * d;
+                for h_idx in 0..blk.n_heads {
+                    let qkv = scratch.qkv.as_ptr();
+                    let scores = &mut scratch.scores[..n_ent * n_ent];
+                    unsafe {
+                        matrixmultiply::sgemm(
+                            n_ent, hd, n_ent, scale,
+                            qkv.add(h_idx * hd), ld as isize, 1,
+                            qkv.add(d + h_idx * hd), 1, ld as isize,
+                            0.0, scores.as_mut_ptr(), n_ent as isize, 1,
+                        );
                     }
-                    for h_idx in 0..blk.n_heads {
-                        let q_off = i * 3 * d + h_idx * hd;
-                        let mut max_s = f32::NEG_INFINITY;
-                        for j in 0..n_ent {
-                            let k_off = j * 3 * d + d + h_idx * hd;
-                            let mut dot = 0.0f32;
-                            for m in 0..hd {
-                                dot += scratch.qkv[q_off + m] * scratch.qkv[k_off + m];
-                            }
-                            let s = dot * scale;
-                            scratch.scores[j] = s;
-                            if s > max_s {
-                                max_s = s;
-                            }
-                        }
+                    for row in scores.chunks_exact_mut(n_ent) {
+                        let max_s = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
                         let mut sum_e = 0.0f32;
-                        for j in 0..n_ent {
-                            let e = (scratch.scores[j] - max_s).exp();
-                            scratch.scores[j] = e;
-                            sum_e += e;
+                        for v in row.iter_mut() {
+                            *v = fast_exp(*v - max_s);
+                            sum_e += *v;
                         }
                         let inv_sum = 1.0 / sum_e;
-                        let out_h = &mut out_i[h_idx * hd..(h_idx + 1) * hd];
-                        for j in 0..n_ent {
-                            let w = scratch.scores[j] * inv_sum;
-                            let v_off = j * 3 * d + 2 * d + h_idx * hd;
-                            for m in 0..hd {
-                                out_h[m] += w * scratch.qkv[v_off + m];
-                            }
+                        for v in row.iter_mut() {
+                            *v *= inv_sum;
                         }
+                    }
+                    unsafe {
+                        matrixmultiply::sgemm(
+                            n_ent, n_ent, hd, 1.0,
+                            scores.as_ptr(), n_ent as isize, 1,
+                            qkv.add(2 * d + h_idx * hd), ld as isize, 1,
+                            0.0, scratch.attn_out.as_mut_ptr().add(h_idx * hd), d as isize, 1,
+                        );
                     }
                 }
                 // Batched output proj + residual + Pre-LN + batched FFN
@@ -613,37 +663,36 @@ impl EntityNet {
                 let af = &mut scratch.af_emb[a * d..(a + 1) * d];
                 self.action_feat_1.forward_inplace(af);
                 gelu_inplace(af);
-
-                let dst = &mut scratch.opt_in[a * 4 * d..(a + 1) * 4 * d];
+            }
+            self.ok_af.forward_batch(&scratch.af_emb[..n_act * d], n_act, &mut scratch.opt_mid[..n_act * d]);
+            if n_ent > 0 {
+                self.ok_ent.forward_batch(&scratch.ent[..n_ent * d], n_ent, &mut scratch.ent_proj[..n_ent * d]);
+            }
+            let n_hex_rows = self.ok_hex_tab.len() / d;
+            for a in 0..n_act {
+                let mid = &mut scratch.opt_mid[a * d..(a + 1) * d];
                 let k = slot.action_kind[a].clamp(0, (k_n - 1) as i32) as usize;
-                dst[..d].copy_from_slice(self.kind_emb.row(k));
-                dst[d..2 * d].copy_from_slice(af);
-
+                let kt = &self.ok_kind_tab[k * d..(k + 1) * d];
+                for j in 0..d {
+                    mid[j] += kt[j];
+                }
                 let e_idx = slot.action_entity_idx[a];
                 if e_idx >= 0 && (e_idx as usize) < n_ent {
-                    let ei = e_idx as usize;
-                    dst[2 * d..3 * d].copy_from_slice(&scratch.ent[ei * d..(ei + 1) * d]);
-                } else {
-                    for v in &mut dst[2 * d..3 * d] {
-                        *v = 0.0;
+                    let ep = &scratch.ent_proj[e_idx as usize * d..(e_idx as usize + 1) * d];
+                    for j in 0..d {
+                        mid[j] += ep[j];
                     }
                 }
-
                 let h_idx = slot.action_target_hex[a];
                 if h_idx >= 0 && (h_idx as usize) < NUM_HEXES {
-                    dst[3 * d..4 * d].copy_from_slice(self.hex_emb.row(h_idx as usize));
-                } else {
-                    for v in &mut dst[3 * d..4 * d] {
-                        *v = 0.0;
+                    let hr = (h_idx as usize).min(n_hex_rows - 1);
+                    let ht = &self.ok_hex_tab[hr * d..(hr + 1) * d];
+                    for j in 0..d {
+                        mid[j] += ht[j];
                     }
                 }
             }
 
-            self.option_key_0.forward_batch(
-                &scratch.opt_in[..n_act * 4 * d],
-                n_act,
-                &mut scratch.opt_mid[..n_act * d],
-            );
             for a in 0..n_act {
                 let mid = &mut scratch.opt_mid[a * d..(a + 1) * d];
                 self.option_key_1.forward_inplace(mid);

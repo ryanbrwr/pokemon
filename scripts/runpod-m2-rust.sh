@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Milestone 2 (Pure-Rust Rollouts + L40 GPU Learner):
 # 100% Rust multi-threaded rollouts & 128-game evals (zero Python/GIL in simulation),
-# Python only runs the batched CUDA bf16 PPO + UPGO + decaying KL-to-BC update.
+# overlapped with the batched CUDA bf16 PPO + UPGO + decaying KL-to-BC update.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -11,23 +11,34 @@ export OMP_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export OPENBLAS_NUM_THREADS=1
 
-THREADS="${PAC_THREADS:-$(( RAW_CORES > 32 ? 32 : RAW_CORES ))}"
+# Containers often expose every host core through nproc but enforce a much smaller CFS quota.
+QUOTA_CPUS=$RAW_CORES
+if [ -r /sys/fs/cgroup/cpu/cpu.cfs_quota_us ] && [ "$(cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us)" -gt 0 ]; then
+  QUOTA_CPUS=$(( $(cat /sys/fs/cgroup/cpu/cpu.cfs_quota_us) / $(cat /sys/fs/cgroup/cpu/cpu.cfs_period_us) ))
+elif [ -r /sys/fs/cgroup/cpu.max ] && [ "$(cut -d' ' -f1 /sys/fs/cgroup/cpu.max)" != "max" ]; then
+  QUOTA_CPUS=$(( $(cut -d' ' -f1 /sys/fs/cgroup/cpu.max) / $(cut -d' ' -f2 /sys/fs/cgroup/cpu.max) ))
+fi
+THREADS="${PAC_THREADS:-$(( QUOTA_CPUS < RAW_CORES ? QUOTA_CPUS : RAW_CORES ))}"
 UPDATES="${PAC_UPDATES:-40}"
 SELFPLAY_GAMES="${PAC_SELFPLAY_GAMES:-128}"
 CRAFT_GAMES="${PAC_CRAFT_GAMES:-32}"
 INIT_CKPT="${PAC_INIT_CKPT:-.full-build/runpod-m1/bc_dagger.pt}"
+BC_REF="${PAC_BC_REF:-.full-build/runpod-m1/bc_dagger.pt}"
 OUT="${PAC_OUT:-.full-build/runpod-m2-rust}"
+RESUME_FLAG=""
+if [ "${PAC_RESUME:-0}" = "1" ]; then
+  RESUME_FLAG="--resume"
+fi
 mkdir -p "$OUT"
 
-if [ ! -x sim-rs/target/release/rollout_net ]; then
-  echo "=== Building pure-Rust rollout_net with -C target-cpu=native ==="
-  RUSTFLAGS="-C target-cpu=native" cargo build --release --manifest-path sim-rs/Cargo.toml --bin rollout_net
-fi
+echo "=== Building pure-Rust rollout_net with -C target-cpu=native ==="
+RUSTFLAGS="-C target-cpu=native" cargo build --release --manifest-path sim-rs/Cargo.toml --bin rollout_net
 
-echo "=== RunPod Milestone 2 (Pure-Rust Actors) | threads=$THREADS updates=$UPDATES selfplay=$SELFPLAY_GAMES craft=$CRAFT_GAMES ==="
+echo "=== RunPod Milestone 2 (Pure-Rust Actors) | threads=$THREADS (cpu quota=$QUOTA_CPUS) updates=$UPDATES selfplay=$SELFPLAY_GAMES craft=$CRAFT_GAMES ==="
 "$PYTHON" -u full-match/rl/rl_train_rust.py \
   --init-checkpoint "$INIT_CKPT" \
-  --bc-ref-checkpoint "$INIT_CKPT" \
+  --bc-ref-checkpoint "$BC_REF" \
+  $RESUME_FLAG \
   --out-dir "$OUT" \
   --updates "$UPDATES" \
   --selfplay-games "$SELFPLAY_GAMES" \
