@@ -27,7 +27,7 @@ use crate::{
         rich_observation::rich_observation,
     },
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread::{self, JoinHandle};
 
@@ -67,6 +67,7 @@ pub struct SlotOutput {
     pub round_result: i32,
     pub teacher_action: i32,
     pub teacher_steer: [f32; 2],
+    pub all_placements: [i32; 8],
 }
 
 impl SlotOutput {
@@ -92,6 +93,7 @@ impl SlotOutput {
             round_result: 0,
             teacher_action: -1,
             teacher_steer: [0.0, 0.0],
+            all_placements: [0; 8],
         }
     }
 }
@@ -118,6 +120,7 @@ pub struct BatchBuffers<'a> {
     pub round_result: &'a mut [i32],      // [B]
     pub teacher_action: &'a mut [i32],    // [B]
     pub teacher_steer: &'a mut [f32],     // [B * 2]
+    pub all_placements: &'a mut [i32],    // [B * 8]
 }
 
 impl<'a> BatchBuffers<'a> {
@@ -150,6 +153,7 @@ impl<'a> BatchBuffers<'a> {
         self.teacher_action[idx] = slot.teacher_action;
         self.teacher_steer[idx * 2] = slot.teacher_steer[0];
         self.teacher_steer[idx * 2 + 1] = slot.teacher_steer[1];
+        self.all_placements[idx * 8..(idx + 1) * 8].copy_from_slice(&slot.all_placements);
     }
 }
 
@@ -186,30 +190,33 @@ struct EnvSlot {
     opponent_policy: Policy,
     auto_reset: bool,
     record_teacher: bool,
+    all_seats: bool,
     plans: Vec<Plan>,
     policies: [Policy; 8],
     last_prep: f64,
     last_town: Option<(i32, i64)>,
     fast: bool,
     prep_remaining: usize,
+    seat_queue: VecDeque<(Seat, usize)>,
     fight_key: Option<(u32, u64)>,
     pending_actions: Vec<Action>,
-    last_life: f64,
-    last_history_len: usize,
-    pending_hp_delta: f32,
-    pending_round_result: i32,
+    last_life: [f64; 8],
+    last_history_len: [usize; 8],
+    pending_hp_delta: [f32; 8],
+    pending_round_result: [i32; 8],
     finished: bool,
     last_placement: i32,
+    all_placements: [i32; 8],
 }
 
 impl EnvSlot {
-    fn new(opponent_policy: Policy, auto_reset: bool, record_teacher: bool) -> Self {
+    fn new(opponent_policy: Policy, auto_reset: bool, record_teacher: bool, all_seats: bool) -> Self {
         let mut config = GameConfig::default();
         config.seed = 1;
         let g = new_game(&mut config);
         let plans = deal(1);
         let policies = std::array::from_fn(|_| opponent_policy.clone());
-        let life = g.world.players[0].life;
+        let last_life = std::array::from_fn(|s| g.world.players[s].life);
         Self {
             g,
             config,
@@ -218,20 +225,23 @@ impl EnvSlot {
             opponent_policy,
             auto_reset,
             record_teacher,
+            all_seats,
             plans,
             policies,
             last_prep: 0.0,
             last_town: None,
             fast: false,
             prep_remaining: 0,
+            seat_queue: VecDeque::new(),
             fight_key: None,
             pending_actions: Vec::new(),
-            last_life: life,
-            last_history_len: 0,
-            pending_hp_delta: 0.0,
-            pending_round_result: 0,
+            last_life,
+            last_history_len: [0; 8],
+            pending_hp_delta: [0.0; 8],
+            pending_round_result: [0; 8],
             finished: false,
             last_placement: 0,
+            all_placements: [0; 8],
         }
     }
 
@@ -249,14 +259,18 @@ impl EnvSlot {
         self.last_town = None;
         self.fast = false;
         self.prep_remaining = 0;
+        self.seat_queue.clear();
         self.fight_key = None;
         self.pending_actions.clear();
-        self.last_life = self.g.world.players[seat].life;
-        self.last_history_len = self.g.world.players[seat].history.len();
-        self.pending_hp_delta = 0.0;
-        self.pending_round_result = 0;
+        for s in 0..8 {
+            self.last_life[s] = self.g.world.players[s].life;
+            self.last_history_len[s] = self.g.world.players[s].history.len();
+            self.pending_hp_delta[s] = 0.0;
+            self.pending_round_result[s] = 0;
+        }
         self.finished = false;
         self.last_placement = 0;
+        self.all_placements = [0; 8];
         self.advance_to_decision()?;
         self.build_output(false, 0, 0.0)
     }
@@ -305,15 +319,17 @@ impl EnvSlot {
 
         if self.finished {
             let placement = self.last_placement;
+            let all_p = self.all_placements;
             let reward = (4.5 - placement as f32) / 3.5;
-            let hp_delta = self.pending_hp_delta;
-            let round_res = self.pending_round_result;
+            let hp_delta = self.pending_hp_delta[self.seat];
+            let round_res = self.pending_round_result[self.seat];
             if self.auto_reset {
                 let next_seed = self.seed.wrapping_add(1);
                 let next_seat = (self.seat + 1) % 8;
                 let mut out = self.reset(next_seed, next_seat)?;
                 out.done = 1;
                 out.placement = placement;
+                out.all_placements = all_p;
                 out.reward = reward;
                 out.round_hp_delta = hp_delta;
                 out.round_result = round_res;
@@ -326,22 +342,38 @@ impl EnvSlot {
     }
 
     fn update_round_feedback(&mut self) {
-        let p = &self.g.world.players[self.seat];
-        if p.history.len() > self.last_history_len {
-            self.last_history_len = p.history.len();
-            self.pending_hp_delta += (p.life - self.last_life) as f32;
-            self.last_life = p.life;
-            if let Some(last) = p.history.last() {
-                self.pending_round_result = match last.result.as_str() {
-                    "WIN" => 1,
-                    "DEFEAT" => -1,
-                    _ => 0,
-                };
+        let range = if self.all_seats { 0..8 } else { self.seat..self.seat + 1 };
+        for s in range {
+            let p = &self.g.world.players[s];
+            if p.history.len() > self.last_history_len[s] {
+                self.last_history_len[s] = p.history.len();
+                self.pending_hp_delta[s] += (p.life - self.last_life[s]) as f32;
+                self.last_life[s] = p.life;
+                if let Some(last) = p.history.last() {
+                    self.pending_round_result[s] = match last.result.as_str() {
+                        "WIN" => 1,
+                        "DEFEAT" => -1,
+                        _ => 0,
+                    };
+                }
             }
         }
     }
 
     fn check_terminal(&mut self) -> bool {
+        if self.all_seats {
+            if self.g.state.game_finished {
+                self.update_round_feedback();
+                self.finished = true;
+                for s in 0..self.g.seats().min(8) {
+                    let r = self.g.state.players[s].rank;
+                    self.all_placements[s] = if r >= 1.0 { r.round() as i32 } else { 8 };
+                }
+                self.last_placement = self.all_placements[self.seat];
+                return true;
+            }
+            return false;
+        }
         let seat_alive = self.g.state.players[self.seat].alive;
         let seat_rank = self.g.state.players[self.seat].rank;
         if self.g.state.game_finished || (!seat_alive && seat_rank >= 1.0) {
@@ -350,12 +382,12 @@ impl EnvSlot {
             self.last_placement = if seat_rank >= 1.0 {
                 seat_rank.round() as i32
             } else {
-                // Fallback if finished without explicit rank (should not happen).
                 let better = (0..self.g.seats())
                     .filter(|&s| s != self.seat && self.g.world.players[s].life > self.g.world.players[self.seat].life)
                     .count();
                 (better + 1) as i32
             };
+            self.all_placements[self.seat] = self.last_placement;
             return true;
         }
         false
@@ -388,6 +420,19 @@ impl EnvSlot {
         true
     }
 
+    fn pop_next_queued_seat(&mut self, require_non_trivial: bool) -> bool {
+        while let Some((s, budget)) = self.seat_queue.pop_front() {
+            if self.g.state.players[s].alive {
+                self.seat = s;
+                if self.capture_actions(require_non_trivial) {
+                    self.prep_remaining = budget;
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     fn advance_to_decision(&mut self) -> Result<(), String> {
         if self.check_terminal() {
             return Ok(());
@@ -400,6 +445,12 @@ impl EnvSlot {
             }
             self.prep_remaining = 0;
         }
+        if self.all_seats && !self.seat_queue.is_empty() {
+            let require_non_trivial = self.g.state.phase != GamePhaseState::PICK;
+            if self.pop_next_queued_seat(require_non_trivial) {
+                return Ok(());
+            }
+        }
 
         let mut dummy_actors = Actors::default();
 
@@ -409,13 +460,21 @@ impl EnvSlot {
             }
             let phase = self.g.state.phase;
             let stage = self.g.state.stage_level;
-            let scripted: Vec<Seat> = (0..self.g.seats())
-                .filter(|&s| s != self.seat && self.g.state.players[s].alive)
-                .collect();
+            let scripted: Vec<Seat> = if self.all_seats {
+                Vec::new()
+            } else {
+                (0..self.g.seats())
+                    .filter(|&s| s != self.seat && self.g.state.players[s].alive)
+                    .collect()
+            };
 
             if phase == GamePhaseState::FIGHT {
                 self.fast = true;
-                if !self.g.state.simulation_paused && self.g.state.players[self.seat].alive {
+                if !self.all_seats
+                    && !self.record_teacher
+                    && !self.g.state.simulation_paused
+                    && self.g.state.players[self.seat].alive
+                {
                     let key = (stage as u32, timed_signature(&self.g, self.seat));
                     if self.fight_key != Some(key) {
                         self.fight_key = Some(key);
@@ -430,20 +489,32 @@ impl EnvSlot {
             if phase == GamePhaseState::PICK && self.last_prep != stage {
                 self.last_prep = stage;
                 self.fast = false;
-                let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
-                prepare(
-                    &mut self.g,
-                    &scripted,
-                    &mut self.plans,
-                    &base_refs,
-                    &mut self.policies,
-                    &mut (),
-                    &mut dummy_actors,
-                    false,
-                )?;
-                if self.g.state.players[self.seat].alive && self.capture_actions(false) {
-                    self.prep_remaining = 32;
-                    return Ok(());
+                if self.all_seats {
+                    self.seat_queue.clear();
+                    for s in 0..self.g.seats() {
+                        if self.g.state.players[s].alive {
+                            self.seat_queue.push_back((s, 32));
+                        }
+                    }
+                    if self.pop_next_queued_seat(false) {
+                        return Ok(());
+                    }
+                } else {
+                    let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
+                    prepare(
+                        &mut self.g,
+                        &scripted,
+                        &mut self.plans,
+                        &base_refs,
+                        &mut self.policies,
+                        &mut (),
+                        &mut dummy_actors,
+                        false,
+                    )?;
+                    if self.g.state.players[self.seat].alive && self.capture_actions(false) {
+                        self.prep_remaining = 32;
+                        return Ok(());
+                    }
                 }
             }
 
@@ -451,11 +522,24 @@ impl EnvSlot {
                 let key = (stage as i32, (self.g.state.time / 500.0).floor() as i64);
                 if self.last_town != Some(key) {
                     self.last_town = Some(key);
-                    let pol_refs: Vec<&Policy> = (0..self.g.seats()).map(|s| &self.policies[s]).collect();
-                    drive(&mut self.g, &scripted, &self.plans, &pol_refs);
-                    if self.g.state.players[self.seat].alive && self.capture_actions(true) {
-                        self.prep_remaining = 1;
-                        return Ok(());
+                    if self.all_seats {
+                        self.seat_queue.clear();
+                        for s in 0..self.g.seats() {
+                            if self.g.state.players[s].alive {
+                                self.seat_queue.push_back((s, 1));
+                            }
+                        }
+                        if self.pop_next_queued_seat(true) {
+                            return Ok(());
+                        }
+                    } else {
+                        let pol_refs: Vec<&Policy> =
+                            (0..self.g.seats()).map(|s| &self.policies[s]).collect();
+                        drive(&mut self.g, &scripted, &self.plans, &pol_refs);
+                        if self.g.state.players[self.seat].alive && self.capture_actions(true) {
+                            self.prep_remaining = 1;
+                            return Ok(());
+                        }
                     }
                 }
             }
@@ -607,10 +691,11 @@ impl EnvSlot {
         out.done = u8::from(done);
         out.placement = placement;
         out.reward = reward;
-        out.round_hp_delta = self.pending_hp_delta;
-        out.round_result = self.pending_round_result;
-        self.pending_hp_delta = 0.0;
-        self.pending_round_result = 0;
+        out.round_hp_delta = self.pending_hp_delta[self.seat];
+        out.round_result = self.pending_round_result[self.seat];
+        out.all_placements = self.all_placements;
+        self.pending_hp_delta[self.seat] = 0.0;
+        self.pending_round_result[self.seat] = 0;
 
         if self.record_teacher && !done && n_actions > 0 {
             let advance_idx = self
@@ -710,6 +795,7 @@ impl BatchEnv {
         opponent_policy: Policy,
         auto_reset: bool,
         record_teacher: bool,
+        all_seats: bool,
     ) -> Result<Self, String> {
         if num_envs == 0 {
             return Err("num_envs must be >= 1".into());
@@ -725,7 +811,7 @@ impl BatchEnv {
                 .spawn(move || {
                     let mut slots: HashMap<usize, EnvSlot> = owned
                         .into_iter()
-                        .map(|idx| (idx, EnvSlot::new(pol.clone(), auto_reset, record_teacher)))
+                        .map(|idx| (idx, EnvSlot::new(pol.clone(), auto_reset, record_teacher, all_seats)))
                         .collect();
                     while let Ok(cmd) = rx.recv() {
                         match cmd {
@@ -875,6 +961,7 @@ mod tests {
         round_result: Vec<i32>,
         teacher_action: Vec<i32>,
         teacher_steer: Vec<f32>,
+        all_placements: Vec<i32>,
     }
 
     impl OwnedBuffers {
@@ -900,6 +987,7 @@ mod tests {
                 round_result: vec![0; b],
                 teacher_action: vec![-1; b],
                 teacher_steer: vec![0.0; b * 2],
+                all_placements: vec![0; b * 8],
             }
         }
         fn as_mut(&mut self) -> BatchBuffers<'_> {
@@ -924,6 +1012,7 @@ mod tests {
                 round_result: &mut self.round_result,
                 teacher_action: &mut self.teacher_action,
                 teacher_steer: &mut self.teacher_steer,
+                all_placements: &mut self.all_placements,
             }
         }
     }
@@ -931,7 +1020,7 @@ mod tests {
     #[test]
     fn batch_env_completes_full_game_and_is_deterministic() {
         let run_once = |threads: usize| -> (i32, f32, usize, Vec<f32>) {
-            let env = BatchEnv::new(2, threads, Policy::default(), false, true).unwrap();
+            let env = BatchEnv::new(2, threads, Policy::default(), false, true, false).unwrap();
             let mut buf = OwnedBuffers::new(2);
             env.reset(&[4242, 4243], &[0, 3], &mut buf.as_mut()).unwrap();
             let first_global = buf.global[..GLOBAL_DIM].to_vec();

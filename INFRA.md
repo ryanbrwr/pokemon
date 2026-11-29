@@ -1,60 +1,50 @@
-# Infrastructure Plan (Lean Bootstrap → Scale-Up)
+# Infrastructure Plan (RunPod Single-Box → Scale-Up)
 
-This document outlines the cheapest practical infrastructure to reach measurable gains (beating `practice-policy.json` and Wave 41 in 128-game mirrored lobbies) before investing in always-on distributed training.
+This document defines the active training infrastructure for the AlphaStar-style Pokémon Auto Chess RL stack (`PLAN.md`), optimized for fast iteration and lowest cost per measurable Elo gain.
 
-## Guiding Principle
+## Primary Setup: Single RunPod High-Core CPU + 1× GPU Box
 
-Start locally with the [Rust worker](sim-rs/src/bin/pac-worker.rs) before provisioning either topology. Measure seeded lobby throughput, policy inference time, and trajectory size against the TypeScript reference. The rental costs, batch latencies, and time-to-gain figures below are planning estimates, not benchmarks or guarantees.
+**Target pod spec:** 1× **RTX 4090** (or L40S), **16–64 vCPUs**, **32–64 GB RAM**, RunPod PyTorch 2.x CUDA template (~$0.50–$1.00/hr on-demand; stop the pod between runs for zero idle burn).
 
-A 1M–2M parameter Entity Transformer + GRU is small enough that **CPU simulation throughput**, not GPU FLOPs, is the bottleneck. Avoid Ray, Redis, Kubernetes, and always-on clusters in v1—use wave-batched rollouts with a single on-demand consumer GPU that can be shut off between runs.
-
----
-
-## Option 1: Boat CPU Pool + 1 On-Demand GPU (Cheapest Path)
-
-**Estimated cost to first gains:** ~$5–$15 total (included Boat CPU starts + ~$0.25–$0.50/hr on-demand GPU for BC + 20–50 RL waves + $0 storage on Cloudflare R2 free tier).
-
-### Components
-- **CPU Simulation (64-worker Boat pool)**: Reuses the existing warm Boat pool (`capy-boat-wave.sh`). Each worker runs 16–32 multiplexed `TrainingRoom` instances on Node.js with **local batched ONNX Runtime CPU inference** (~1–2 ms per batched step at 1M–2M params). No per-step network RTT.
-- **Weight & Trajectory Exchange**:
-  - Weights: Export PyTorch policy to **FP16/INT8 ONNX (~2–4 MB)** after each wave and serve over HTTP from the GPU box or Cloudflare R2 (10 GB free, $0 egress).
-  - Trajectories: Workers write compressed binary trajectory shards (`.npz` / `.zst`, ~5–15 MB/shard) and `POST` them back to the GPU box at the end of a wave (replacing stdout-chunked JSON gradients).
-- **Single On-Demand GPU Box (1× RTX 3090/4090 or L4, 8–16 vCPUs)**:
-  - Trains a 1,024-game wave in ~1–2 minutes (2–4 epochs of PPO + auxiliary losses with AdamW and `bf16`).
-  - Exports the updated `.onnx` checkpoint and triggers the next Boat wave.
-  - Can be stopped between sessions with zero idle burn.
+### Why single-box RunPod wins right now
+- **Zero network / serialization overhead:** The multi-threaded Rust `BatchEnv` (`sim-rs/src/worker/batch_env.rs`) runs inside the same Python process via C ABI (`sim-rs/cabi/libpac_sim_cabi.so`), writing packed binary tensors straight into contiguous NumPy/PyTorch buffers.
+- **8-seat lobby amortization:** `--all-seats` records all 8 seats per simulated lobby (~4.8 ep/s on 14 Apple Silicon threads; scales linearly with vCPUs to ~15–30 ep/s on a 32–64 vCPU RunPod pod).
+- **Packed CSR (ragged) trajectories:** Variable-length entities and legal actions (average ~35 actions vs. 384 max) are stored in flat CSR arrays instead of dense padded tensors, cutting RAM ~10× (e.g., 740k decisions in ~4–6 GB instead of 34+ GB).
+- **Fast CUDA `bf16` training:** Action-length bucketed batching (`bs=1024`) + `torch.amp.autocast("cuda", dtype=torch.bfloat16)` trains a 615k–3M parameter `EntityPolicy` in seconds per epoch on an RTX 4090.
 
 ```mermaid
 flowchart LR
-  GPU["On-Demand GPU Box<br/>(1x 3090/4090, PyTorch PPO + Aux)"] -->|"~3 MB INT8/FP16 ONNX<br/>(HTTP / R2 free tier)"| Boat["64 Warm Boat Workers<br/>(16-32 Node rooms/worker + local ONNX)"]
-  Boat -->|"Compressed binary trajectories<br/>(.npz/.zst POST)"| GPU
-  GPU -->|"Flat JSON PFSP pool<br/>(8-12 frozen .onnx)"| Boat
+  subgraph RunPod["Single RunPod Pod (1x RTX 4090/L40S + 16-64 vCPUs)"]
+    Rust["Rust BatchEnv (C ABI)<br/>32-64 concurrent rooms, all-8-seats"] <-->|"Zero-copy f32/i32 pointers"| Py["PyTorch EntityPolicy<br/>CUDA bf16 + Bucketed CSR"]
+    Py -->|"Checkpoints (.pt / .onnx)<br/>+ PFSP pool"| Disk["/workspace persistent volume"]
+  end
 ```
 
----
+### Quick Start on a Fresh RunPod Pod
 
-## Option 2: Single High-Core CPU + GPU Box (Simplest Alternative)
+```bash
+git clone https://github.com/ryanbrwr/pokemon.git /workspace/pokemon
+cd /workspace/pokemon
 
-**Estimated cost:** ~$0.60–$1.00/hr (~$15–$25 per 24 hours of continuous self-play) on Vast.ai/RunPod.
+# 1. Install Rust + Python deps, build libpac_sim_cabi.so, verify CUDA + BatchEnv throughput
+bash scripts/runpod-setup.sh
 
-- Rent **one** machine with **32–64 vCPUs + 1× RTX 4090/L40S**.
-- Skip ONNX export, object storage, and HTTP shard transfers completely: Node.js simulation workers stream binary observations over `localhost` Unix sockets directly to a batched PyTorch inference + learner process.
-- Best choice if you want the fastest engineering iteration loop without Boat orchestration overhead.
+# 2. Run Milestone 1: 4,000-ep BC + 1,000-ep DAgger + ONNX export + 128-game gate evals
+bash scripts/runpod-m1.sh 2>&1 | tee .full-build/runpod-m1/run.log
+```
 
----
-
-## Lean v1 Scope Cuts (Keep Until First Gains Land)
-
-1. **Compact entity budget**: Full entity tokens for your own board, bench, shop, loose items, and choices, plus **7 compact per-opponent summary tokens** (instead of 7×9 individual rival units). Keeps CPU ONNX latency low while preserving board geometry and lobby scouting.
-2. **20k–50k BC warm-start games**: Collect from `practice-policy.json` plus 2–3 perturbed scripted archetypes (early tempo, lose-streak econ, fast-8/9). Takes <1 hour on 64 Boat workers and ~15–30 minutes to train on a 4090 (~$0.20).
-3. **Flat-file PFSP before full Exploiters**: Keep a local folder of 8–12 frozen `.onnx` snapshots plus `practice-policy.json` and a JSON win-rate table on the GPU box. Sample opponents via `(1 - win_rate)^p`. Add Main/League Exploiters only after the single Main Agent plateaus.
-4. **On-demand eval**: Run 128-game mirrored comparisons (`compare-checkpoints.py`) and the 256-winner holdout (`final-board-sidecar.ts`) every 5–10 waves instead of every update.
+Override defaults with environment variables as needed:
+- `PAC_BC_GAMES=4000 PAC_DAGGER_GAMES=1000 PAC_ENVS=64 PAC_THREADS=32 bash scripts/runpod-m1.sh`
 
 ---
 
-## When to Upgrade to Full Async Infra (`PLAN.md`)
+## Optional Scale-Up: Hybrid Boat CPU Pool + RunPod GPU (Milestone 2–3)
 
-Move from wave-batched v1 to the full async IMPALA + Exploiter League setup in [PLAN.md](PLAN.md) only when one of these becomes the measured bottleneck:
-- **CPU ONNX latency > 5 ms/batch** as the model grows past ~5M–10M parameters → switch to co-located GPU inference (Topology B in `PLAN.md`).
-- **Wave stragglers waste > 25% of wall-clock time** → switch from wave barriers to an async replay queue with V-trace + UPGO.
-- **Single Main Agent plateaus against the rolling PFSP pool** → add dedicated Main and League Exploiters with a persistent League Coordinator.
+Only add external CPU workers once single-pod simulation throughput becomes the bottleneck during large-scale self-play or Exploiter League training (`PLAN.md` Milestone 3):
+- Export `EntityPolicy` to **ONNX** (`full-match/rl/bc_train.py export-onnx`, ~2.4 MB, verified `<1e-5` max abs diff vs. PyTorch).
+- Run local batched ONNX Runtime inference on the 64-worker Boat pool (`capy-boat-wave.sh` pattern) and stream compressed CSR trajectory shards back to the RunPod GPU learner.
+
+## Upgrade Triggers
+- **CPU simulation saturates all pod vCPUs during Milestone 2 PPO:** Move to a 64-vCPU RunPod instance or attach the 64-worker Boat pool for trajectory generation.
+- **Model grows past ~5M–10M parameters (`d_model >= 256`, 4+ Transformer layers):** Enable `--compile` (`torch.compile`) on CUDA and scale batch size to `2048–4096`.
+- **Single Main Agent plateaus against the flat-file PFSP pool:** Add dedicated Main and League Exploiters with a persistent League Coordinator (`PLAN.md` Milestone 3).

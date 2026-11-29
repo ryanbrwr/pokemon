@@ -1,36 +1,38 @@
-"""Milestone 1: Craft BC dataset collector, EntityPolicy trainer, ONNX exporter, and evaluator.
+"""Milestone 1: Craft BC/DAgger collector (packed CSR), EntityPolicy trainer, ONNX exporter, and evaluator.
+
+Uses packed CSR (ragged) arrays for variable-length entities and legal actions (~10x less RAM
+than dense padded arrays) and action-length bucketed batching for fast GPU/MPS training.
 
 Examples:
-  # 1. Collect Craft demonstrations via multi-threaded Rust BatchEnv
-  .venv-rl/bin/python full-match/rl/bc_train.py collect \
-      --games 256 --envs 16 --threads 8 --out .full-build/m1/bc_data.npz
+  # 1. Collect 4,000 Craft episodes (500 lobbies x 8 seats) via multi-threaded Rust BatchEnv
+  python3 full-match/rl/bc_train.py collect \
+      --games 4000 --envs 32 --threads 0 --all-seats --out .full-build/m1/bc_4000.npz
 
-  # 2. Train AlphaStar-style EntityPolicy (Transformer + GRU + Factorized Pointer Head)
-  .venv-rl/bin/python full-match/rl/bc_train.py train \
-      --data .full-build/m1/bc_data.npz --epochs 12 --batch-size 256 --out .full-build/m1/bc_model.pt
+  # 2. Train EntityPolicy on CUDA (bf16) or MPS (fp32)
+  python3 full-match/rl/bc_train.py train \
+      --data .full-build/m1/bc_4000.npz --epochs 12 --batch-size 1024 --out .full-build/m1/bc_model.pt
 
-  # 3. Export to ONNX and verify parity with ONNX Runtime
-  .venv-rl/bin/python full-match/rl/bc_train.py export-onnx \
+  # 3. Export to ONNX and verify numerical parity
+  python3 full-match/rl/bc_train.py export-onnx \
       --checkpoint .full-build/m1/bc_model.pt --out .full-build/m1/bc_model.onnx
 
   # 4. Evaluate full-seat neural policy vs Craft on fresh seeds (zero Craft assistance)
-  .venv-rl/bin/python full-match/rl/bc_train.py eval \
-      --checkpoint .full-build/m1/bc_model.pt --games 64 --envs 16 --threads 8 --seed 900001
+  python3 full-match/rl/bc_train.py eval \
+      --checkpoint .full-build/m1/bc_model.pt --games 128 --envs 32 --threads 0 --stateless --greedy
 """
 from __future__ import annotations
 
 import argparse
-import json
+import os
 from pathlib import Path
 import sys
 import time
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 
-# Allow running either as `python full-match/rl/bc_train.py` or `python -m rl.bc_train`.
 _THIS_DIR = Path(__file__).resolve().parent
 if str(_THIS_DIR) not in sys.path:
     sys.path.insert(0, str(_THIS_DIR))
@@ -39,6 +41,12 @@ from batch_env import BatchEnv, BatchObs  # noqa: E402
 from entity_model import EntityPolicy, ModelConfig, count_parameters  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def resolve_threads(requested: int, num_envs: int) -> int:
+    if requested > 0:
+        return min(requested, num_envs)
+    return max(1, min(os.cpu_count() or 4, num_envs))
 
 
 def select_device(requested: str = "auto") -> torch.device:
@@ -52,7 +60,6 @@ def select_device(requested: str = "auto") -> torch.device:
 
 
 def obs_to_tensors(obs: BatchObs, device: torch.device) -> Dict[str, torch.Tensor]:
-    # Trim dynamic sequence lengths to the batch's actual max entities/actions for speed.
     max_e = max(1, int(obs.entity_count.max()))
     max_a = max(1, int(obs.action_count.max()))
     return {
@@ -69,9 +76,10 @@ def obs_to_tensors(obs: BatchObs, device: torch.device) -> Dict[str, torch.Tenso
 
 
 def cmd_collect(args: argparse.Namespace) -> None:
-    """Collect Craft teacher trajectories (pure BC or DAgger) into a compact compressed .npz dataset."""
+    """Collect Craft teacher trajectories (pure BC or DAgger, 1-seat or all-8-seats) in packed CSR format."""
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    threads = resolve_threads(args.threads, args.envs)
 
     policy_model = None
     device = select_device(args.device)
@@ -82,30 +90,32 @@ def cmd_collect(args: argparse.Namespace) -> None:
         policy_model.eval()
 
     rng = np.random.default_rng(args.seed)
-    # Buffers per active env slot; flushed with final placement once each episode completes.
-    ep_steps: List[List[dict]] = [[] for _ in range(args.envs)]
+    all_seats = bool(args.all_seats)
+    ep_steps: List[List[List[dict]]] = [[[] for _ in range(8)] for _ in range(args.envs)]
     completed_records: List[dict] = []
-    completed_games = 0
+    completed_episodes = 0
+    completed_lobbies = 0
     placements: List[int] = []
     t0 = time.perf_counter()
 
     with BatchEnv(
         args.envs,
-        args.threads,
+        threads,
         opponent_policy=args.teacher,
         auto_reset=True,
         record_teacher=True,
+        all_seats=all_seats,
     ) as env:
         obs = env.reset(np.arange(args.seed, args.seed + args.envs, dtype=np.int64))
         hidden = policy_model.init_hidden(args.envs, device) if policy_model is not None else None
-        while completed_games < args.games:
-            # Teacher labels are always recorded at the current state.
+        while completed_episodes < args.games:
             t_actions = np.clip(obs.teacher_action, 0, np.maximum(obs.action_count - 1, 0)).astype(np.int32)
             t_steer = obs.teacher_steer.copy()
 
             if policy_model is not None:
+                h_in = None if args.stateless else hidden
                 p_act, p_steer, _, hidden = policy_model.act(
-                    obs_to_tensors(obs, device), hidden=hidden, greedy=False, temperature=1.0
+                    obs_to_tensors(obs, device), hidden=h_in, greedy=False, temperature=1.0
                 )
                 p_act_np = p_act.cpu().numpy().astype(np.int32)
                 p_steer_np = p_steer.cpu().numpy().astype(np.float32)
@@ -120,17 +130,18 @@ def cmd_collect(args: argparse.Namespace) -> None:
                 n_act = int(obs.action_count[i])
                 n_ent = int(obs.entity_count[i])
                 t_act = int(t_actions[i])
+                s_idx = int(obs.seat[i]) if all_seats else 0
                 if n_act <= 1:
                     continue
-                ep_steps[i].append(
+                ep_steps[i][s_idx].append(
                     {
                         "global_obs": obs.global_obs[i].copy(),
-                        "entities": obs.entities[i, :n_ent].copy(),
-                        "entity_group": obs.entity_group[i, :n_ent].copy(),
-                        "action_feats": obs.action_feats[i, :n_act].copy(),
-                        "action_kind": obs.action_kind[i, :n_act].copy(),
-                        "action_entity_idx": obs.action_entity_idx[i, :n_act].copy(),
-                        "action_target_hex": obs.action_target_hex[i, :n_act].copy(),
+                        "entities": obs.entities[i, :n_ent].astype(np.float16, copy=True),
+                        "entity_group": obs.entity_group[i, :n_ent].astype(np.int8, copy=True),
+                        "action_feats": obs.action_feats[i, :n_act].astype(np.float16, copy=True),
+                        "action_kind": obs.action_kind[i, :n_act].astype(np.int8, copy=True),
+                        "action_entity_idx": obs.action_entity_idx[i, :n_act].astype(np.int16, copy=True),
+                        "action_target_hex": obs.action_target_hex[i, :n_act].astype(np.int8, copy=True),
                         "teacher_action": t_act,
                         "teacher_steer": t_steer[i].copy(),
                         "round_result": int(obs.round_result[i]),
@@ -144,16 +155,23 @@ def cmd_collect(args: argparse.Namespace) -> None:
                 if obs.done[i] == 1:
                     if hidden is not None:
                         hidden[i].zero_()
-                    place = int(obs.placement[i])
-                    ep_id = completed_games
-                    placements.append(place)
-                    for rec in ep_steps[i]:
-                        rec["placement"] = place
-                        rec["episode_id"] = ep_id
-                        completed_records.append(rec)
-                    ep_steps[i].clear()
-                    completed_games += 1
-                    if completed_games >= args.games:
+                    completed_lobbies += 1
+                    seats_to_flush = range(8) if all_seats else [0]
+                    for s_idx in seats_to_flush:
+                        if not ep_steps[i][s_idx]:
+                            continue
+                        place = int(obs.all_placements[i, s_idx]) if all_seats else int(obs.placement[i])
+                        ep_id = completed_episodes
+                        placements.append(place)
+                        for rec in ep_steps[i][s_idx]:
+                            rec["placement"] = place
+                            rec["episode_id"] = ep_id
+                            completed_records.append(rec)
+                        ep_steps[i][s_idx].clear()
+                        completed_episodes += 1
+                        if completed_episodes >= args.games:
+                            break
+                    if completed_episodes >= args.games:
                         break
 
     dt = time.perf_counter() - t0
@@ -161,57 +179,41 @@ def cmd_collect(args: argparse.Namespace) -> None:
     if n == 0:
         raise RuntimeError("No training decisions collected.")
 
-    max_e = max(r["entities"].shape[0] for r in completed_records)
-    max_a = max(r["action_feats"].shape[0] for r in completed_records)
-    g_dim = completed_records[0]["global_obs"].shape[0]
-    e_dim = completed_records[0]["entities"].shape[1]
-    a_dim = completed_records[0]["action_feats"].shape[1]
+    # Pack into flat CSR arrays (zero padding waste).
+    entity_count = np.array([r["entities"].shape[0] for r in completed_records], dtype=np.int16)
+    action_count = np.array([r["action_feats"].shape[0] for r in completed_records], dtype=np.int16)
+    entity_offsets = np.zeros(n + 1, dtype=np.int64)
+    action_offsets = np.zeros(n + 1, dtype=np.int64)
+    np.cumsum(entity_count, out=entity_offsets[1:])
+    np.cumsum(action_count, out=action_offsets[1:])
 
-    global_obs = np.zeros((n, g_dim), dtype=np.float32)
-    entities = np.zeros((n, max_e, e_dim), dtype=np.float16)
-    entity_group = np.full((n, max_e), -1, dtype=np.int8)
-    entity_count = np.zeros(n, dtype=np.int16)
-    action_feats = np.zeros((n, max_a, a_dim), dtype=np.float16)
-    action_kind = np.full((n, max_a), -1, dtype=np.int8)
-    action_entity_idx = np.full((n, max_a), -1, dtype=np.int16)
-    action_target_hex = np.full((n, max_a), -1, dtype=np.int8)
-    action_count = np.zeros(n, dtype=np.int16)
-    teacher_action = np.zeros(n, dtype=np.int16)
-    teacher_steer = np.zeros((n, 2), dtype=np.float32)
-    placement = np.zeros(n, dtype=np.int8)
-    round_result = np.zeros(n, dtype=np.int8)
-    round_hp_delta = np.zeros(n, dtype=np.float32)
-    episode_id = np.zeros(n, dtype=np.int32)
-
-    for idx, r in enumerate(completed_records):
-        ne = r["entities"].shape[0]
-        na = r["action_feats"].shape[0]
-        global_obs[idx] = r["global_obs"]
-        entities[idx, :ne] = r["entities"].astype(np.float16)
-        entity_group[idx, :ne] = r["entity_group"].astype(np.int8)
-        entity_count[idx] = ne
-        action_feats[idx, :na] = r["action_feats"].astype(np.float16)
-        action_kind[idx, :na] = r["action_kind"].astype(np.int8)
-        action_entity_idx[idx, :na] = r["action_entity_idx"].astype(np.int16)
-        action_target_hex[idx, :na] = r["action_target_hex"].astype(np.int8)
-        action_count[idx] = na
-        teacher_action[idx] = r["teacher_action"]
-        teacher_steer[idx] = r["teacher_steer"]
-        placement[idx] = r["placement"]
-        round_result[idx] = r["round_result"]
-        round_hp_delta[idx] = r["round_hp_delta"]
-        episode_id[idx] = r["episode_id"]
+    global_obs = np.stack([r["global_obs"] for r in completed_records], axis=0).astype(np.float32)
+    entities_flat = np.concatenate([r["entities"] for r in completed_records], axis=0)
+    entity_group_flat = np.concatenate([r["entity_group"] for r in completed_records], axis=0)
+    action_feats_flat = np.concatenate([r["action_feats"] for r in completed_records], axis=0)
+    action_kind_flat = np.concatenate([r["action_kind"] for r in completed_records], axis=0)
+    action_entity_idx_flat = np.concatenate([r["action_entity_idx"] for r in completed_records], axis=0)
+    action_target_hex_flat = np.concatenate([r["action_target_hex"] for r in completed_records], axis=0)
+    teacher_action = np.array([r["teacher_action"] for r in completed_records], dtype=np.int16)
+    teacher_steer = np.stack([r["teacher_steer"] for r in completed_records], axis=0).astype(np.float32)
+    placement = np.array([r["placement"] for r in completed_records], dtype=np.int8)
+    round_result = np.array([r["round_result"] for r in completed_records], dtype=np.int8)
+    round_hp_delta = np.array([r["round_hp_delta"] for r in completed_records], dtype=np.float32)
+    episode_id = np.array([r["episode_id"] for r in completed_records], dtype=np.int32)
 
     np.savez_compressed(
         out_path,
+        format_version=np.array(2, dtype=np.int32),
         global_obs=global_obs,
-        entities=entities,
-        entity_group=entity_group,
+        entities_flat=entities_flat,
+        entity_group_flat=entity_group_flat,
+        entity_offsets=entity_offsets,
         entity_count=entity_count,
-        action_feats=action_feats,
-        action_kind=action_kind,
-        action_entity_idx=action_entity_idx,
-        action_target_hex=action_target_hex,
+        action_feats_flat=action_feats_flat,
+        action_kind_flat=action_kind_flat,
+        action_entity_idx_flat=action_entity_idx_flat,
+        action_target_hex_flat=action_target_hex_flat,
+        action_offsets=action_offsets,
         action_count=action_count,
         teacher_action=teacher_action,
         teacher_steer=teacher_steer,
@@ -221,44 +223,171 @@ def cmd_collect(args: argparse.Namespace) -> None:
         episode_id=episode_id,
     )
     size_mb = out_path.stat().st_size / (1024 * 1024)
+    avg_a = float(action_count.mean())
+    avg_e = float(entity_count.mean())
     print(
-        f"Collected {completed_games} games ({n} decisions, max_e={max_e}, max_a={max_a}) "
-        f"in {dt:.2f}s ({completed_games / dt:.2f} games/s) | "
-        f"teacher mean placement: {np.mean(placements):.2f} | saved {out_path} ({size_mb:.1f} MB)"
+        f"Collected {completed_episodes} episodes from {completed_lobbies} lobbies "
+        f"({n:,} decisions, avg_e={avg_e:.1f}, avg_a={avg_a:.1f}) in {dt:.2f}s "
+        f"({completed_episodes / dt:.2f} ep/s, {threads} threads) | "
+        f"mean placement: {np.mean(placements):.2f} | saved {out_path} ({size_mb:.1f} MB CSR)"
     )
 
 
-def _batch_slice(data: dict, indices: np.ndarray, device: torch.device) -> Dict[str, torch.Tensor]:
-    ec = data["entity_count"][indices]
-    ac = data["action_count"][indices]
+def _load_csr_dataset(path: str) -> dict:
+    """Load a v2 CSR .npz (or convert a legacy v1 dense .npz on the fly)."""
+    raw = np.load(path)
+    if "entities_flat" in raw.files:
+        return {k: raw[k] for k in raw.files if k != "format_version"}
+    # Legacy dense -> CSR conversion
+    ec = raw["entity_count"].astype(np.int16)
+    ac = raw["action_count"].astype(np.int16)
+    n = len(ec)
+    e_off = np.zeros(n + 1, dtype=np.int64)
+    a_off = np.zeros(n + 1, dtype=np.int64)
+    np.cumsum(ec, out=e_off[1:])
+    np.cumsum(ac, out=a_off[1:])
+    ent = raw["entities"]
+    eg = raw["entity_group"]
+    af = raw["action_feats"]
+    ak = raw["action_kind"]
+    ae = raw["action_entity_idx"]
+    ah = raw["action_target_hex"]
+    e_mask = np.arange(ent.shape[1])[None, :] < ec[:, None]
+    a_mask = np.arange(af.shape[1])[None, :] < ac[:, None]
+    return {
+        "global_obs": raw["global_obs"],
+        "entities_flat": ent[e_mask],
+        "entity_group_flat": eg[e_mask],
+        "entity_offsets": e_off,
+        "entity_count": ec,
+        "action_feats_flat": af[a_mask],
+        "action_kind_flat": ak[a_mask],
+        "action_entity_idx_flat": ae[a_mask],
+        "action_target_hex_flat": ah[a_mask],
+        "action_offsets": a_off,
+        "action_count": ac,
+        "teacher_action": raw["teacher_action"],
+        "teacher_steer": raw["teacher_steer"],
+        "placement": raw["placement"],
+        "round_result": raw["round_result"],
+        "round_hp_delta": raw["round_hp_delta"],
+        "episode_id": raw["episode_id"] if "episode_id" in raw.files else np.zeros(n, dtype=np.int32),
+    }
+
+
+def _load_datasets(paths: List[str]) -> dict:
+    loaded = [_load_csr_dataset(p) for p in paths]
+    if len(loaded) == 1:
+        return loaded[0]
+    ep_offset = 0
+    for d in loaded:
+        ep = d["episode_id"].astype(np.int32) + ep_offset
+        ep_offset = int(ep.max()) + 1
+        d["episode_id"] = ep
+    ec = np.concatenate([d["entity_count"] for d in loaded], axis=0)
+    ac = np.concatenate([d["action_count"] for d in loaded], axis=0)
+    e_off = np.zeros(len(ec) + 1, dtype=np.int64)
+    a_off = np.zeros(len(ac) + 1, dtype=np.int64)
+    np.cumsum(ec, out=e_off[1:])
+    np.cumsum(ac, out=a_off[1:])
+    out = {
+        "entity_count": ec,
+        "action_count": ac,
+        "entity_offsets": e_off,
+        "action_offsets": a_off,
+    }
+    for k in loaded[0]:
+        if k not in out:
+            out[k] = np.concatenate([d[k] for d in loaded], axis=0)
+    return out
+
+
+def _gather_csr_batch(data: dict, indices: np.ndarray, device: torch.device) -> Dict[str, torch.Tensor]:
+    """Pack a batch of CSR samples into dense [B, max_e, ...] and [B, max_a, ...] tensors."""
+    b = len(indices)
+    ec = data["entity_count"][indices].astype(np.int64)
+    ac = data["action_count"][indices].astype(np.int64)
     max_e = max(1, int(ec.max()))
     max_a = max(1, int(ac.max()))
+    e_dim = data["entities_flat"].shape[1]
+    a_dim = data["action_feats_flat"].shape[1]
 
-    e_mask = np.arange(max_e, dtype=np.int32)[None, :] < ec[:, None]
-    a_mask = np.arange(max_a, dtype=np.int32)[None, :] < ac[:, None]
+    e_starts = data["entity_offsets"][indices]
+    a_starts = data["action_offsets"][indices]
 
+    entities = np.zeros((b, max_e, e_dim), dtype=np.float16)
+    entity_group = np.full((b, max_e), -1, dtype=np.int8)
+    action_feats = np.zeros((b, max_a, a_dim), dtype=np.float16)
+    action_kind = np.full((b, max_a), -1, dtype=np.int8)
+    action_entity_idx = np.full((b, max_a), -1, dtype=np.int16)
+    action_target_hex = np.full((b, max_a), -1, dtype=np.int8)
+
+    ef = data["entities_flat"]
+    eg = data["entity_group_flat"]
+    af = data["action_feats_flat"]
+    ak = data["action_kind_flat"]
+    ae = data["action_entity_idx_flat"]
+    ah = data["action_target_hex_flat"]
+
+    for row in range(b):
+        ne = int(ec[row])
+        if ne > 0:
+            s = int(e_starts[row])
+            entities[row, :ne] = ef[s : s + ne]
+            entity_group[row, :ne] = eg[s : s + ne]
+        na = int(ac[row])
+        if na > 0:
+            s = int(a_starts[row])
+            action_feats[row, :na] = af[s : s + na]
+            action_kind[row, :na] = ak[s : s + na]
+            action_entity_idx[row, :na] = ae[s : s + na]
+            action_target_hex[row, :na] = ah[s : s + na]
+
+    e_mask = np.arange(max_e, dtype=np.int64)[None, :] < ec[:, None]
+    a_mask = np.arange(max_a, dtype=np.int64)[None, :] < ac[:, None]
+
+    nb = device.type == "cuda"
     return {
-        "global_obs": torch.from_numpy(data["global_obs"][indices]).to(device),
-        "entities": torch.from_numpy(data["entities"][indices, :max_e].astype(np.float32)).to(device),
-        "entity_group": torch.from_numpy(data["entity_group"][indices, :max_e].astype(np.int64)).to(device),
-        "entity_mask": torch.from_numpy(e_mask).to(device),
-        "action_feats": torch.from_numpy(data["action_feats"][indices, :max_a].astype(np.float32)).to(device),
-        "action_kind": torch.from_numpy(data["action_kind"][indices, :max_a].astype(np.int64)).to(device),
-        "action_entity_idx": torch.from_numpy(data["action_entity_idx"][indices, :max_a].astype(np.int64)).to(device),
-        "action_target_hex": torch.from_numpy(data["action_target_hex"][indices, :max_a].astype(np.int64)).to(device),
-        "action_mask": torch.from_numpy(a_mask).to(device),
-        "teacher_action": torch.from_numpy(data["teacher_action"][indices].astype(np.int64)).to(device),
-        "teacher_steer": torch.from_numpy(data["teacher_steer"][indices]).to(device),
-        "placement": torch.from_numpy((data["placement"][indices] - 1).astype(np.int64)).to(device),
-        "round_result": torch.from_numpy((data["round_result"][indices] + 1).astype(np.int64)).to(device),
-        "round_hp_delta": torch.from_numpy(data["round_hp_delta"][indices]).to(device),
+        "global_obs": torch.from_numpy(data["global_obs"][indices]).to(device, non_blocking=nb),
+        "entities": torch.from_numpy(entities).to(device=device, dtype=torch.float32, non_blocking=nb),
+        "entity_group": torch.from_numpy(entity_group).to(device=device, dtype=torch.long, non_blocking=nb),
+        "entity_mask": torch.from_numpy(e_mask).to(device, non_blocking=nb),
+        "action_feats": torch.from_numpy(action_feats).to(device=device, dtype=torch.float32, non_blocking=nb),
+        "action_kind": torch.from_numpy(action_kind).to(device=device, dtype=torch.long, non_blocking=nb),
+        "action_entity_idx": torch.from_numpy(action_entity_idx).to(device=device, dtype=torch.long, non_blocking=nb),
+        "action_target_hex": torch.from_numpy(action_target_hex).to(device=device, dtype=torch.long, non_blocking=nb),
+        "action_mask": torch.from_numpy(a_mask).to(device, non_blocking=nb),
+        "teacher_action": torch.from_numpy(data["teacher_action"][indices].astype(np.int64)).to(device, non_blocking=nb),
+        "teacher_steer": torch.from_numpy(data["teacher_steer"][indices]).to(device, non_blocking=nb),
+        "placement": torch.from_numpy((data["placement"][indices] - 1).astype(np.int64)).to(device, non_blocking=nb),
+        "round_result": torch.from_numpy((data["round_result"][indices] + 1).astype(np.int64)).to(device, non_blocking=nb),
+        "round_hp_delta": torch.from_numpy(data["round_hp_delta"][indices]).to(device, non_blocking=nb),
     }
+
+
+def _bucketed_batches(
+    indices: np.ndarray,
+    action_counts: np.ndarray,
+    batch_size: int,
+    rng: np.random.Generator,
+    shuffle: bool = True,
+) -> List[np.ndarray]:
+    if shuffle:
+        keys = action_counts[indices].astype(np.float32) + rng.uniform(-6.0, 6.0, size=len(indices))
+        ordered = indices[np.argsort(keys, kind="mergesort")]
+    else:
+        ordered = indices[np.argsort(action_counts[indices], kind="mergesort")]
+    batches = [ordered[start : start + batch_size] for start in range(0, len(ordered), batch_size)]
+    if shuffle:
+        perm = rng.permutation(len(batches))
+        batches = [batches[i] for i in perm]
+    return batches
 
 
 def _compute_bc_loss(
     model: EntityPolicy,
     batch: Dict[str, torch.Tensor],
-    hidden: torch.Tensor | None = None,
+    hidden: Optional[torch.Tensor] = None,
 ):
     out = model(
         global_obs=batch["global_obs"],
@@ -273,20 +402,19 @@ def _compute_bc_loss(
         hidden=hidden,
     )
     target_act = batch["teacher_action"]
-    target_kind = torch.gather(batch["action_kind"], 1, target_act.unsqueeze(1)).squeeze(1).clamp(0, model.cfg.num_action_kinds - 1)
+    target_kind = torch.gather(batch["action_kind"], 1, target_act.unsqueeze(1)).squeeze(1).clamp(
+        0, model.cfg.num_action_kinds - 1
+    )
 
-    # Factorized action loss: macro kind NLL + micro within-kind pointer NLL.
     kind_nll = -torch.gather(out["kind_log_probs"], 1, target_kind.unsqueeze(1)).squeeze(1).mean()
     within_nll = -torch.gather(out["within_kind_log_probs"], 1, target_act.unsqueeze(1)).squeeze(1).mean()
 
-    # Steering MSE (only where teacher selected steer kind=15)
-    is_steer = (target_kind == 15)
+    is_steer = target_kind == 15
     if is_steer.any():
         steer_loss = F.mse_loss(out["steer_mean"][is_steer], batch["teacher_steer"][is_steer])
     else:
         steer_loss = torch.zeros((), device=kind_nll.device)
 
-    # Distributional placement + auxiliary round-outcome losses
     place_loss = F.cross_entropy(out["placement_logits"], batch["placement"].clamp(0, 7))
     round_loss = F.cross_entropy(out["round_result_logits"], batch["round_result"].clamp(0, 2))
     hp_loss = F.smooth_l1_loss(out["hp_delta_pred"], batch["round_hp_delta"] / 20.0)
@@ -298,7 +426,6 @@ def _compute_bc_loss(
         pred_kind = out["kind_log_probs"].argmax(dim=-1)
         joint_acc = (pred_joint == target_act).float().mean().item()
         kind_acc = (pred_kind == target_kind).float().mean().item()
-        # Conditional within-kind accuracy on samples where multiple options exist for target_kind
         same_kind_mask = batch["action_mask"] & (batch["action_kind"] == target_kind.unsqueeze(1))
         multi_opt = same_kind_mask.sum(dim=1) > 1
         if multi_opt.any():
@@ -319,7 +446,6 @@ def _compute_bc_loss(
 
 
 def _build_chunks(ep_ids: np.ndarray, allowed_eps: set, seq_len: int) -> np.ndarray:
-    """Build contiguous [N_chunks, seq_len] index windows strictly inside single episodes."""
     chunks = []
     n = len(ep_ids)
     i = 0
@@ -334,60 +460,46 @@ def _build_chunks(ep_ids: np.ndarray, allowed_eps: set, seq_len: int) -> np.ndar
                 if end - start == seq_len:
                     chunks.append(np.arange(start, end, dtype=np.int64))
                 elif end - start >= max(2, seq_len // 2):
-                    # Back-align tail window to keep full seq_len without crossing episodes.
                     chunks.append(np.arange(end - seq_len, end, dtype=np.int64))
         i = j
     return np.asarray(chunks, dtype=np.int64)
-
-
-def _load_datasets(paths: List[str]) -> dict:
-    loaded = [{k: raw[k] for k in raw.files} for raw in (np.load(p) for p in paths)]
-    if len(loaded) == 1:
-        return loaded[0]
-    max_e = max(d["entities"].shape[1] for d in loaded)
-    max_a = max(d["action_feats"].shape[1] for d in loaded)
-    ep_offset = 0
-    for d in loaded:
-        if d["entities"].shape[1] < max_e:
-            pad = max_e - d["entities"].shape[1]
-            d["entities"] = np.pad(d["entities"], ((0, 0), (0, pad), (0, 0)))
-            d["entity_group"] = np.pad(d["entity_group"], ((0, 0), (0, pad)), constant_values=-1)
-        if d["action_feats"].shape[1] < max_a:
-            pad = max_a - d["action_feats"].shape[1]
-            d["action_feats"] = np.pad(d["action_feats"], ((0, 0), (0, pad), (0, 0)))
-            d["action_kind"] = np.pad(d["action_kind"], ((0, 0), (0, pad)), constant_values=-1)
-            d["action_entity_idx"] = np.pad(d["action_entity_idx"], ((0, 0), (0, pad)), constant_values=-1)
-            d["action_target_hex"] = np.pad(d["action_target_hex"], ((0, 0), (0, pad)), constant_values=-1)
-        ep = d["episode_id"].astype(np.int32) + ep_offset
-        ep_offset = int(ep.max()) + 1
-        d["episode_id"] = ep
-    return {k: np.concatenate([d[k] for d in loaded], axis=0) for k in loaded[0]}
 
 
 def cmd_train(args: argparse.Namespace) -> None:
     device = select_device(args.device)
     data = _load_datasets(args.data)
     n = data["global_obs"].shape[0]
-    ep_ids = data["episode_id"] if "episode_id" in data else np.zeros(n, dtype=np.int32)
+    ep_ids = data["episode_id"]
     unique_eps = np.unique(ep_ids)
 
     rng = np.random.default_rng(args.seed)
     perm_eps = rng.permutation(unique_eps)
-    val_ep_count = max(1, int(len(unique_eps) * 0.12))
+    val_ep_count = max(1, int(len(unique_eps) * 0.10))
     val_eps = set(int(e) for e in perm_eps[:val_ep_count])
     train_eps = set(int(e) for e in perm_eps[val_ep_count:])
     if not train_eps:
         train_eps = val_eps
 
     seq_len = max(1, args.seq_len)
-    train_chunks = _build_chunks(ep_ids, train_eps, seq_len)
-    val_chunks = _build_chunks(ep_ids, val_eps, seq_len)
-    chunk_bs = max(1, args.batch_size // seq_len)
+    action_counts = data["action_count"]
+    if seq_len == 1:
+        train_idx = np.where(np.isin(ep_ids, list(train_eps)))[0].astype(np.int64)
+        val_idx = np.where(np.isin(ep_ids, list(val_eps)))[0].astype(np.int64)
+        val_batches = _bucketed_batches(val_idx, action_counts, args.batch_size, rng, shuffle=False)
+        train_chunks = None
+        val_chunks = None
+        chunk_bs = args.batch_size
+    else:
+        train_chunks = _build_chunks(ep_ids, train_eps, seq_len)
+        val_chunks = _build_chunks(ep_ids, val_eps, seq_len)
+        train_idx = None
+        val_batches = None
+        chunk_bs = max(1, args.batch_size // seq_len)
 
     cfg = ModelConfig(
         global_dim=int(data["global_obs"].shape[1]),
-        entity_dim=int(data["entities"].shape[2]),
-        action_feat_dim=int(data["action_feats"].shape[2]),
+        entity_dim=int(data["entities_flat"].shape[1]),
+        action_feat_dim=int(data["action_feats_flat"].shape[1]),
         d_model=args.d_model,
         n_heads=args.n_heads,
         n_layers=args.n_layers,
@@ -398,13 +510,24 @@ def cmd_train(args: argparse.Namespace) -> None:
         init_ckpt = torch.load(args.init_checkpoint, map_location=device, weights_only=False)
         model.load_state_dict(init_ckpt["model_state"])
         print(f"Initialized weights from {args.init_checkpoint}")
+
+    # Enable bf16 autocast on CUDA by default (MPS runs faster in fp32 for masked logsumexp).
+    use_amp = (not args.no_amp) and device.type == "cuda"
+    amp_dtype = torch.bfloat16
+    raw_model = model
+    if args.compile and device.type == "cuda":
+        model = torch.compile(model)
+
+    ram_mb = sum(v.nbytes for v in data.values()) / (1024 * 1024)
+    n_train_items = len(train_idx) if seq_len == 1 else len(train_chunks)
+    n_val_items = len(val_idx) if seq_len == 1 else len(val_chunks)
     print(
-        f"Training EntityPolicy ({count_parameters(model):,} params) on {device} | "
-        f"eps={len(train_eps)}/{len(val_eps)} chunks={len(train_chunks)}/{len(val_chunks)} "
-        f"seq_len={seq_len} chunk_bs={chunk_bs} epochs={args.epochs}"
+        f"Training EntityPolicy ({count_parameters(raw_model):,} params) on {device} "
+        f"(amp={use_amp}, csr_ram={ram_mb:.0f} MB) | eps={len(train_eps)}/{len(val_eps)} "
+        f"items={n_train_items:,}/{n_val_items:,} seq_len={seq_len} bs={args.batch_size} epochs={args.epochs}"
     )
 
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    opt = torch.optim.AdamW(raw_model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs, eta_min=args.lr * 0.05)
 
     best_val_acc = -1.0
@@ -415,36 +538,57 @@ def cmd_train(args: argparse.Namespace) -> None:
     for epoch in range(1, args.epochs + 1):
         t0 = time.perf_counter()
         model.train()
-        order = rng.permutation(len(train_chunks))
         tr_metrics: Dict[str, List[float]] = {k: [] for k in ("loss", "joint_acc", "kind_acc", "cond_acc", "place_loss")}
 
-        for start in range(0, len(order), chunk_bs):
-            win = train_chunks[order[start : start + chunk_bs]]  # [B_c, T]
-            opt.zero_grad(set_to_none=True)
-            hidden = model.init_hidden(len(win), device)
-            total_loss = torch.zeros((), device=device)
-            for t in range(seq_len):
-                batch = _batch_slice(data, win[:, t], device)
-                step_loss, hidden, m = _compute_bc_loss(model, batch, hidden=hidden)
-                total_loss = total_loss + step_loss
+        if seq_len == 1:
+            train_batches = _bucketed_batches(train_idx, action_counts, args.batch_size, rng, shuffle=True)
+            for idx_arr in train_batches:
+                batch = _gather_csr_batch(data, idx_arr, device)
+                opt.zero_grad(set_to_none=True)
+                with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                    step_loss, _, m = _compute_bc_loss(model, batch, hidden=None)
+                step_loss.backward()
+                torch.nn.utils.clip_grad_norm_(raw_model.parameters(), 1.0)
+                opt.step()
                 for k in tr_metrics:
                     tr_metrics[k].append(m[k])
-            (total_loss / seq_len).backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
+        else:
+            order = rng.permutation(len(train_chunks))
+            for start in range(0, len(order), chunk_bs):
+                win = train_chunks[order[start : start + chunk_bs]]
+                opt.zero_grad(set_to_none=True)
+                hidden = raw_model.init_hidden(len(win), device)
+                total_loss = torch.zeros((), device=device)
+                with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                    for t in range(seq_len):
+                        batch = _gather_csr_batch(data, win[:, t], device)
+                        step_loss, hidden, m = _compute_bc_loss(model, batch, hidden=hidden)
+                        total_loss = total_loss + step_loss
+                        for k in tr_metrics:
+                            tr_metrics[k].append(m[k])
+                (total_loss / seq_len).backward()
+                torch.nn.utils.clip_grad_norm_(raw_model.parameters(), 1.0)
+                opt.step()
         sched.step()
 
         model.eval()
         va_metrics: Dict[str, List[float]] = {k: [] for k in ("loss", "joint_acc", "kind_acc", "cond_acc", "place_loss")}
-        with torch.no_grad():
-            for start in range(0, len(val_chunks), chunk_bs):
-                win = val_chunks[start : start + chunk_bs]
-                hidden = model.init_hidden(len(win), device)
-                for t in range(seq_len):
-                    batch = _batch_slice(data, win[:, t], device)
-                    _, hidden, m = _compute_bc_loss(model, batch, hidden=hidden)
+        with torch.no_grad(), torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+            if seq_len == 1:
+                for idx_arr in val_batches:
+                    batch = _gather_csr_batch(data, idx_arr, device)
+                    _, _, m = _compute_bc_loss(model, batch, hidden=None)
                     for k in va_metrics:
                         va_metrics[k].append(m[k])
+            else:
+                for start in range(0, len(val_chunks), chunk_bs):
+                    win = val_chunks[start : start + chunk_bs]
+                    hidden = raw_model.init_hidden(len(win), device)
+                    for t in range(seq_len):
+                        batch = _gather_csr_batch(data, win[:, t], device)
+                        _, hidden, m = _compute_bc_loss(model, batch, hidden=hidden)
+                        for k in va_metrics:
+                            va_metrics[k].append(m[k])
 
         row = {
             "epoch": epoch,
@@ -469,7 +613,7 @@ def cmd_train(args: argparse.Namespace) -> None:
             torch.save(
                 {
                     "config": cfg.to_dict(),
-                    "model_state": model.state_dict(),
+                    "model_state": raw_model.state_dict(),
                     "best_val_acc": best_val_acc,
                     "history": history,
                 },
@@ -573,7 +717,6 @@ def cmd_export_onnx(args: argparse.Namespace) -> None:
         pt_out = wrapper(*dummy)
     sess = ort.InferenceSession(str(out_path), providers=["CPUExecutionProvider"])
     ort_out = sess.run(output_names, {k: v.numpy() for k, v in zip(input_names, dummy)})
-    # Compare valid (unmasked) outputs; masked entries sit near -1e4.
     a_mask = dummy[8].numpy()
     diffs = [
         float(np.max(np.abs(pt_out[0].numpy()[a_mask] - ort_out[0][a_mask]))),
@@ -589,6 +732,7 @@ def cmd_export_onnx(args: argparse.Namespace) -> None:
 def cmd_eval(args: argparse.Namespace) -> None:
     """Evaluate a trained EntityPolicy playing a full seat end-to-end against Craft."""
     device = select_device(args.device)
+    threads = resolve_threads(args.threads, args.envs)
     ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
     cfg = ModelConfig.from_dict(ckpt["config"])
     model = EntityPolicy(cfg).to(device)
@@ -602,7 +746,7 @@ def cmd_eval(args: argparse.Namespace) -> None:
 
     with BatchEnv(
         args.envs,
-        args.threads,
+        threads,
         opponent_policy=args.opponent,
         auto_reset=True,
         record_teacher=False,
@@ -628,7 +772,6 @@ def cmd_eval(args: argparse.Namespace) -> None:
 
     dt = time.perf_counter() - t0
     p_arr = np.array(placements[: args.games], dtype=np.float32)
-    # Pairwise placement winrate vs the 7 Craft seats in the lobby: (8 - place) / 7
     winrate = float(np.mean((8.0 - p_arr) / 7.0))
     top4 = float(np.mean(p_arr <= 4))
     first = float(np.mean(p_arr == 1))
@@ -641,17 +784,19 @@ def cmd_eval(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Milestone 1: EntityPolicy BC collect/train/export/eval.")
+    parser = argparse.ArgumentParser(description="Milestone 1: EntityPolicy BC/DAgger/ONNX/Eval.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_col = sub.add_parser("collect")
-    p_col.add_argument("--games", type=int, default=256)
-    p_col.add_argument("--envs", type=int, default=16)
-    p_col.add_argument("--threads", type=int, default=8)
+    p_col.add_argument("--games", type=int, default=1000)
+    p_col.add_argument("--envs", type=int, default=32)
+    p_col.add_argument("--threads", type=int, default=0, help="0 = auto-detect CPU cores.")
     p_col.add_argument("--seed", type=int, default=200001)
     p_col.add_argument("--teacher", type=str, default="craft-v11.json")
     p_col.add_argument("--checkpoint", type=str, default=None, help="Optional policy for DAgger rollouts.")
     p_col.add_argument("--beta", type=float, default=0.0, help="DAgger teacher-action mix probability.")
+    p_col.add_argument("--stateless", action="store_true")
+    p_col.add_argument("--all-seats", action="store_true", help="Record all 8 seats per lobby (8x episodes/lobby).")
     p_col.add_argument("--device", type=str, default="auto")
     p_col.add_argument("--out", type=str, default=".full-build/m1/bc_data.npz")
 
@@ -660,13 +805,15 @@ def main() -> None:
     p_tr.add_argument("--init-checkpoint", type=str, default=None)
     p_tr.add_argument("--out", type=str, default=".full-build/m1/bc_model.pt")
     p_tr.add_argument("--epochs", type=int, default=12)
-    p_tr.add_argument("--batch-size", type=int, default=256)
-    p_tr.add_argument("--seq-len", type=int, default=16)
+    p_tr.add_argument("--batch-size", type=int, default=1024)
+    p_tr.add_argument("--seq-len", type=int, default=1)
     p_tr.add_argument("--lr", type=float, default=1e-3)
     p_tr.add_argument("--d-model", type=int, default=128)
     p_tr.add_argument("--n-heads", type=int, default=4)
     p_tr.add_argument("--n-layers", type=int, default=2)
     p_tr.add_argument("--seed", type=int, default=42)
+    p_tr.add_argument("--no-amp", action="store_true")
+    p_tr.add_argument("--compile", action="store_true", help="Use torch.compile on CUDA.")
     p_tr.add_argument("--device", type=str, default="auto")
 
     p_ox = sub.add_parser("export-onnx")
@@ -675,13 +822,13 @@ def main() -> None:
 
     p_ev = sub.add_parser("eval")
     p_ev.add_argument("--checkpoint", type=str, required=True)
-    p_ev.add_argument("--games", type=int, default=64)
-    p_ev.add_argument("--envs", type=int, default=16)
-    p_ev.add_argument("--threads", type=int, default=8)
+    p_ev.add_argument("--games", type=int, default=128)
+    p_ev.add_argument("--envs", type=int, default=32)
+    p_ev.add_argument("--threads", type=int, default=0, help="0 = auto-detect CPU cores.")
     p_ev.add_argument("--seed", type=int, default=900001)
     p_ev.add_argument("--opponent", type=str, default="craft-v11.json")
     p_ev.add_argument("--greedy", action="store_true")
-    p_ev.add_argument("--stateless", action="store_true", help="Zero GRU hidden state every step (matches --seq-len 1).")
+    p_ev.add_argument("--stateless", action="store_true")
     p_ev.add_argument("--temperature", type=float, default=1.0)
     p_ev.add_argument("--device", type=str, default="auto")
 
