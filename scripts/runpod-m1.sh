@@ -4,6 +4,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PYTHON="${PYTHON:-$(command -v python3)}"
+export OMP_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
 RAW_CORES=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
 CORES=$(( RAW_CORES > 32 ? 32 : RAW_CORES ))
 ENVS="${PAC_ENVS:-$(( CORES * 2 > 64 ? 64 : CORES * 2 ))}"

@@ -51,12 +51,18 @@ def resolve_threads(requested: int, num_envs: int) -> int:
 
 def select_device(requested: str = "auto") -> torch.device:
     if requested != "auto":
-        return torch.device(requested)
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
-        return torch.device("mps")
-    return torch.device("cpu")
+        dev = torch.device(requested)
+    elif torch.cuda.is_available():
+        dev = torch.device("cuda")
+    elif getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+        dev = torch.device("mps")
+    else:
+        dev = torch.device("cpu")
+    if dev.type == "cuda":
+        # Prevent PyTorch OpenMP from spawning 100+ threads on high-core hosts
+        # and starving Rust BatchEnv worker threads.
+        torch.set_num_threads(1)
+    return dev
 
 
 def obs_to_tensors(obs: BatchObs, device: torch.device) -> Dict[str, torch.Tensor]:
@@ -775,22 +781,43 @@ def cmd_eval(args: argparse.Namespace) -> None:
     ) as env:
         obs = env.reset(np.arange(args.seed, args.seed + args.envs, dtype=np.int64))
         hidden = model.init_hidden(args.envs, device)
-        while completed < args.games:
-            tensors = obs_to_tensors(obs, device)
-            h_in = None if args.stateless else hidden
-            act, steer, _, hidden = model.act(
-                tensors, hidden=h_in, greedy=args.greedy, temperature=args.temperature
-            )
-            obs = env.step(act.cpu().numpy().astype(np.int32), steer.cpu().numpy().astype(np.float32))
-            decisions += args.envs
-            done_mask = obs.done == 1
-            if np.any(done_mask):
-                for idx in np.where(done_mask)[0]:
-                    placements.append(int(obs.placement[idx]))
-                    hidden[idx].zero_()
-                    completed += 1
-                    if completed >= args.games:
-                        break
+        max_moves = int(getattr(args, "max_moves_per_stage", 4))
+        move_budget = np.zeros(args.envs, dtype=np.int32)
+        last_stage = obs.stage.copy()
+        env_arange = np.arange(args.envs)
+        with torch.inference_mode():
+            while completed < args.games:
+                changed = obs.stage != last_stage
+                if np.any(changed):
+                    move_budget[changed] = 0
+                    last_stage[:] = obs.stage
+                tensors = obs_to_tensors(obs, device)
+                if max_moves > 0:
+                    over = move_budget >= max_moves
+                    if np.any(over):
+                        over_t = torch.from_numpy(over).to(device)
+                        is_move = tensors["action_kind"] == 5
+                        has_other = (tensors["action_mask"] & ~is_move).any(dim=1)
+                        mask_move = over_t & has_other
+                        tensors["action_mask"] = tensors["action_mask"] & ~(mask_move.unsqueeze(1) & is_move)
+                h_in = None if args.stateless else hidden
+                act, steer, _, hidden = model.act(
+                    tensors, hidden=h_in, greedy=args.greedy, temperature=args.temperature
+                )
+                act_np = act.cpu().numpy().astype(np.int32)
+                if max_moves > 0:
+                    move_budget[obs.action_kind[env_arange, act_np] == 5] += 1
+                obs = env.step(act_np, steer.cpu().numpy().astype(np.float32))
+                decisions += args.envs
+                done_mask = obs.done == 1
+                if np.any(done_mask):
+                    for idx in np.where(done_mask)[0]:
+                        placements.append(int(obs.placement[idx]))
+                        hidden[idx].zero_()
+                        move_budget[idx] = 0
+                        completed += 1
+                        if completed >= args.games:
+                            break
 
     dt = time.perf_counter() - t0
     p_arr = np.array(placements[: args.games], dtype=np.float32)
@@ -852,6 +879,7 @@ def main() -> None:
     p_ev.add_argument("--greedy", action="store_true")
     p_ev.add_argument("--stateless", action="store_true")
     p_ev.add_argument("--temperature", type=float, default=1.0)
+    p_ev.add_argument("--max-moves-per-stage", type=int, default=4, help="Cap moves/stage to prevent 2-cycles (0=off).")
     p_ev.add_argument("--device", type=str, default="auto")
 
     args = parser.parse_args()
