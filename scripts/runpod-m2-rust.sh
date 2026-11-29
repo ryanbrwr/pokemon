@@ -37,6 +37,11 @@ COMPILE_FLAG=""
 if [ "${PAC_COMPILE:-0}" = "1" ]; then
   COMPILE_FLAG="--compile"
 fi
+STATELESS_FLAG="--stateless"
+if [ "${PAC_STATELESS:-1}" = "0" ]; then
+  STATELESS_FLAG=""
+fi
+SEQ_LEN="${PAC_SEQ_LEN:-1}"
 mkdir -p "$OUT"
 
 echo "=== Building pure-Rust rollout_net with -C target-cpu=native ==="
@@ -64,6 +69,7 @@ echo "=== RunPod Milestone 2 (Pure-Rust Actors) | threads=$THREADS (cpu quota=$Q
   --upgo-coef 0.25 \
   --ent-coef "${PAC_ENT:-0.005}" \
   --temperature 0.75 \
-  --stateless \
+  $STATELESS_FLAG \
+  --seq-len "$SEQ_LEN" \
   --eval-every 5 \
   --eval-games 128

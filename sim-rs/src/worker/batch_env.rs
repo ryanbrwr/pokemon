@@ -1458,6 +1458,8 @@ struct RlShard {
     round_hp_delta: Vec<f32>,
     move_capped: Vec<u8>,
     episode_id: Vec<i32>,
+    hidden_flat: Vec<u16>,
+    hidden_dim: usize,
     episodes: usize,
     lobbies: usize,
     placement_sum: u64,
@@ -1471,6 +1473,7 @@ impl RlShard {
         log_prob: f32,
         value: f32,
         move_capped: bool,
+        hidden_in: &[f32],
     ) {
         let n_ent = (out.entity_count.max(0) as usize).min(MAX_ENTITIES);
         let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
@@ -1501,6 +1504,12 @@ impl RlShard {
         self.round_result.push(out.round_result as i8);
         self.round_hp_delta.push(out.round_hp_delta);
         self.move_capped.push(u8::from(move_capped));
+        if !hidden_in.is_empty() {
+            self.hidden_dim = hidden_in.len();
+            for &v in hidden_in {
+                self.hidden_flat.push(f32_to_f16_bits(v));
+            }
+        }
     }
 
     fn finalize_episode(
@@ -1568,6 +1577,10 @@ impl RlShard {
         self.move_capped.extend_from_slice(&other.move_capped);
         self.episode_id
             .extend(other.episode_id.iter().map(|&id| id + ep_id_offset));
+        if other.hidden_dim > 0 {
+            self.hidden_dim = other.hidden_dim;
+            self.hidden_flat.extend_from_slice(&other.hidden_flat);
+        }
         self.episodes += other.episodes;
         self.lobbies += other.lobbies;
         self.placement_sum += other.placement_sum;
@@ -1643,10 +1656,14 @@ pub fn rollout_entity_net(
                                 last_stage[s] = out.stage;
                             }
                             let mask_move = max_moves_per_stage > 0 && move_budget[s] >= max_moves_per_stage;
+                            let mut h_prev = [0.0f32; 256];
+                            if !stateless {
+                                h_prev[..d_model].copy_from_slice(&hiddens[s]);
+                            }
                             let net_out = net.forward(&out, &mut hiddens[s], stateless, mask_move, &mut scratch);
                             let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
                             let (act, lp) = sample_action(&scratch.joint_log_probs, n_act, false, temperature, &mut rng);
-                            seat_bufs[s].append_step(&out, act as i16, lp, net_out.value, mask_move);
+                            seat_bufs[s].append_step(&out, act as i16, lp, net_out.value, mask_move, &h_prev[..d_model]);
                             if max_moves_per_stage > 0 && out.action_kind[act] == 5 {
                                 move_budget[s] += 1;
                             }
@@ -1744,6 +1761,11 @@ fn write_rl_shard_npy(
     for (name, descr, shape, bytes) in files {
         let p = out_dir.join(name);
         write_npy_bytes(&p, descr, shape, bytes)?;
+        total_bytes += std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+    }
+    if merged.hidden_dim > 0 && merged.hidden_flat.len() == n * merged.hidden_dim {
+        let p = out_dir.join("hidden.npy");
+        write_npy_bytes(&p, "<f2", &[n, merged.hidden_dim], as_le_bytes(&merged.hidden_flat))?;
         total_bytes += std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
     }
 
@@ -2012,7 +2034,7 @@ pub fn rollout_entity_net_gpu(
                             let s = (a.out.seat as usize).min(7);
                             let n_act = (a.out.action_count.max(0) as usize).min(MAX_ACTIONS);
                             let act = if n_act > 0 { r.action.min(n_act - 1) } else { 0 };
-                            a.seat_bufs[s].append_step(&a.out, act as i16, r.log_prob, r.value, mm);
+                            a.seat_bufs[s].append_step(&a.out, act as i16, r.log_prob, r.value, mm, &[]);
                             if max_moves_per_stage > 0 && a.out.action_kind[act] == 5 {
                                 a.move_budget[s] += 1;
                             }

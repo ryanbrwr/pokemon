@@ -177,7 +177,8 @@ class EntityPolicy(nn.Module):
         action_entity_idx: torch.Tensor, # [B, A] int64 (-1 for none)
         action_target_hex: torch.Tensor, # [B, A] int64 (-1 for none)
         action_mask: torch.Tensor,       # [B, A] bool
-        hidden: Optional[torch.Tensor] = None,  # [B, D]
+        hidden: Optional[torch.Tensor] = None,  # [B, D] (or [B_seq, D] when seq_len > 1)
+        seq_len: int = 1,
     ) -> Dict[str, torch.Tensor]:
         b, e, _ = entities.shape
         _, a, _ = action_feats.shape
@@ -206,9 +207,19 @@ class EntityPolicy(nn.Module):
 
         # 3. Recurrent core
         core_in = self.core_in(torch.cat([g_emb, ent_mean, ent_max], dim=-1))
-        if hidden is None:
-            hidden = self.init_hidden(b, global_obs.device)
-        next_hidden = self.gru(core_in, hidden)
+        if seq_len > 1:
+            n_seq = b // seq_len
+            core_seq = core_in.view(n_seq, seq_len, d)
+            h_cur = self.init_hidden(n_seq, global_obs.device).to(core_in.dtype) if hidden is None else hidden.to(core_in.dtype)
+            hs = []
+            for t in range(seq_len):
+                h_cur = self.gru(core_seq[:, t], h_cur)
+                hs.append(h_cur)
+            next_hidden = torch.stack(hs, dim=1).reshape(b, d)
+        else:
+            if hidden is None:
+                hidden = self.init_hidden(b, global_obs.device)
+            next_hidden = self.gru(core_in, hidden)
         h = self.core_norm(next_hidden)  # [B, D]
 
         # 4a. Action Kind logits (masked to legal kinds)

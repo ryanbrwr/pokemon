@@ -59,8 +59,44 @@ def load_rl_shard_to_device(shard_dir: Path, device: torch.device) -> Dict[str, 
     out: Dict[str, torch.Tensor] = {}
     for k in ROW_KEYS + FLAT_KEYS:
         out[k] = torch.from_numpy(np.load(shard_dir / f"{k}.npy")).to(device)
+    hidden_p = shard_dir / "hidden.npy"
+    if hidden_p.exists():
+        out["hidden"] = torch.from_numpy(np.load(hidden_p)).to(device)
     out["advantages"] = out["advantages"].float()
     out["action_count_np"] = np.load(shard_dir / "action_count.npy")
+    out["episode_id_np"] = np.load(shard_dir / "episode_id.npy")
+    return out
+
+
+def _sequence_batches(
+    episode_ids: np.ndarray,
+    seq_len: int,
+    batch_size: int,
+    rng: np.random.Generator,
+) -> List[tuple[np.ndarray, np.ndarray]]:
+    """Build shuffled minibatches of contiguous `seq_len`-step chunks within episodes."""
+    n = len(episode_ids)
+    starts: List[int] = []
+    # Walk episode spans so every chunk stays strictly within one episode.
+    boundaries = np.flatnonzero(episode_ids[1:] != episode_ids[:-1]) + 1
+    ep_starts = np.concatenate(([0], boundaries))
+    ep_ends = np.concatenate((boundaries, [n]))
+    for s, e in zip(ep_starts, ep_ends):
+        pos = int(s)
+        while pos + seq_len <= int(e):
+            starts.append(pos)
+            pos += seq_len
+    if not starts:
+        return []
+    starts_arr = np.asarray(starts, dtype=np.int64)
+    rng.shuffle(starts_arr)
+    batch_seqs = max(1, batch_size // seq_len)
+    offsets = np.arange(seq_len, dtype=np.int64)[None, :]
+    out: List[tuple[np.ndarray, np.ndarray]] = []
+    for i in range(0, len(starts_arr), batch_seqs):
+        init_idx = starts_arr[i : i + batch_seqs]
+        flat_idx = (init_idx[:, None] + offsets).reshape(-1)
+        out.append((flat_idx, init_idx))
     return out
 
 
@@ -344,11 +380,17 @@ def ppo_update(
     for shard in shards:
         ac = shard["action_count_np"]
         all_idx = np.arange(len(ac), dtype=np.int64)
+        use_seq = args.seq_len > 1 and "hidden" in shard
+        target_bs = (args.batch_size // args.seq_len) * args.seq_len if use_seq else args.batch_size
         for _ in range(args.ppo_epochs):
-            for mb_idx in _bucketed_batches(all_idx, ac, args.batch_size, rng, shuffle=True):
+            if use_seq:
+                batch_iter = _sequence_batches(shard["episode_id_np"], args.seq_len, args.batch_size, rng)
+            else:
+                batch_iter = [(b, None) for b in _bucketed_batches(all_idx, ac, args.batch_size, rng, shuffle=True)]
+            for mb_idx, init_idx in batch_iter:
                 if len(mb_idx) < 16:
                     continue
-                use_c = compiled_model is not None and len(mb_idx) == args.batch_size
+                use_c = compiled_model is not None and len(mb_idx) == target_bs
                 mb = gather_rl_csr_batch(shard, torch.from_numpy(mb_idx).to(device), bucket_shapes=use_c)
                 inputs = {k: mb[k] for k in (
                     "global_obs", "entities", "entity_group", "entity_mask", "action_feats",
@@ -358,8 +400,13 @@ def ppo_update(
                 fn_mod = compiled_model if use_c else model
                 with torch.no_grad(), torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                     ref_jlp = fn_ref(**inputs, hidden=None)["joint_log_probs"].float()
+                init_h = (
+                    shard["hidden"][torch.from_numpy(init_idx).to(device)].float()
+                    if init_idx is not None
+                    else None
+                )
                 with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                    out = fn_mod(**inputs, hidden=None)
+                    out = fn_mod(**inputs, hidden=init_h, seq_len=args.seq_len if use_seq else 1)
                     jlp = out["joint_log_probs"].float()
                     new_lp = torch.gather(jlp, 1, mb["action"].unsqueeze(1)).squeeze(1)
                     ratio = torch.exp((new_lp - mb["old_log_prob"]).clamp(-5.0, 5.0))
@@ -432,6 +479,7 @@ def main() -> None:
     parser.add_argument("--temperature", type=float, default=0.75)
     parser.add_argument("--max-moves-per-stage", type=int, default=4)
     parser.add_argument("--stateless", action="store_true")
+    parser.add_argument("--seq-len", type=int, default=1, help="Truncated BPTT sequence length for recurrent GRU training (use >1 without --stateless).")
     parser.add_argument("--eval-every", type=int, default=5)
     parser.add_argument("--eval-games", type=int, default=128)
     parser.add_argument("--seed", type=int, default=800001)
