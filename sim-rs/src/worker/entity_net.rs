@@ -42,6 +42,39 @@ impl Linear {
             out[o] = acc;
         }
     }
+
+    /// Batched `Y[m, out_dim] = X[m, in_dim] @ W[out_dim, in_dim]^T + b` via SIMD SGEMM.
+    #[inline]
+    fn forward_batch(&self, x: &[f32], m: usize, out: &mut [f32]) {
+        if m == 0 {
+            return;
+        }
+        unsafe {
+            matrixmultiply::sgemm(
+                m,
+                self.in_dim,
+                self.out_dim,
+                1.0,
+                x.as_ptr(),
+                self.in_dim as isize,
+                1,
+                self.w.as_ptr(),
+                1,
+                self.in_dim as isize,
+                0.0,
+                out.as_mut_ptr(),
+                self.out_dim as isize,
+                1,
+            );
+        }
+        let od = self.out_dim;
+        for row in 0..m {
+            let dst = &mut out[row * od..(row + 1) * od];
+            for o in 0..od {
+                dst[o] += self.b[o];
+            }
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -209,6 +242,7 @@ pub struct NetScratch {
     pub scores: Vec<f32>,
     pub ffn_mid: Vec<f32>,
     pub ffn_out: Vec<f32>,
+    pub af_emb: Vec<f32>,
     pub opt_in: Vec<f32>,
     pub opt_mid: Vec<f32>,
     pub opt_key: Vec<f32>,
@@ -224,11 +258,12 @@ impl NetScratch {
             qkv: vec![0.0; MAX_ENTITIES * 3 * d],
             attn_out: vec![0.0; MAX_ENTITIES * d],
             scores: vec![0.0; MAX_ENTITIES],
-            ffn_mid: vec![0.0; d * 2],
-            ffn_out: vec![0.0; d],
-            opt_in: vec![0.0; d * 4],
-            opt_mid: vec![0.0; d],
-            opt_key: vec![0.0; d],
+            ffn_mid: vec![0.0; MAX_ENTITIES * d * 2],
+            ffn_out: vec![0.0; MAX_ENTITIES * d],
+            af_emb: vec![0.0; MAX_ACTIONS * d],
+            opt_in: vec![0.0; MAX_ACTIONS * d * 4],
+            opt_mid: vec![0.0; MAX_ACTIONS * d],
+            opt_key: vec![0.0; MAX_ACTIONS * d],
             option_logits: vec![0.0; MAX_ACTIONS],
             joint_log_probs: vec![0.0; MAX_ACTIONS],
         }
@@ -379,33 +414,34 @@ impl EntityNet {
         self.global_4.forward_inplace(&mut g_emb[..d]);
         gelu_inplace(&mut g_emb[..d]);
 
-        // 2. Entity encoder + Transformer
-        for i in 0..n_ent {
-            let src = &slot.entities[i * ENTITY_DIM..(i + 1) * ENTITY_DIM];
-            let dst = &mut scratch.ent[i * d..(i + 1) * d];
-            self.entity_0.forward(src, dst);
-            self.entity_1.forward_inplace(dst);
-            gelu_inplace(dst);
-            let grp = slot.entity_group[i].clamp(0, (NUM_ENTITY_GROUPS - 1) as i32) as usize;
-            let ge = self.group_emb.row(grp);
-            for j in 0..d {
-                dst[j] += ge[j];
-            }
-        }
-
+        // 2. Entity encoder + Transformer (batched SIMD SGEMM)
         if n_ent > 0 {
+            self.entity_0
+                .forward_batch(&slot.entities[..n_ent * ENTITY_DIM], n_ent, &mut scratch.ent[..n_ent * d]);
+            for i in 0..n_ent {
+                let dst = &mut scratch.ent[i * d..(i + 1) * d];
+                self.entity_1.forward_inplace(dst);
+                gelu_inplace(dst);
+                let grp = slot.entity_group[i].clamp(0, (NUM_ENTITY_GROUPS - 1) as i32) as usize;
+                let ge = self.group_emb.row(grp);
+                for j in 0..d {
+                    dst[j] += ge[j];
+                }
+            }
+
             for blk in &self.blocks {
-                // Pre-LN + QKV projection
+                // Pre-LN + batched QKV projection
                 for i in 0..n_ent {
                     blk.norm1.forward(
                         &scratch.ent[i * d..(i + 1) * d],
                         &mut scratch.ent_norm[i * d..(i + 1) * d],
                     );
-                    blk.qkv.forward(
-                        &scratch.ent_norm[i * d..(i + 1) * d],
-                        &mut scratch.qkv[i * 3 * d..(i + 1) * 3 * d],
-                    );
                 }
+                blk.qkv.forward_batch(
+                    &scratch.ent_norm[..n_ent * d],
+                    n_ent,
+                    &mut scratch.qkv[..n_ent * 3 * d],
+                );
                 // Multi-head self-attention
                 let scale = 1.0f32 / (blk.head_dim as f32).sqrt();
                 let hd = blk.head_dim;
@@ -446,26 +482,34 @@ impl EntityNet {
                         }
                     }
                 }
-                // Output proj + residual + Pre-LN FFN
+                // Batched output proj + residual + Pre-LN + batched FFN
+                blk.proj.forward_batch(
+                    &scratch.attn_out[..n_ent * d],
+                    n_ent,
+                    &mut scratch.ffn_out[..n_ent * d],
+                );
+                for i in 0..n_ent * d {
+                    scratch.ent[i] += scratch.ffn_out[i];
+                }
                 for i in 0..n_ent {
-                    blk.proj.forward(
-                        &scratch.attn_out[i * d..(i + 1) * d],
-                        &mut scratch.ffn_out[..d],
+                    blk.norm2.forward(
+                        &scratch.ent[i * d..(i + 1) * d],
+                        &mut scratch.ent_norm[i * d..(i + 1) * d],
                     );
-                    let e_i = &mut scratch.ent[i * d..(i + 1) * d];
-                    for j in 0..d {
-                        e_i[j] += scratch.ffn_out[j];
-                    }
-                    blk.norm2.forward(e_i, &mut scratch.ent_norm[i * d..(i + 1) * d]);
-                    blk.ffn0.forward(
-                        &scratch.ent_norm[i * d..(i + 1) * d],
-                        &mut scratch.ffn_mid[..d * 2],
-                    );
-                    gelu_inplace(&mut scratch.ffn_mid[..d * 2]);
-                    blk.ffn3.forward(&scratch.ffn_mid[..d * 2], &mut scratch.ffn_out[..d]);
-                    for j in 0..d {
-                        e_i[j] += scratch.ffn_out[j];
-                    }
+                }
+                blk.ffn0.forward_batch(
+                    &scratch.ent_norm[..n_ent * d],
+                    n_ent,
+                    &mut scratch.ffn_mid[..n_ent * d * 2],
+                );
+                gelu_inplace(&mut scratch.ffn_mid[..n_ent * d * 2]);
+                blk.ffn3.forward_batch(
+                    &scratch.ffn_mid[..n_ent * d * 2],
+                    n_ent,
+                    &mut scratch.ffn_out[..n_ent * d],
+                );
+                for i in 0..n_ent * d {
+                    scratch.ent[i] += scratch.ffn_out[i];
                 }
             }
             for i in 0..n_ent {
@@ -553,69 +597,85 @@ impl EntityNet {
             kind_log_probs[k] = kind_logits[k] - lse_kl;
         }
 
-        // 4b. Option / pointer logits
+        // 4b. Option / pointer logits (batched SIMD SGEMM across all n_act options)
         let mut q = [0.0f32; 256];
         self.option_query.forward(&h[..d], &mut q[..d]);
         let inv_sqrt_d = 1.0f32 / (d as f32).sqrt();
 
         let mut per_kind_max = [f32::NEG_INFINITY; 32];
-        for a in 0..n_act {
-            let k_raw = slot.action_kind[a];
-            if suppress_move && k_raw == 5 {
-                scratch.option_logits[a] = -1e4;
-                continue;
-            }
-            let k = k_raw.clamp(0, (k_n - 1) as i32) as usize;
-            let k_emb = self.kind_emb.row(k);
-            let mut af_emb = [0.0f32; 256];
-            self.action_feat_0.forward(
-                &slot.action_feats[a * ACTION_FEAT_DIM..(a + 1) * ACTION_FEAT_DIM],
-                &mut af_emb[..d],
+        if n_act > 0 {
+            self.action_feat_0.forward_batch(
+                &slot.action_feats[..n_act * ACTION_FEAT_DIM],
+                n_act,
+                &mut scratch.af_emb[..n_act * d],
             );
-            self.action_feat_1.forward_inplace(&mut af_emb[..d]);
-            gelu_inplace(&mut af_emb[..d]);
+            for a in 0..n_act {
+                let af = &mut scratch.af_emb[a * d..(a + 1) * d];
+                self.action_feat_1.forward_inplace(af);
+                gelu_inplace(af);
 
-            scratch.opt_in[..d].copy_from_slice(k_emb);
-            scratch.opt_in[d..2 * d].copy_from_slice(&af_emb[..d]);
+                let dst = &mut scratch.opt_in[a * 4 * d..(a + 1) * 4 * d];
+                let k = slot.action_kind[a].clamp(0, (k_n - 1) as i32) as usize;
+                dst[..d].copy_from_slice(self.kind_emb.row(k));
+                dst[d..2 * d].copy_from_slice(af);
 
-            let e_idx = slot.action_entity_idx[a];
-            if e_idx >= 0 && (e_idx as usize) < n_ent {
-                let ei = e_idx as usize;
-                scratch.opt_in[2 * d..3 * d]
-                    .copy_from_slice(&scratch.ent[ei * d..(ei + 1) * d]);
-            } else {
-                for v in &mut scratch.opt_in[2 * d..3 * d] {
-                    *v = 0.0;
+                let e_idx = slot.action_entity_idx[a];
+                if e_idx >= 0 && (e_idx as usize) < n_ent {
+                    let ei = e_idx as usize;
+                    dst[2 * d..3 * d].copy_from_slice(&scratch.ent[ei * d..(ei + 1) * d]);
+                } else {
+                    for v in &mut dst[2 * d..3 * d] {
+                        *v = 0.0;
+                    }
+                }
+
+                let h_idx = slot.action_target_hex[a];
+                if h_idx >= 0 && (h_idx as usize) < NUM_HEXES {
+                    dst[3 * d..4 * d].copy_from_slice(self.hex_emb.row(h_idx as usize));
+                } else {
+                    for v in &mut dst[3 * d..4 * d] {
+                        *v = 0.0;
+                    }
                 }
             }
 
-            let h_idx = slot.action_target_hex[a];
-            if h_idx >= 0 && (h_idx as usize) < NUM_HEXES {
-                scratch.opt_in[3 * d..4 * d]
-                    .copy_from_slice(self.hex_emb.row(h_idx as usize));
-            } else {
-                for v in &mut scratch.opt_in[3 * d..4 * d] {
-                    *v = 0.0;
+            self.option_key_0.forward_batch(
+                &scratch.opt_in[..n_act * 4 * d],
+                n_act,
+                &mut scratch.opt_mid[..n_act * d],
+            );
+            for a in 0..n_act {
+                let mid = &mut scratch.opt_mid[a * d..(a + 1) * d];
+                self.option_key_1.forward_inplace(mid);
+                gelu_inplace(mid);
+            }
+            self.option_key_3.forward_batch(
+                &scratch.opt_mid[..n_act * d],
+                n_act,
+                &mut scratch.opt_key[..n_act * d],
+            );
+
+            let bias_w = &self.option_bias.w[..d];
+            let bias_b = self.option_bias.b[0];
+            for a in 0..n_act {
+                let k_raw = slot.action_kind[a];
+                if suppress_move && k_raw == 5 {
+                    scratch.option_logits[a] = -1e4;
+                    continue;
                 }
-            }
-
-            self.option_key_0
-                .forward(&scratch.opt_in[..4 * d], &mut scratch.opt_mid[..d]);
-            self.option_key_1.forward_inplace(&mut scratch.opt_mid[..d]);
-            gelu_inplace(&mut scratch.opt_mid[..d]);
-            self.option_key_3
-                .forward(&scratch.opt_mid[..d], &mut scratch.opt_key[..d]);
-
-            let mut dot = 0.0f32;
-            for j in 0..d {
-                dot += q[j] * scratch.opt_key[j];
-            }
-            let mut bias = [0.0f32; 1];
-            self.option_bias.forward(&scratch.opt_key[..d], &mut bias);
-            let logit = dot * inv_sqrt_d + bias[0];
-            scratch.option_logits[a] = logit;
-            if logit > per_kind_max[k] {
-                per_kind_max[k] = logit;
+                let k = k_raw.clamp(0, (k_n - 1) as i32) as usize;
+                let key = &scratch.opt_key[a * d..(a + 1) * d];
+                let mut dot = 0.0f32;
+                let mut b_acc = bias_b;
+                for j in 0..d {
+                    dot += q[j] * key[j];
+                    b_acc += bias_w[j] * key[j];
+                }
+                let logit = dot * inv_sqrt_d + b_acc;
+                scratch.option_logits[a] = logit;
+                if logit > per_kind_max[k] {
+                    per_kind_max[k] = logit;
+                }
             }
         }
 

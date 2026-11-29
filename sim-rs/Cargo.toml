@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 libc = "0.2"
+matrixmultiply = "0.3"
 mimalloc = { version = "=0.1.43", default-features = false }
 flate2 = "1.0.35"
 ryu-js = "1.0"
