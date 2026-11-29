@@ -56,11 +56,13 @@ echo "=== RunPod Milestone 2 (Pure-Rust Actors) | threads=$THREADS (cpu quota=$Q
   --threads "$THREADS" \
   --ppo-epochs "${PAC_EPOCHS:-2}" \
   --batch-size "${PAC_BATCH:-1024}" \
-  --lr 6e-5 \
-  --kl-start 0.12 \
-  --kl-end 0.015 \
+  --lr "${PAC_LR:-1.5e-4}" \
+  --kl-start "${PAC_KL_START:-0.03}" \
+  --kl-end "${PAC_KL_END:-0.0}" \
+  --shape-start "${PAC_SHAPE_START:-0.25}" \
+  --shape-end "${PAC_SHAPE_END:-0.0}" \
   --upgo-coef 0.25 \
-  --ent-coef 0.002 \
+  --ent-coef "${PAC_ENT:-0.005}" \
   --temperature 0.75 \
   --stateless \
   --eval-every 5 \

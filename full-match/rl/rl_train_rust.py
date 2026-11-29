@@ -59,10 +59,18 @@ def load_rl_shard_to_device(shard_dir: Path, device: torch.device) -> Dict[str, 
     out: Dict[str, torch.Tensor] = {}
     for k in ROW_KEYS + FLAT_KEYS:
         out[k] = torch.from_numpy(np.load(shard_dir / f"{k}.npy")).to(device)
-    adv = out["advantages"].float()
-    out["advantages"] = (adv - adv.mean()) / (adv.std(unbiased=False) + 1e-8)
+    out["advantages"] = out["advantages"].float()
     out["action_count_np"] = np.load(shard_dir / "action_count.npy")
     return out
+
+
+def normalize_advantages_jointly(shards: List[Dict[str, torch.Tensor]]) -> None:
+    """Normalize advantages across all shards together so craft and self-play share one scale."""
+    all_adv = torch.cat([s["advantages"] for s in shards], dim=0)
+    mean = all_adv.mean()
+    std = all_adv.std(unbiased=False) + 1e-8
+    for s in shards:
+        s["advantages"] = (s["advantages"] - mean) / std
 
 
 def _csr_rows(
@@ -416,9 +424,11 @@ def main() -> None:
     parser.add_argument("--clip-eps", type=float, default=0.15)
     parser.add_argument("--upgo-coef", type=float, default=0.25)
     parser.add_argument("--vf-coef", type=float, default=0.5)
-    parser.add_argument("--ent-coef", type=float, default=0.002)
-    parser.add_argument("--kl-start", type=float, default=0.12)
-    parser.add_argument("--kl-end", type=float, default=0.015)
+    parser.add_argument("--ent-coef", type=float, default=0.005)
+    parser.add_argument("--kl-start", type=float, default=0.03)
+    parser.add_argument("--kl-end", type=float, default=0.0)
+    parser.add_argument("--shape-start", type=float, default=0.25)
+    parser.add_argument("--shape-end", type=float, default=0.0)
     parser.add_argument("--temperature", type=float, default=0.75)
     parser.add_argument("--max-moves-per-stage", type=int, default=4)
     parser.add_argument("--stateless", action="store_true")
@@ -499,7 +509,9 @@ def main() -> None:
 
     def schedule(update: int) -> tuple[float, float]:
         frac = (update - 1) / max(1, args.updates - 1)
-        return args.kl_start + (args.kl_end - args.kl_start) * frac, max(0.05, 1.0 - 0.95 * frac)
+        kl = args.kl_start + (args.kl_end - args.kl_start) * frac
+        shp = args.shape_start + (args.shape_end - args.shape_start) * frac
+        return kl, shp
 
     def sync_actor_weights(slot_name: str) -> Optional[Path]:
         if gpu_pool is not None:
@@ -569,6 +581,7 @@ def main() -> None:
             roll = pending.result()
             t_wait = time.perf_counter() - t_w0
             shards = [load_rl_shard_to_device(d, device) for d in roll["dirs"]]
+            normalize_advantages_jointly(shards)
             for d in roll["dirs"]:
                 shutil.rmtree(d, ignore_errors=True)
             step_decisions = sum(int(s["action"].shape[0]) for s in shards)
