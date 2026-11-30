@@ -40,7 +40,7 @@ pub const ENTITY_DIM: usize = RICH_UNIT;
 /// Maximum legal actions exposed per decision.
 pub const MAX_ACTIONS: usize = 384;
 /// Continuous features per legal action (24 details + 16 entity deltas).
-pub const ACTION_FEAT_DIM: usize = 40;
+pub const ACTION_FEAT_DIM: usize = 48;
 /// Number of native action kinds (`training::KINDS`).
 pub const NUM_ACTION_KINDS: usize = KINDS.len();
 
@@ -754,6 +754,41 @@ impl EnvSlot {
         } else {
             action_features(&self.g, self.seat, &self.pending_actions, true, true, false, false)?
         };
+        // Precompute macro/econ context once per decision for explicit action_feats[40..48].
+        let family_of = |name: Pkm| -> Pkm {
+            crate::game::data::game_data()
+                .pokemons
+                .get(name.as_str())
+                .and_then(|d| d.family.as_deref())
+                .and_then(Pkm::parse)
+                .unwrap_or(name)
+        };
+        let gold_now = p.money;
+        let free_rolls_now = p.shop_free_rolls;
+        let exp_now = p.experience;
+        let exp_needed_now = ps.experience_manager.exp_needed.max(1.0);
+        let shop_snapshot: Vec<Pkm> = ps.shop.clone();
+        let special_rule = self.g.state.special_game_rule;
+        let interest_before = (gold_now / 10.0).floor().clamp(0.0, 5.0);
+        let bench_free_norm = ((8.0 - bench_ids.len() as f64) / 8.0).clamp(-1.0, 1.0) as f32;
+        let mut owned_copies: HashMap<Pkm, u32> = HashMap::new();
+        let mut unit_sell_refund: HashMap<String, f64> = HashMap::new();
+        for &pid in field_ids.iter().chain(bench_ids.iter()) {
+            let u = &self.g.world[pid];
+            let fam = family_of(u.name);
+            let copies = if u.stars >= 3.0 {
+                9
+            } else if u.stars >= 2.0 {
+                3
+            } else {
+                1
+            };
+            *owned_copies.entry(fam).or_insert(0) += copies;
+            let base_cost = crate::game::shop::get_buy_price(&self.g, u.name, special_rule);
+            let est_refund = (base_cost * copies as f64).max(1.0);
+            unit_sell_refund.insert(u.id.clone(), est_refund);
+        }
+
         let n_actions = self.pending_actions.len().min(MAX_ACTIONS);
         out.action_count = n_actions as i32;
         for (i, (act, opt)) in self.pending_actions.iter().zip(opts.iter()).take(n_actions).enumerate() {
@@ -765,6 +800,49 @@ impl EnvSlot {
             for (j, &v) in opt.entities.iter().take(16).enumerate() {
                 out.action_feats[dst + 24 + j] = f32_bounded(v);
             }
+            let (gold_after, completes_upgrade, levels_up_on_xp) = match act {
+                Action::Buy(slot) => {
+                    let name = shop_snapshot.get(*slot).copied().unwrap_or(Pkm::DEFAULT);
+                    let cost = crate::game::shop::get_buy_price(&self.g, name, special_rule);
+                    let fam = family_of(name);
+                    let c = owned_copies.get(&fam).copied().unwrap_or(0) + 1;
+                    let upg = if c == 3 || c == 6 || c >= 9 {
+                        1.0f32
+                    } else if c == 2 || c == 5 || c == 8 {
+                        0.5f32
+                    } else {
+                        0.0f32
+                    };
+                    ((gold_now - cost).max(0.0), upg, 0.0f32)
+                }
+                Action::Sell(id) => {
+                    let refund = unit_sell_refund.get(id.as_ref()).copied().unwrap_or(1.0);
+                    (gold_now + refund, 0.0f32, 0.0f32)
+                }
+                Action::Reroll => {
+                    let cost = if free_rolls_now > 0.0 { 0.0 } else { 2.0 };
+                    ((gold_now - cost).max(0.0), 0.0f32, 0.0f32)
+                }
+                Action::Xp => {
+                    let cost = 4.0;
+                    let lvl_up = if exp_now + 4.0 >= exp_needed_now {
+                        1.0f32
+                    } else {
+                        ((exp_now + 4.0) / exp_needed_now * 0.5).clamp(0.0, 0.5) as f32
+                    };
+                    ((gold_now - cost).max(0.0), 0.0f32, lvl_up)
+                }
+                _ => (gold_now, 0.0f32, 0.0f32),
+            };
+            let interest_after = (gold_after / 10.0).floor().clamp(0.0, 5.0);
+            out.action_feats[dst + 40] = f32_bounded((gold_after / 50.0).clamp(0.0, 2.0));
+            out.action_feats[dst + 41] = (interest_before / 5.0) as f32;
+            out.action_feats[dst + 42] = (interest_after / 5.0) as f32;
+            out.action_feats[dst + 43] = ((interest_after - interest_before) as f32).clamp(-2.0, 2.0);
+            out.action_feats[dst + 44] = ((gold_after.max(0.0) % 10.0) / 10.0) as f32;
+            out.action_feats[dst + 45] = completes_upgrade;
+            out.action_feats[dst + 46] = levels_up_on_xp;
+            out.action_feats[dst + 47] = bench_free_norm;
             let (e_idx, hex) = match act {
                 Action::Buy(slot) | Action::Remove(slot) => {
                     (shop_slot_to_entity.get(slot).copied().unwrap_or(-1), -1)
