@@ -273,6 +273,116 @@ pub fn craft_choice_full(
     craft_choice_with(g, s, menu, craft, plan, true)
 }
 
+fn probe_run<F: FnOnce(&mut Game)>(
+    g: &mut Game,
+    s: Seat,
+    menu: &[Value],
+    include_moves: bool,
+    f: F,
+) -> Option<usize> {
+    let stage = g.state.stage_level as i32;
+    PROBE.with(|p| {
+        p.replace(Some(Probe {
+            game: g as *const Game as usize,
+            seat: s,
+            menu: menu.to_vec(),
+            include_moves,
+            found: None,
+        }))
+    });
+    let world = std::mem::replace(&mut g.world.rng, crate::js::Rng::new(stage ^ 0x0da9));
+    seeded(g, stage, f);
+    g.world.rng = world;
+    PROBE.with(|p| p.take()).and_then(|p| p.found)
+}
+
+/// Full `prepare` teacher matching `lobby.rs::prepare`:
+/// phase 0 = `play_prep`, phase 1 = `improve_formation_with`, phase 2 = `combat_lineup`,
+/// phase 3 = `improve_carry_transition`, phase 4 = done (`Advance`).
+pub fn craft_choice_stage(
+    g: &mut Game,
+    s: Seat,
+    menu: &[Value],
+    craft: &Policy,
+    plan: &mut Plan,
+    phase: &mut u8,
+) -> Option<usize> {
+    let stage = g.state.stage_level;
+    let neutral = crate::game::pve::pve_stage(g, stage).is_some();
+
+    if *phase == 0 {
+        if let Some(idx) = probe_run(g, s, menu, true, |g| {
+            let _ = policy::play_prep(g, s, plan, craft);
+        }) {
+            return Some(idx);
+        }
+        *phase = 1;
+    }
+
+    if *phase == 1 {
+        let found = if craft.pve_tactics != 0. && neutral {
+            probe_run(g, s, menu, true, |g| {
+                let _ = policy::prepare_neutral_encounter(g, s);
+            })
+        } else if craft.formation_trials < 2. && (!neutral || craft.formation_trials == 0.) {
+            probe_run(g, s, menu, true, |g| {
+                policy::improve_formation_with(g, s, craft.search_depth as u32, false);
+            })
+        } else {
+            None
+        };
+        if let Some(idx) = found {
+            return Some(idx);
+        }
+        *phase = 2;
+    }
+
+    if *phase == 2 {
+        if stage >= 13. && craft.combat_lineup != 0. {
+            let mode = craft.combat_lineup as u32;
+            let found = probe_run(g, s, menu, true, |g| {
+                let scouts = policy::freeze_lineup_scouts(g);
+                let forecast = if craft.combat_lineup >= 2. {
+                    let alive = (0..g.seats())
+                        .filter(|&i| g.state.players[i].alive)
+                        .collect::<Vec<_>>();
+                    policy::forecast_opponents(g, &alive)
+                } else {
+                    vec![vec![]; g.seats()]
+                };
+                if let Some(lp) =
+                    policy::plan_combat_lineup_with(g, s, &scouts, mode, &forecast[s], false, false)
+                {
+                    policy::apply_combat_lineup(g, s, &lp, 1);
+                }
+            });
+            if let Some(idx) = found {
+                return Some(idx);
+            }
+        }
+        *phase = 3;
+    }
+
+    if *phase == 3 {
+        if !neutral && stage >= 17. && craft.carry_transition != 0. {
+            let found = probe_run(g, s, menu, true, |g| {
+                let scouts = policy::freeze_lineup_scouts(g);
+                let alive = (0..g.seats())
+                    .filter(|&i| g.state.players[i].alive)
+                    .collect::<Vec<_>>();
+                let forecast = policy::forecast_opponents(g, &alive);
+                policy::improve_carry_transition(g, s, &scouts, &forecast[s]);
+            });
+            if let Some(idx) = found {
+                return Some(idx);
+            }
+        }
+        *phase = 4;
+    }
+
+    None
+}
+
 /// Per-seat DAgger state: Craft labels the learner's states, and with probability `beta` per turn
 /// Craft's choice is also the one played.
 #[derive(Clone)]

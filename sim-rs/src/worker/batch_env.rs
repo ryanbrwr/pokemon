@@ -20,7 +20,7 @@ use crate::{
     worker::{
         actions::{Action, ActionView, legal_action_list},
         actors::{Actors, perform},
-        control::craft_choice_full,
+        control::craft_choice_stage,
         features::action_features,
         lobby::{deal, drive, prepare, steer},
         observation::observation,
@@ -188,6 +188,7 @@ struct EnvSlot {
     seed: i64,
     seat: Seat,
     opponent_policy: Policy,
+    teacher_policy: Policy,
     auto_reset: bool,
     record_teacher: bool,
     all_seats: bool,
@@ -210,10 +211,25 @@ struct EnvSlot {
     anti_loop_stage: [i32; 8],
     stage_lock_count: [u8; 8],
     stage_visited_pos: [std::collections::HashSet<(String, i32, i32)>; 8],
+    teacher_stage_id: [i32; 8],
+    teacher_stage_phase: [u8; 8],
+    teacher_phase_steps: [u8; 8],
+    teacher_route: [Option<Plan>; 8],
+    pending_scripted_after: Vec<Seat>,
 }
 
 impl EnvSlot {
     fn new(opponent_policy: Policy, auto_reset: bool, record_teacher: bool, all_seats: bool) -> Self {
+        Self::new_with_teacher(opponent_policy.clone(), opponent_policy, auto_reset, record_teacher, all_seats)
+    }
+
+    fn new_with_teacher(
+        opponent_policy: Policy,
+        teacher_policy: Policy,
+        auto_reset: bool,
+        record_teacher: bool,
+        all_seats: bool,
+    ) -> Self {
         let mut config = GameConfig::default();
         config.seed = 1;
         let g = new_game(&mut config);
@@ -226,6 +242,7 @@ impl EnvSlot {
             seed: 1,
             seat: 0,
             opponent_policy,
+            teacher_policy,
             auto_reset,
             record_teacher,
             all_seats,
@@ -248,6 +265,11 @@ impl EnvSlot {
             anti_loop_stage: [-1; 8],
             stage_lock_count: [0; 8],
             stage_visited_pos: std::array::from_fn(|_| std::collections::HashSet::new()),
+            teacher_stage_id: [-1; 8],
+            teacher_stage_phase: [0; 8],
+            teacher_phase_steps: [0; 8],
+            teacher_route: std::array::from_fn(|_| None),
+            pending_scripted_after: Vec::new(),
         }
     }
 
@@ -260,7 +282,13 @@ impl EnvSlot {
         self.config.seed = seed as i32;
         self.g = new_game(&mut self.config);
         self.plans = deal(seed);
-        self.policies = std::array::from_fn(|_| self.opponent_policy.clone());
+        self.policies = std::array::from_fn(|s| {
+            if self.record_teacher && (self.all_seats || s == seat) {
+                self.teacher_policy.clone()
+            } else {
+                self.opponent_policy.clone()
+            }
+        });
         self.last_prep = 0.0;
         self.last_town = None;
         self.fast = false;
@@ -268,6 +296,7 @@ impl EnvSlot {
         self.seat_queue.clear();
         self.fight_key = None;
         self.pending_actions.clear();
+        self.pending_scripted_after.clear();
         for s in 0..8 {
             self.last_life[s] = self.g.world.players[s].life;
             self.last_history_len[s] = self.g.world.players[s].history.len();
@@ -276,6 +305,10 @@ impl EnvSlot {
             self.anti_loop_stage[s] = -1;
             self.stage_lock_count[s] = 0;
             self.stage_visited_pos[s].clear();
+            self.teacher_stage_id[s] = -1;
+            self.teacher_stage_phase[s] = 0;
+            self.teacher_phase_steps[s] = 0;
+            self.teacher_route[s] = None;
         }
         self.finished = false;
         self.last_placement = 0;
@@ -506,6 +539,28 @@ impl EnvSlot {
 
         let mut dummy_actors = Actors::default();
 
+        // Finish scripted opponents seated after `self.seat` once `self.seat` finishes prep.
+        if !self.all_seats && !self.pending_scripted_after.is_empty() {
+            let after: Vec<Seat> = self
+                .pending_scripted_after
+                .drain(..)
+                .filter(|&s| self.g.state.players[s].alive)
+                .collect();
+            if !after.is_empty() {
+                let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
+                prepare(
+                    &mut self.g,
+                    &after,
+                    &mut self.plans,
+                    &base_refs,
+                    &mut self.policies,
+                    &mut (),
+                    &mut dummy_actors,
+                    false,
+                )?;
+            }
+        }
+
         for _ in 0..24000 {
             if self.check_terminal() {
                 return Ok(());
@@ -545,27 +600,49 @@ impl EnvSlot {
                     self.seat_queue.clear();
                     for s in 0..self.g.seats() {
                         if self.g.state.players[s].alive {
-                            self.seat_queue.push_back((s, 32));
+                            self.seat_queue.push_back((s, 64));
                         }
                     }
                     if self.pop_next_queued_seat(false) {
                         return Ok(());
                     }
                 } else {
-                    let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
-                    prepare(
-                        &mut self.g,
-                        &scripted,
-                        &mut self.plans,
-                        &base_refs,
-                        &mut self.policies,
-                        &mut (),
-                        &mut dummy_actors,
-                        false,
-                    )?;
+                    let before: Vec<Seat> = (0..self.seat)
+                        .filter(|&s| self.g.state.players[s].alive)
+                        .collect();
+                    let after: Vec<Seat> = ((self.seat + 1)..self.g.seats())
+                        .filter(|&s| self.g.state.players[s].alive)
+                        .collect();
+                    if !before.is_empty() {
+                        let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
+                        prepare(
+                            &mut self.g,
+                            &before,
+                            &mut self.plans,
+                            &base_refs,
+                            &mut self.policies,
+                            &mut (),
+                            &mut dummy_actors,
+                            false,
+                        )?;
+                    }
                     if self.g.state.players[self.seat].alive && self.capture_actions(false) {
-                        self.prep_remaining = 32;
+                        self.pending_scripted_after = after;
+                        self.prep_remaining = 64;
                         return Ok(());
+                    }
+                    if !after.is_empty() {
+                        let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
+                        prepare(
+                            &mut self.g,
+                            &after,
+                            &mut self.plans,
+                            &base_refs,
+                            &mut self.policies,
+                            &mut (),
+                            &mut dummy_actors,
+                            false,
+                        )?;
                     }
                 }
             }
@@ -758,16 +835,61 @@ impl EnvSlot {
                 .unwrap_or(0) as i32;
             match self.g.state.phase {
                 GamePhaseState::PICK => {
+                    let s = self.seat.min(7);
+                    let cur_stage = self.g.state.stage_level as i32;
+                    if self.teacher_stage_id[s] != cur_stage {
+                        self.teacher_stage_id[s] = cur_stage;
+                        self.teacher_stage_phase[s] = 0;
+                        self.teacher_phase_steps[s] = 0;
+                        let p = &mut self.policies[self.seat];
+                        if p.favor_late > 0. && p.favor_trait == 0. && self.g.state.stage_level >= 10. {
+                            p.favor_trait = p.favor_late;
+                        }
+                        if p.trait_choice > 0. && p.favor_trait == 0. && self.g.state.stage_level >= 10. {
+                            p.favor_trait = crate::policy::trait_choice::choose(&self.g, self.seat, p).unwrap_or(-1.);
+                        }
+                        if p.vertical_plan != 0. {
+                            let route = crate::policy::apply_vertical_plan_with(
+                                &mut self.g,
+                                self.seat,
+                                &self.plans[self.seat],
+                                Some(p),
+                            );
+                            if route.vertical_target.is_none() {
+                                self.plans[self.seat] = route.clone();
+                            }
+                            self.teacher_route[s] = Some(route);
+                        } else {
+                            self.teacher_route[s] = Some(self.plans[self.seat].clone());
+                        }
+                    }
                     let menu_vals = Action::values(&self.pending_actions[..n_actions]);
-                    let mut plan_copy = self.plans[self.seat].clone();
                     let pol = self.policies[self.seat].clone();
-                    let chosen = craft_choice_full(
+                    let mut plan_ref = self.teacher_route[s]
+                        .clone()
+                        .unwrap_or_else(|| self.plans[self.seat].clone());
+                    let prev_phase = self.teacher_stage_phase[s];
+                    if prev_phase >= 1 && self.teacher_phase_steps[s] >= 8 {
+                        self.teacher_stage_phase[s] = prev_phase.saturating_add(1).min(4);
+                        self.teacher_phase_steps[s] = 0;
+                    }
+                    let mut phase = self.teacher_stage_phase[s];
+                    let chosen = craft_choice_stage(
                         &mut self.g,
                         self.seat,
                         &menu_vals,
                         &pol,
-                        &mut plan_copy,
+                        &mut plan_ref,
+                        &mut phase,
                     );
+                    if phase != self.teacher_stage_phase[s] {
+                        self.teacher_stage_phase[s] = phase;
+                        self.teacher_phase_steps[s] = 0;
+                    }
+                    if chosen.is_some() && phase >= 1 {
+                        self.teacher_phase_steps[s] = self.teacher_phase_steps[s].saturating_add(1);
+                    }
+                    self.teacher_route[s] = Some(plan_ref);
                     out.teacher_action = chosen.map_or(advance_idx, |i| i as i32);
                 }
                 GamePhaseState::TOWN => {
@@ -1160,7 +1282,17 @@ pub fn collect_teacher_bc(
     all_seats: bool,
     out_dir: &std::path::Path,
 ) -> Result<CollectSummary, String> {
-    collect_dagger_bc(games, threads, seed_start, teacher_policy, all_seats, None, 1.0, out_dir)
+    collect_dagger_bc(
+        games,
+        threads,
+        seed_start,
+        teacher_policy,
+        teacher_policy,
+        all_seats,
+        None,
+        1.0,
+        out_dir,
+    )
 }
 
 /// Pure-Rust multi-threaded teacher BC / DAgger collector.
@@ -1171,6 +1303,7 @@ pub fn collect_dagger_bc(
     threads: usize,
     seed_start: i64,
     teacher_policy: &Policy,
+    opponent_policy: &Policy,
     all_seats: bool,
     student: Option<std::sync::Arc<crate::worker::entity_net::EntityNet>>,
     beta: f32,
@@ -1192,7 +1325,8 @@ pub fn collect_dagger_bc(
 
     let mut handles = Vec::with_capacity(n_threads);
     for tid in 0..n_threads {
-        let pol = teacher_policy.clone();
+        let t_pol = teacher_policy.clone();
+        let o_pol = opponent_policy.clone();
         let stu = student.as_ref().map(Arc::clone);
         let next_lobby = Arc::clone(&next_lobby);
         let done_lobbies = Arc::clone(&done_lobbies);
@@ -1200,7 +1334,7 @@ pub fn collect_dagger_bc(
             thread::Builder::new()
                 .name(format!("pac-collect-{tid}"))
                 .spawn(move || -> Result<CsrShard, String> {
-                    let mut slot = EnvSlot::new(pol, false, true, all_seats);
+                    let mut slot = EnvSlot::new_with_teacher(o_pol, t_pol, false, true, all_seats);
                     let mut shard = CsrShard::default();
                     let mut seat_bufs: [CsrShard; 8] = std::array::from_fn(|_| CsrShard::default());
                     let d_model = stu.as_ref().map_or(128, |n| n.d_model);

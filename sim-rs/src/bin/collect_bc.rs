@@ -12,6 +12,7 @@ fn main() {
         .unwrap_or(8);
     let mut seed: i64 = 500_001;
     let mut teacher_path: Option<PathBuf> = None;
+    let mut opponent_path: Option<PathBuf> = None;
     let mut student_path: Option<PathBuf> = None;
     let mut beta: f32 = 1.0;
     let mut out_dir = PathBuf::from(".full-build/m1/bc_csr");
@@ -35,6 +36,10 @@ fn main() {
             "--teacher" => {
                 i += 1;
                 teacher_path = Some(PathBuf::from(&args[i]));
+            }
+            "--opponent" => {
+                i += 1;
+                opponent_path = Some(PathBuf::from(&args[i]));
             }
             "--student" => {
                 i += 1;
@@ -77,7 +82,29 @@ fn main() {
         }))
     });
 
-    let summary = collect_dagger_bc(games, threads, seed, &policy, all_seats, student, beta, &out_dir)
+    let opp_policy = match opponent_path {
+        Some(ref p) => {
+            let text = std::fs::read_to_string(p)
+                .unwrap_or_else(|e| panic!("failed to read opponent policy {}: {e}", p.display()));
+            let val: serde_json::Value = serde_json::from_str(&text)
+                .unwrap_or_else(|e| panic!("failed to parse JSON {}: {e}", p.display()));
+            Policy::from_value(&val)
+                .unwrap_or_else(|e| panic!("failed to load opponent policy {}: {e}", p.display()))
+        }
+        None => policy.clone(),
+    };
+
+    let summary = collect_dagger_bc(
+        games,
+        threads,
+        seed,
+        &policy,
+        &opp_policy,
+        all_seats,
+        student,
+        beta,
+        &out_dir,
+    )
         .unwrap_or_else(|e| {
             eprintln!("collect_bc failed: {e}");
             std::process::exit(1);
