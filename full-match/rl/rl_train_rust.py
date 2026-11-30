@@ -458,7 +458,11 @@ def main() -> None:
     parser.add_argument("--rollout-bin", type=str, default="sim-rs/target/release/rollout_net")
     parser.add_argument("--updates", type=int, default=40)
     parser.add_argument("--selfplay-games", type=int, default=128, help="8-seat neural self-play episodes per update.")
+    parser.add_argument("--practice-games", type=int, default=0, help="1-seat vs practice-policy episodes per update.")
     parser.add_argument("--craft-games", type=int, default=32, help="1-seat vs craft-v11 episodes per update.")
+    parser.add_argument("--pfsp", action="store_true", help="Dynamically reweight practice vs craft games via PFSP (1 - wr)^p.")
+    parser.add_argument("--pfsp-power", type=float, default=2.0, help="PFSP exponent p on (1 - winrate)^p.")
+    parser.add_argument("--snapshot-every", type=int, default=0, help="Save a frozen league snapshot every N updates (0=off).")
     parser.add_argument("--threads", type=int, default=32)
     parser.add_argument("--ppo-epochs", type=int, default=2)
     parser.add_argument("--batch-size", type=int, default=1024)
@@ -555,10 +559,22 @@ def main() -> None:
     actor_mode = f"gpu_infer={','.join(gpu_devices)} (K={args.envs_per_thread}, B={args.max_batch})" if gpu_pool else "cpu_entity_net"
     print(
         f"Milestone 2 Pure-Rust RL (async actors, {actor_mode}) | params={count_parameters(model):,} device={device} "
-        f"| selfplay={args.selfplay_games} + craft={args.craft_games} eps/upd | threads={args.threads} "
+        f"| selfplay={args.selfplay_games} + prac={args.practice_games} + craft={args.craft_games} (pfsp={args.pfsp}) eps/upd | threads={args.threads} "
         f"| updates={start_update}..{args.updates} lr={args.lr} kl={args.kl_start}->{args.kl_end} "
         f"stateless={args.stateless} shm={shm_root}"
     )
+
+    pfsp_wr = {"prac": 0.5, "craft": 0.35}
+
+    def opponent_budget() -> tuple[int, int]:
+        total = args.practice_games + args.craft_games
+        if not args.pfsp or total <= 0:
+            return args.practice_games, args.craft_games
+        wp = max(0.05, 1.0 - pfsp_wr["prac"]) ** args.pfsp_power
+        wc = max(0.05, 1.0 - pfsp_wr["craft"]) ** args.pfsp_power
+        frac_p = min(0.8, max(0.2, wp / (wp + wc)))
+        n_prac = int(round(total * frac_p))
+        return n_prac, total - n_prac
 
     def schedule(update: int) -> tuple[float, float]:
         frac = (update - 1) / max(1, args.updates - 1)
@@ -593,9 +609,19 @@ def main() -> None:
                 gpu_servers=srv_spec, envs_per_thread=args.envs_per_thread, max_batch=args.max_batch,
             )
             res["dirs"].append(buf / "sp")
-        if args.craft_games > 0:
+        n_prac, n_craft = opponent_budget()
+        if n_prac > 0:
+            res["prac"] = run_rust_rollout(
+                bin_path, pacnet, prac_opp, n_prac, args.threads,
+                args.seed + 250000 + update * 1000, False, args.temperature, args.max_moves_per_stage,
+                args.stateless, args.gamma, args.gae_lambda, shape_scale, buf / "prac",
+                step_penalty=args.step_penalty,
+                gpu_servers=srv_spec, envs_per_thread=args.envs_per_thread, max_batch=args.max_batch,
+            )
+            res["dirs"].append(buf / "prac")
+        if n_craft > 0:
             res["craft"] = run_rust_rollout(
-                bin_path, pacnet, craft_opp, args.craft_games, args.threads,
+                bin_path, pacnet, craft_opp, n_craft, args.threads,
                 args.seed + 500000 + update * 1000, False, args.temperature, args.max_moves_per_stage,
                 args.stateless, args.gamma, args.gae_lambda, shape_scale, buf / "craft",
                 step_penalty=args.step_penalty,
@@ -640,8 +666,12 @@ def main() -> None:
                 shutil.rmtree(d, ignore_errors=True)
             step_decisions = sum(int(s["action"].shape[0]) for s in shards)
             total_decisions += step_decisions
-            sp_stats, cr_stats = roll.get("sp"), roll.get("craft")
-            total_episodes += sum(int(st["episodes"]) for st in (sp_stats, cr_stats) if st)
+            sp_stats, pr_stats, cr_stats = roll.get("sp"), roll.get("prac"), roll.get("craft")
+            total_episodes += sum(int(st["episodes"]) for st in (sp_stats, pr_stats, cr_stats) if st)
+            if pr_stats:
+                pfsp_wr["prac"] = 0.7 * pfsp_wr["prac"] + 0.3 * float(pr_stats["winrate"])
+            if cr_stats:
+                pfsp_wr["craft"] = 0.7 * pfsp_wr["craft"] + 0.3 * float(cr_stats["winrate"])
 
             if update < args.updates:
                 slot = update % 2
@@ -658,15 +688,21 @@ def main() -> None:
             t_learn = time.perf_counter() - t_l0
             wall = time.perf_counter() - t_w0
             wr_cr = cr_stats["winrate"] * 100.0 if cr_stats else 0.0
+            n_cr_ep = int(cr_stats["episodes"]) if cr_stats else 0
+            prac_str = f" wr_prac={pr_stats['winrate']*100.0:4.1f}%(n={int(pr_stats['episodes'])})" if pr_stats else ""
             sp_place = sp_stats["mean_place"] if sp_stats else 0.0
             print(
                 f"Upd {update:03d}/{args.updates} | roll={roll['sec']:.1f}s lrn={t_learn:.1f}s wait={t_wait:.1f}s "
                 f"wall={wall:.1f}s ({step_decisions / max(wall, 1e-6):.0f} dec/s) "
-                f"| sp_place={sp_place:.2f}(eps={total_episodes}) wr_craft={wr_cr:4.1f}%(n={args.craft_games}) "
+                f"| sp_place={sp_place:.2f}(eps={total_episodes}){prac_str} wr_craft={wr_cr:4.1f}%(n={n_cr_ep}) "
                 f"| kl={np.mean(stats['kl']):.3f} ent={np.mean(stats['ent']):.2f} vf={np.mean(stats['vf']):.3f} "
                 f"clip={100*np.mean(stats['clip']):.1f}% shp={shape_scale:.2f}",
                 flush=True,
             )
+            if args.snapshot_every > 0 and update % args.snapshot_every == 0:
+                snap_dir = out_dir / "snapshots"
+                snap_dir.mkdir(parents=True, exist_ok=True)
+                torch.save({"config": cfg.to_dict(), "model_state": model.state_dict(), "update": update}, snap_dir / f"upd_{update:03d}.pt")
 
             if update % args.eval_every == 0 or update == args.updates:
                 if update < args.updates:
