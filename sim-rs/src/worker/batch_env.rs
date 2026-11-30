@@ -207,6 +207,9 @@ struct EnvSlot {
     finished: bool,
     last_placement: i32,
     all_placements: [i32; 8],
+    anti_loop_stage: [i32; 8],
+    stage_lock_count: [u8; 8],
+    stage_visited_pos: [std::collections::HashSet<(String, i32, i32)>; 8],
 }
 
 impl EnvSlot {
@@ -242,6 +245,9 @@ impl EnvSlot {
             finished: false,
             last_placement: 0,
             all_placements: [0; 8],
+            anti_loop_stage: [-1; 8],
+            stage_lock_count: [0; 8],
+            stage_visited_pos: std::array::from_fn(|_| std::collections::HashSet::new()),
         }
     }
 
@@ -267,6 +273,9 @@ impl EnvSlot {
             self.last_history_len[s] = self.g.world.players[s].history.len();
             self.pending_hp_delta[s] = 0.0;
             self.pending_round_result[s] = 0;
+            self.anti_loop_stage[s] = -1;
+            self.stage_lock_count[s] = 0;
+            self.stage_visited_pos[s].clear();
         }
         self.finished = false;
         self.last_placement = 0;
@@ -309,6 +318,28 @@ impl EnvSlot {
                 self.prep_remaining = self.prep_remaining.saturating_sub(1);
             }
             other => {
+                let s = self.seat.min(7);
+                let cur_stage = self.g.state.stage_level as i32;
+                if self.anti_loop_stage[s] != cur_stage {
+                    self.anti_loop_stage[s] = cur_stage;
+                    self.stage_lock_count[s] = 0;
+                    self.stage_visited_pos[s].clear();
+                }
+                match &other {
+                    Action::Lock => {
+                        self.stage_lock_count[s] = self.stage_lock_count[s].saturating_add(1);
+                    }
+                    Action::Move { id, .. } | Action::Switch { id, .. } => {
+                        for pid in self.g.world.players[s].board.keys() {
+                            let u = &self.g.world[pid];
+                            if u.id == id.as_ref() {
+                                self.stage_visited_pos[s].insert((u.id.clone(), u.position_x, u.position_y));
+                                break;
+                            }
+                        }
+                    }
+                    _ => {}
+                }
                 let val = other.to_value();
                 perform(&mut self.g, self.seat, &val)?;
                 self.prep_remaining = self.prep_remaining.saturating_sub(1);
@@ -395,6 +426,27 @@ impl EnvSlot {
 
     fn capture_actions(&mut self, require_non_trivial: bool) -> bool {
         let mut actions = legal_action_list(&mut self.g, self.seat);
+        if !self.record_teacher && self.g.state.phase == GamePhaseState::PICK {
+            let s = self.seat.min(7);
+            let cur_stage = self.g.state.stage_level as i32;
+            if self.anti_loop_stage[s] != cur_stage {
+                self.anti_loop_stage[s] = cur_stage;
+                self.stage_lock_count[s] = 0;
+                self.stage_visited_pos[s].clear();
+            }
+            // Allow at most 2 lock toggles per stage (lock + unlock if needed, never 50x toggle loop).
+            let lock_capped = self.stage_lock_count[s] >= 2;
+            let visited = &self.stage_visited_pos[s];
+            if lock_capped || !visited.is_empty() {
+                actions.retain(|a| match a {
+                    Action::Lock => !lock_capped,
+                    Action::Move { id, x, y } | Action::Switch { id, x, y } => {
+                        !visited.contains(&(id.to_string(), *x, *y))
+                    }
+                    _ => true,
+                });
+            }
+        }
         if actions.len() > MAX_ACTIONS {
             // Preserve all non-move actions before filling remaining slots with moves.
             let mut non_moves = Vec::with_capacity(actions.len());
