@@ -422,8 +422,11 @@ def ppo_update(
                     amask = mb["action_mask"].float()
                     ref_probs = F.softmax(ref_jlp, dim=-1) * amask
                     kl = (ref_probs * (ref_jlp - jlp)).sum(dim=-1).clamp(min=0.0).mean()
-                    cur_probs = F.softmax(jlp, dim=-1) * amask
-                    ent = -(cur_probs * jlp.clamp(min=-20.0)).sum(dim=-1).mean()
+                    # Kind-only entropy H(K): prevents joint entropy from bribing high-branching kinds like `move` (~180 opts) over `advance`/`xp`/`reroll` (1 opt).
+                    kmask = out["kind_legal_mask"].float()
+                    klp = out["kind_log_probs"].float()
+                    kprobs = F.softmax(klp, dim=-1) * kmask
+                    ent = -(kprobs * klp.clamp(min=-20.0)).sum(dim=-1).mean()
 
                     loss = (
                         pg_loss

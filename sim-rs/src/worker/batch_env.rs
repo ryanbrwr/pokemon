@@ -1108,6 +1108,23 @@ pub fn collect_teacher_bc(
     all_seats: bool,
     out_dir: &std::path::Path,
 ) -> Result<CollectSummary, String> {
+    collect_dagger_bc(games, threads, seed_start, teacher_policy, all_seats, None, 1.0, out_dir)
+}
+
+/// Pure-Rust multi-threaded teacher BC / DAgger collector.
+/// When `student` is `Some`, executes the student policy with probability `1 - beta` and the teacher
+/// with probability `beta`, while ALWAYS recording `out.teacher_action` as the supervised label.
+pub fn collect_dagger_bc(
+    games: usize,
+    threads: usize,
+    seed_start: i64,
+    teacher_policy: &Policy,
+    all_seats: bool,
+    student: Option<std::sync::Arc<crate::worker::entity_net::EntityNet>>,
+    beta: f32,
+    out_dir: &std::path::Path,
+) -> Result<CollectSummary, String> {
+    use crate::worker::entity_net::NetScratch;
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -1124,6 +1141,7 @@ pub fn collect_teacher_bc(
     let mut handles = Vec::with_capacity(n_threads);
     for tid in 0..n_threads {
         let pol = teacher_policy.clone();
+        let stu = student.as_ref().map(Arc::clone);
         let next_lobby = Arc::clone(&next_lobby);
         let done_lobbies = Arc::clone(&done_lobbies);
         handles.push(
@@ -1133,6 +1151,10 @@ pub fn collect_teacher_bc(
                     let mut slot = EnvSlot::new(pol, false, true, all_seats);
                     let mut shard = CsrShard::default();
                     let mut seat_bufs: [CsrShard; 8] = std::array::from_fn(|_| CsrShard::default());
+                    let d_model = stu.as_ref().map_or(128, |n| n.d_model);
+                    let mut scratch = NetScratch::new(d_model);
+                    let mut hidden = vec![0.0f32; d_model];
+                    let mut rng = (seed_start as u64).wrapping_add((tid as u64 + 1) * 0x9E37_79B9_7F4A_7C15) | 1;
                     loop {
                         let lobby_idx = next_lobby.fetch_add(1, Ordering::Relaxed);
                         if lobby_idx >= target_lobbies {
@@ -1141,15 +1163,46 @@ pub fn collect_teacher_bc(
                         let seed = seed_start.wrapping_add(lobby_idx as i64);
                         let seat0 = if all_seats { 0 } else { lobby_idx % 8 };
                         let mut out = slot.reset(seed, seat0)?;
+                        let mut last_stage = [out.stage; 8];
+                        let mut move_budget = [0i32; 8];
                         while out.done == 0 {
                             let n_act = out.action_count;
                             let t_act = out.teacher_action;
+                            let s = (out.seat as usize).min(7);
+                            if out.stage != last_stage[s] {
+                                move_budget[s] = 0;
+                                last_stage[s] = out.stage;
+                            }
                             if n_act > 0 && t_act >= 0 && t_act < n_act {
-                                let s = (out.seat as usize).min(7);
                                 seat_bufs[s].append_step(&out);
                             }
-                            let act = if t_act >= 0 && t_act < n_act { t_act } else { 0 };
-                            out = slot.step(act, out.teacher_steer[0], out.teacher_steer[1])?;
+                            let mut use_teacher = true;
+                            if stu.is_some() && beta < 1.0 {
+                                rng ^= rng << 13;
+                                rng ^= rng >> 7;
+                                rng ^= rng << 17;
+                                let u = ((rng >> 11) as f64) * (1.0 / ((1u64 << 53) as f64));
+                                if (u as f32) >= beta {
+                                    use_teacher = false;
+                                }
+                            }
+                            let (act, sdx, sdy) = if !use_teacher {
+                                if let Some(ref net) = stu {
+                                    let mask_move = move_budget[s] >= 4;
+                                    let net_out = net.forward(&out, &mut hidden, true, mask_move, &mut scratch);
+                                    let na = (n_act.max(0) as usize).min(MAX_ACTIONS);
+                                    let (a, _) = sample_action(&scratch.joint_log_probs, na, true, 1.0, &mut rng);
+                                    if out.action_kind[a] == 5 {
+                                        move_budget[s] += 1;
+                                    }
+                                    (a as i32, net_out.steer[0], net_out.steer[1])
+                                } else {
+                                    (if t_act >= 0 && t_act < n_act { t_act } else { 0 }, out.teacher_steer[0], out.teacher_steer[1])
+                                }
+                            } else {
+                                (if t_act >= 0 && t_act < n_act { t_act } else { 0 }, out.teacher_steer[0], out.teacher_steer[1])
+                            };
+                            out = slot.step(act, sdx, sdy)?;
                         }
                         let seat_range = if all_seats { 0..8 } else { seat0..seat0 + 1 };
                         for s in seat_range {
@@ -1537,9 +1590,9 @@ impl RlShard {
             let shp = shape_scale * (0.003 * next_hp.clamp(-30.0, 30.0) + 0.01 * next_res);
             let pen = if step_penalty > 0.0 {
                 match self.chosen_kind[t] {
-                    0 | 6 | 9 | 15 => 0.0,
+                    4 | 5 => -step_penalty,
                     10 => -2.0 * step_penalty,
-                    _ => -step_penalty,
+                    _ => 0.0,
                 }
             } else {
                 0.0

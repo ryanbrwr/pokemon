@@ -1,6 +1,8 @@
 use pac_sim::policy::Policy;
-use pac_sim::worker::batch_env::collect_teacher_bc;
+use pac_sim::worker::batch_env::collect_dagger_bc;
+use pac_sim::worker::entity_net::EntityNet;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -10,6 +12,8 @@ fn main() {
         .unwrap_or(8);
     let mut seed: i64 = 500_001;
     let mut teacher_path: Option<PathBuf> = None;
+    let mut student_path: Option<PathBuf> = None;
+    let mut beta: f32 = 1.0;
     let mut out_dir = PathBuf::from(".full-build/m1/bc_csr");
     let mut all_seats = false;
 
@@ -31,6 +35,14 @@ fn main() {
             "--teacher" => {
                 i += 1;
                 teacher_path = Some(PathBuf::from(&args[i]));
+            }
+            "--student" => {
+                i += 1;
+                student_path = Some(PathBuf::from(&args[i]));
+            }
+            "--beta" => {
+                i += 1;
+                beta = args[i].parse().expect("invalid --beta");
             }
             "--out" => {
                 i += 1;
@@ -59,7 +71,13 @@ fn main() {
         None => Policy::default(),
     };
 
-    let summary = collect_teacher_bc(games, threads, seed, &policy, all_seats, &out_dir)
+    let student = student_path.as_ref().map(|p| {
+        Arc::new(EntityNet::load(p).unwrap_or_else(|e| {
+            panic!("failed to load student .pacnet {}: {e}", p.display())
+        }))
+    });
+
+    let summary = collect_dagger_bc(games, threads, seed, &policy, all_seats, student, beta, &out_dir)
         .unwrap_or_else(|e| {
             eprintln!("collect_bc failed: {e}");
             std::process::exit(1);
