@@ -215,7 +215,7 @@ struct EnvSlot {
     teacher_stage_phase: [u8; 8],
     teacher_phase_steps: [u8; 8],
     teacher_route: [Option<Plan>; 8],
-    pending_scripted_after: Vec<Seat>,
+    combat_search: bool,
 }
 
 impl EnvSlot {
@@ -269,7 +269,7 @@ impl EnvSlot {
             teacher_stage_phase: [0; 8],
             teacher_phase_steps: [0; 8],
             teacher_route: std::array::from_fn(|_| None),
-            pending_scripted_after: Vec::new(),
+            combat_search: std::env::var("PAC_COMBAT_SEARCH").as_deref() == Ok("1"),
         }
     }
 
@@ -296,7 +296,6 @@ impl EnvSlot {
         self.seat_queue.clear();
         self.fight_key = None;
         self.pending_actions.clear();
-        self.pending_scripted_after.clear();
         for s in 0..8 {
             self.last_life[s] = self.g.world.players[s].life;
             self.last_history_len[s] = self.g.world.players[s].history.len();
@@ -341,6 +340,34 @@ impl EnvSlot {
 
         match chosen {
             Action::Advance => {
+                if self.combat_search
+                    && self.g.state.phase == GamePhaseState::PICK
+                    && self.g.state.players[self.seat].alive
+                {
+                    let stage = self.g.state.stage_level;
+                    let neutral = crate::game::pve::pve_stage(&mut self.g, stage).is_some();
+                    if !neutral {
+                        crate::policy::improve_formation_with(&mut self.g, self.seat, 0, false);
+                    }
+                    if stage >= 13. {
+                        let scouts = crate::policy::freeze_lineup_scouts(&self.g);
+                        let alive = (0..self.g.seats())
+                            .filter(|&i| self.g.state.players[i].alive)
+                            .collect::<Vec<_>>();
+                        let forecast = crate::policy::forecast_opponents(&mut self.g, &alive);
+                        if let Some(lp) = crate::policy::plan_combat_lineup_with(
+                            &mut self.g,
+                            self.seat,
+                            &scouts,
+                            2,
+                            &forecast[self.seat],
+                            false,
+                            false,
+                        ) {
+                            crate::policy::apply_combat_lineup(&mut self.g, self.seat, &lp, 1);
+                        }
+                    }
+                }
                 self.prep_remaining = 0;
             }
             Action::Steer => {
@@ -539,28 +566,6 @@ impl EnvSlot {
 
         let mut dummy_actors = Actors::default();
 
-        // Finish scripted opponents seated after `self.seat` once `self.seat` finishes prep.
-        if !self.all_seats && !self.pending_scripted_after.is_empty() {
-            let after: Vec<Seat> = self
-                .pending_scripted_after
-                .drain(..)
-                .filter(|&s| self.g.state.players[s].alive)
-                .collect();
-            if !after.is_empty() {
-                let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
-                prepare(
-                    &mut self.g,
-                    &after,
-                    &mut self.plans,
-                    &base_refs,
-                    &mut self.policies,
-                    &mut (),
-                    &mut dummy_actors,
-                    false,
-                )?;
-            }
-        }
-
         for _ in 0..24000 {
             if self.check_terminal() {
                 return Ok(());
@@ -600,49 +605,27 @@ impl EnvSlot {
                     self.seat_queue.clear();
                     for s in 0..self.g.seats() {
                         if self.g.state.players[s].alive {
-                            self.seat_queue.push_back((s, 64));
+                            self.seat_queue.push_back((s, 32));
                         }
                     }
                     if self.pop_next_queued_seat(false) {
                         return Ok(());
                     }
                 } else {
-                    let before: Vec<Seat> = (0..self.seat)
-                        .filter(|&s| self.g.state.players[s].alive)
-                        .collect();
-                    let after: Vec<Seat> = ((self.seat + 1)..self.g.seats())
-                        .filter(|&s| self.g.state.players[s].alive)
-                        .collect();
-                    if !before.is_empty() {
-                        let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
-                        prepare(
-                            &mut self.g,
-                            &before,
-                            &mut self.plans,
-                            &base_refs,
-                            &mut self.policies,
-                            &mut (),
-                            &mut dummy_actors,
-                            false,
-                        )?;
-                    }
+                    let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
+                    prepare(
+                        &mut self.g,
+                        &scripted,
+                        &mut self.plans,
+                        &base_refs,
+                        &mut self.policies,
+                        &mut (),
+                        &mut dummy_actors,
+                        false,
+                    )?;
                     if self.g.state.players[self.seat].alive && self.capture_actions(false) {
-                        self.pending_scripted_after = after;
-                        self.prep_remaining = 64;
+                        self.prep_remaining = 32;
                         return Ok(());
-                    }
-                    if !after.is_empty() {
-                        let base_refs: [&Policy; 8] = std::array::from_fn(|_| &self.opponent_policy);
-                        prepare(
-                            &mut self.g,
-                            &after,
-                            &mut self.plans,
-                            &base_refs,
-                            &mut self.policies,
-                            &mut (),
-                            &mut dummy_actors,
-                            false,
-                        )?;
                     }
                 }
             }
