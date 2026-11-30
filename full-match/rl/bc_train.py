@@ -416,6 +416,7 @@ def _compute_bc_loss(
     model: EntityPolicy,
     batch: Dict[str, torch.Tensor],
     hidden: Optional[torch.Tensor] = None,
+    label_smoothing: float = 0.0,
 ):
     out = model(
         global_obs=batch["global_obs"],
@@ -434,7 +435,14 @@ def _compute_bc_loss(
         0, model.cfg.num_action_kinds - 1
     )
 
-    kind_nll = -torch.gather(out["kind_log_probs"], 1, target_kind.unsqueeze(1)).squeeze(1).mean()
+    kind_nll = -torch.gather(out["kind_log_probs"], 1, target_kind.unsqueeze(1)).squeeze(1)
+    if label_smoothing > 0.0:
+        kmask = out["kind_legal_mask"].float()
+        klp = out["kind_log_probs"].clamp(min=-20.0)
+        kind_uniform = -(klp * kmask).sum(dim=-1) / kmask.sum(dim=-1).clamp(min=1.0)
+        kind_nll = ((1.0 - label_smoothing) * kind_nll + label_smoothing * kind_uniform).mean()
+    else:
+        kind_nll = kind_nll.mean()
     within_nll = -torch.gather(out["within_kind_log_probs"], 1, target_act.unsqueeze(1)).squeeze(1).mean()
 
     is_steer = target_kind == 15
@@ -555,10 +563,11 @@ def cmd_train(args: argparse.Namespace) -> None:
         f"items={n_train_items:,}/{n_val_items:,} seq_len={seq_len} bs={args.batch_size} epochs={args.epochs}"
     )
 
-    opt = torch.optim.AdamW(raw_model.parameters(), lr=args.lr, weight_decay=1e-4)
+    opt = torch.optim.AdamW(raw_model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs, eta_min=args.lr * 0.05)
 
     best_val_acc = -1.0
+    best_val_loss = float("inf")
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     history = []
@@ -574,7 +583,7 @@ def cmd_train(args: argparse.Namespace) -> None:
                 batch = _gather_csr_batch(data, idx_arr, device)
                 opt.zero_grad(set_to_none=True)
                 with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                    step_loss, _, m = _compute_bc_loss(model, batch, hidden=None)
+                    step_loss, _, m = _compute_bc_loss(model, batch, hidden=None, label_smoothing=args.label_smoothing)
                 step_loss.backward()
                 torch.nn.utils.clip_grad_norm_(raw_model.parameters(), 1.0)
                 opt.step()
@@ -590,7 +599,7 @@ def cmd_train(args: argparse.Namespace) -> None:
                 with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                     for t in range(seq_len):
                         batch = _gather_csr_batch(data, win[:, t], device)
-                        step_loss, hidden, m = _compute_bc_loss(model, batch, hidden=hidden)
+                        step_loss, hidden, m = _compute_bc_loss(model, batch, hidden=hidden, label_smoothing=args.label_smoothing)
                         total_loss = total_loss + step_loss
                         for k in tr_metrics:
                             tr_metrics[k].append(m[k])
@@ -636,13 +645,16 @@ def cmd_train(args: argparse.Namespace) -> None:
             f"val_loss={row['val_loss']:.3f} val_acc={row['val_joint_acc']*100:.1f}% "
             f"(kind={row['val_kind_acc']*100:.1f}%, ptr={row['val_cond_acc']*100:.1f}%)"
         )
-        if row["val_joint_acc"] > best_val_acc:
-            best_val_acc = row["val_joint_acc"]
+        improved = (row["val_loss"] < best_val_loss) if args.save_by_loss else (row["val_joint_acc"] > best_val_acc)
+        if improved:
+            best_val_acc = max(best_val_acc, row["val_joint_acc"])
+            best_val_loss = min(best_val_loss, row["val_loss"])
             torch.save(
                 {
                     "config": cfg.to_dict(),
                     "model_state": raw_model.state_dict(),
                     "best_val_acc": best_val_acc,
+                    "best_val_loss": best_val_loss,
                     "history": history,
                 },
                 out_path,
@@ -857,6 +869,9 @@ def main() -> None:
     p_tr.add_argument("--batch-size", type=int, default=1024)
     p_tr.add_argument("--seq-len", type=int, default=1)
     p_tr.add_argument("--lr", type=float, default=1e-3)
+    p_tr.add_argument("--weight-decay", type=float, default=1e-4)
+    p_tr.add_argument("--label-smoothing", type=float, default=0.0)
+    p_tr.add_argument("--save-by-loss", action="store_true", help="Select best BC checkpoint by lowest val_loss instead of highest val_joint_acc (prevents overconfident logits before RL).")
     p_tr.add_argument("--d-model", type=int, default=128)
     p_tr.add_argument("--n-heads", type=int, default=4)
     p_tr.add_argument("--n-layers", type=int, default=2)
