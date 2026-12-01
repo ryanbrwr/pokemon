@@ -644,7 +644,14 @@ impl EnvSlot {
                 let key = (stage as i32, (self.g.state.time / 500.0).floor() as i64);
                 if self.last_town != Some(key) {
                     self.last_town = Some(key);
-                    if self.all_seats {
+                    if self.macro_only {
+                        let pol_refs: Vec<&Policy> =
+                            (0..self.g.seats()).map(|s| &self.policies[s]).collect();
+                        let all_alive: Vec<Seat> = (0..self.g.seats())
+                            .filter(|&s| self.g.state.players[s].alive)
+                            .collect();
+                        drive(&mut self.g, &all_alive, &self.plans, &pol_refs);
+                    } else if self.all_seats {
                         self.seat_queue.clear();
                         for s in 0..self.g.seats() {
                             if self.g.state.players[s].alive {
@@ -657,17 +664,10 @@ impl EnvSlot {
                     } else {
                         let pol_refs: Vec<&Policy> =
                             (0..self.g.seats()).map(|s| &self.policies[s]).collect();
-                        if self.macro_only {
-                            let all_alive: Vec<Seat> = (0..self.g.seats())
-                                .filter(|&s| self.g.state.players[s].alive)
-                                .collect();
-                            drive(&mut self.g, &all_alive, &self.plans, &pol_refs);
-                        } else {
-                            drive(&mut self.g, &scripted, &self.plans, &pol_refs);
-                            if self.g.state.players[self.seat].alive && self.capture_actions(true) {
-                                self.prep_remaining = 1;
-                                return Ok(());
-                            }
+                        drive(&mut self.g, &scripted, &self.plans, &pol_refs);
+                        if self.g.state.players[self.seat].alive && self.capture_actions(true) {
+                            self.prep_remaining = 1;
+                            return Ok(());
                         }
                     }
                 }
@@ -1659,6 +1659,8 @@ pub struct EvalNetSummary {
 pub fn eval_entity_net(
     net: std::sync::Arc<crate::worker::entity_net::EntityNet>,
     opponent: &Policy,
+    opp_net: Option<std::sync::Arc<crate::worker::entity_net::EntityNet>>,
+    opp_temperature: f32,
     games: usize,
     threads: usize,
     seed_start: i64,
@@ -1678,19 +1680,24 @@ pub fn eval_entity_net(
     let next_game = Arc::new(AtomicUsize::new(0));
     let t0 = Instant::now();
     let d_model = net.d_model;
+    let opp_d_model = opp_net.as_ref().map(|n| n.d_model).unwrap_or(d_model);
 
     let mut handles = Vec::with_capacity(n_threads);
     for tid in 0..n_threads {
         let net = Arc::clone(&net);
         let opp = opponent.clone();
+        let opp_net = opp_net.clone();
         let next_game = Arc::clone(&next_game);
         handles.push(
             thread::Builder::new()
                 .name(format!("pac-eval-{tid}"))
                 .spawn(move || -> Result<(Vec<i32>, usize), String> {
-                    let mut slot = EnvSlot::new(opp, false, false, false);
+                    let has_opp_net = opp_net.is_some();
+                    let mut slot = EnvSlot::new(opp, false, false, has_opp_net);
                     let mut scratch = NetScratch::new(d_model);
+                    let mut opp_scratch = NetScratch::new(opp_d_model);
                     let mut hidden = vec![0.0f32; d_model];
+                    let mut opp_hiddens: [Vec<f32>; 8] = std::array::from_fn(|_| vec![0.0f32; opp_d_model]);
                     let mut places = Vec::new();
                     let mut decisions = 0usize;
                     let mut rng = (seed_start as u64).wrapping_add((tid as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
@@ -1703,27 +1710,40 @@ pub fn eval_entity_net(
                             break;
                         }
                         hidden.fill(0.0);
-                        let seed = seed_start.wrapping_add(g_idx as i64);
-                        let seat = g_idx % 8;
-                        let mut out = slot.reset(seed, seat)?;
-                        let mut last_stage = out.stage;
-                        let mut move_budget = 0i32;
-                        while out.done == 0 {
-                            if out.stage != last_stage {
-                                move_budget = 0;
-                                last_stage = out.stage;
-                            }
-                            let mask_move = max_moves_per_stage > 0 && move_budget >= max_moves_per_stage;
-                            let net_out = net.forward(&out, &mut hidden, stateless, mask_move, &mut scratch);
-                            let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
-                            let (act, _) = sample_action(&scratch.joint_log_probs, n_act, greedy, temperature, &mut rng);
-                            if max_moves_per_stage > 0 && out.action_kind[act] == 5 {
-                                move_budget += 1;
-                            }
-                            decisions += 1;
-                            out = slot.step(act as i32, net_out.steer[0], net_out.steer[1])?;
+                        for h in &mut opp_hiddens {
+                            h.fill(0.0);
                         }
-                        places.push(out.placement.clamp(1, 8));
+                        let seed = seed_start.wrapping_add(g_idx as i64);
+                        let hero_seat = g_idx % 8;
+                        let mut out = slot.reset(seed, if has_opp_net { 0 } else { hero_seat })?;
+                        let mut last_stage = [out.stage; 8];
+                        let mut move_budget = [0i32; 8];
+                        while out.done == 0 {
+                            let s = if has_opp_net { (out.seat as usize).min(7) } else { hero_seat };
+                            if out.stage != last_stage[s] {
+                                move_budget[s] = 0;
+                                last_stage[s] = out.stage;
+                            }
+                            let mask_move = max_moves_per_stage > 0 && move_budget[s] >= max_moves_per_stage;
+                            let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
+                            let (act, steer) = if !has_opp_net || s == hero_seat {
+                                let net_out = net.forward(&out, &mut hidden, stateless, mask_move, &mut scratch);
+                                let (a, _) = sample_action(&scratch.joint_log_probs, n_act, greedy, temperature, &mut rng);
+                                decisions += 1;
+                                (a, net_out.steer)
+                            } else {
+                                let on = opp_net.as_ref().unwrap();
+                                let net_out = on.forward(&out, &mut opp_hiddens[s], stateless, mask_move, &mut opp_scratch);
+                                let (a, _) = sample_action(&opp_scratch.joint_log_probs, n_act, greedy, opp_temperature, &mut rng);
+                                (a, net_out.steer)
+                            };
+                            if max_moves_per_stage > 0 && out.action_kind[act] == 5 {
+                                move_budget[s] += 1;
+                            }
+                            out = slot.step(act as i32, steer[0], steer[1])?;
+                        }
+                        let place = if has_opp_net { out.all_placements[hero_seat] } else { out.placement };
+                        places.push(place.clamp(1, 8));
                     }
                     Ok((places, decisions))
                 })
@@ -1926,6 +1946,8 @@ impl RlShard {
 pub fn rollout_entity_net(
     net: std::sync::Arc<crate::worker::entity_net::EntityNet>,
     opponent: &Policy,
+    opp_net: Option<std::sync::Arc<crate::worker::entity_net::EntityNet>>,
+    opp_temperature: f32,
     games: usize,
     threads: usize,
     seed_start: i64,
@@ -1946,25 +1968,31 @@ pub fn rollout_entity_net(
     };
     use std::time::Instant;
 
-    let seats_per_lobby = if all_seats { 8usize } else { 1usize };
+    let has_opp_net = opp_net.is_some();
+    let record_all = all_seats && !has_opp_net;
+    let seats_per_lobby = if record_all { 8usize } else { 1usize };
     let target_lobbies = games.div_ceil(seats_per_lobby).max(1);
     let n_threads = threads.max(1).min(target_lobbies);
     let next_lobby = Arc::new(AtomicUsize::new(0));
     let t0 = Instant::now();
     let d_model = net.d_model;
+    let opp_d_model = opp_net.as_ref().map(|n| n.d_model).unwrap_or(d_model);
 
     let mut handles = Vec::with_capacity(n_threads);
     for tid in 0..n_threads {
         let net = Arc::clone(&net);
         let opp = opponent.clone();
+        let opp_net = opp_net.clone();
         let next_lobby = Arc::clone(&next_lobby);
         handles.push(
             thread::Builder::new()
                 .name(format!("pac-rl-{tid}"))
                 .spawn(move || -> Result<RlShard, String> {
-                    let mut slot = EnvSlot::new(opp, false, false, all_seats);
+                    let mut slot = EnvSlot::new(opp, false, false, record_all || has_opp_net);
                     let mut scratch = NetScratch::new(d_model);
+                    let mut opp_scratch = NetScratch::new(opp_d_model);
                     let mut hiddens: [Vec<f32>; 8] = std::array::from_fn(|_| vec![0.0f32; d_model]);
+                    let mut opp_hiddens: [Vec<f32>; 8] = std::array::from_fn(|_| vec![0.0f32; opp_d_model]);
                     let mut seat_bufs: [RlShard; 8] = std::array::from_fn(|_| RlShard::default());
                     let mut shard = RlShard::default();
                     let mut rng = (seed_start as u64).wrapping_add((tid as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
@@ -1979,8 +2007,12 @@ pub fn rollout_entity_net(
                         for h in &mut hiddens {
                             h.fill(0.0);
                         }
+                        for h in &mut opp_hiddens {
+                            h.fill(0.0);
+                        }
                         let seed = seed_start.wrapping_add(lobby_idx as i64);
-                        let seat0 = if all_seats { 0 } else { lobby_idx % 8 };
+                        let hero_seat = lobby_idx % 8;
+                        let seat0 = if record_all || has_opp_net { 0 } else { hero_seat };
                         let mut out = slot.reset(seed, seat0)?;
                         let mut last_stage = [out.stage; 8];
                         let mut move_budget = [0i32; 8];
@@ -1991,26 +2023,34 @@ pub fn rollout_entity_net(
                                 last_stage[s] = out.stage;
                             }
                             let mask_move = max_moves_per_stage > 0 && move_budget[s] >= max_moves_per_stage;
-                            let mut h_prev = [0.0f32; 256];
-                            if !stateless {
-                                h_prev[..d_model].copy_from_slice(&hiddens[s]);
-                            }
-                            let net_out = net.forward(&out, &mut hiddens[s], stateless, mask_move, &mut scratch);
                             let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
-                            let (act, lp) = sample_action(&scratch.joint_log_probs, n_act, false, temperature, &mut rng);
-                            seat_bufs[s].append_step(&out, act as i16, lp, net_out.value, mask_move, &h_prev[..d_model]);
+                            let (act, steer) = if !has_opp_net || s == hero_seat {
+                                let mut h_prev = [0.0f32; 256];
+                                if !stateless {
+                                    h_prev[..d_model].copy_from_slice(&hiddens[s]);
+                                }
+                                let net_out = net.forward(&out, &mut hiddens[s], stateless, mask_move, &mut scratch);
+                                let (a, lp) = sample_action(&scratch.joint_log_probs, n_act, false, temperature, &mut rng);
+                                seat_bufs[s].append_step(&out, a as i16, lp, net_out.value, mask_move, &h_prev[..d_model]);
+                                (a, net_out.steer)
+                            } else {
+                                let on = opp_net.as_ref().unwrap();
+                                let net_out = on.forward(&out, &mut opp_hiddens[s], stateless, mask_move, &mut opp_scratch);
+                                let (a, _) = sample_action(&opp_scratch.joint_log_probs, n_act, false, opp_temperature, &mut rng);
+                                (a, net_out.steer)
+                            };
                             if max_moves_per_stage > 0 && out.action_kind[act] == 5 {
                                 move_budget[s] += 1;
                             }
-                            out = slot.step(act as i32, net_out.steer[0], net_out.steer[1])?;
+                            out = slot.step(act as i32, steer[0], steer[1])?;
                         }
-                        let seat_range = if all_seats { 0..8 } else { seat0..seat0 + 1 };
+                        let seat_range = if record_all { 0..8 } else { hero_seat..hero_seat + 1 };
                         for s in seat_range {
                             let sb = &mut seat_bufs[s];
                             if sb.entity_count.is_empty() {
                                 continue;
                             }
-                            let place = if all_seats {
+                            let place = if record_all || has_opp_net {
                                 out.all_placements[s]
                             } else {
                                 out.placement
@@ -2117,6 +2157,217 @@ fn write_rl_shard_npy(
 }
 
 /// Multi-threaded evaluation backed by one or more `/dev/shm` GPU inference servers.
+pub struct HoldoutSummary {
+    pub games: usize,
+    pub ref_boards: usize,
+    pub bouts: usize,
+    pub holdout_wr: f64,
+    pub mean_dmg: f64,
+    pub mean_place: f64,
+    pub elapsed_secs: f64,
+}
+
+fn load_holdout_winner_boards(path: &std::path::Path) -> Result<Vec<crate::models::player::Side>, String> {
+    let raw = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    let rows: Vec<serde_json::Value> = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+    let mut boards = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        let Some(units) = row["units"].as_array() else { continue; };
+        if !(5..=10).contains(&units.len()) {
+            continue;
+        }
+        let mut roster = Vec::new();
+        let mut ok = true;
+        for (id, u) in units.iter().enumerate() {
+            let Some(p) = u["name"].as_str().and_then(Pkm::parse) else { ok = false; break; };
+            let Some(items) = u["items"].as_array() else { ok = false; break; };
+            if items.iter().any(|it| it.as_str().and_then(crate::enums::Item::parse).is_none()) {
+                ok = false;
+                break;
+            }
+            let m = &crate::data::data().units[&p];
+            roster.push((m.max_hp, m.range <= 1.0, id, u));
+        }
+        if !ok || roster.len() != units.len() {
+            continue;
+        }
+        roster.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut counters = [0usize; 4];
+        let columns = [3, 4, 2, 5, 1, 6, 0, 7];
+        let mut team = Vec::with_capacity(roster.len());
+        for (_, front, id, u) in roster {
+            let y = if front { 3 } else { 1 };
+            let k = counters[y];
+            counters[y] += 1;
+            let mut unit = u.clone();
+            unit["id"] = id.to_string().into();
+            unit["x"] = columns[k % 8].into();
+            unit["y"] = (if k >= 8 { 2 } else { y }).into();
+            team.push(unit);
+        }
+        let side: crate::models::player::Side = serde_json::from_value(serde_json::json!({
+            "name": format!("holdout-{i}"),
+            "elo": row["elo"].as_f64().unwrap_or(1400.0),
+            "units": team,
+            "items": [],
+            "level": team.len(),
+        }))
+        .map_err(|e| e.to_string())?;
+        boards.push(side);
+    }
+    if boards.is_empty() {
+        return Err(format!("no valid boards in {}", path.display()));
+    }
+    Ok(boards)
+}
+
+pub fn eval_holdout_boards(
+    net: Option<std::sync::Arc<crate::worker::entity_net::EntityNet>>,
+    opponent: &Policy,
+    holdout_path: &std::path::Path,
+    games: usize,
+    bouts_per_game: usize,
+    threads: usize,
+    seed_start: i64,
+    greedy: bool,
+    temperature: f32,
+    stateless: bool,
+    max_moves_per_stage: i32,
+) -> Result<HoldoutSummary, String> {
+    use crate::policy::tactics::capture_side;
+    use crate::trace::{FightCase, value_fight};
+    use crate::worker::entity_net::NetScratch;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    use std::time::Instant;
+
+    let ref_boards = Arc::new(load_holdout_winner_boards(holdout_path)?);
+    let n_ref = ref_boards.len();
+    let n_bouts_each = bouts_per_game.max(1).min(n_ref);
+    let n_threads = threads.max(1).min(games.max(1));
+    let next_game = Arc::new(AtomicUsize::new(0));
+    let t0 = Instant::now();
+    let d_model = net.as_ref().map(|n| n.d_model).unwrap_or(256);
+
+    let mut handles = Vec::with_capacity(n_threads);
+    for tid in 0..n_threads {
+        let net = net.clone();
+        let opp = opponent.clone();
+        let ref_boards = Arc::clone(&ref_boards);
+        let next_game = Arc::clone(&next_game);
+        handles.push(
+            thread::Builder::new()
+                .name(format!("pac-holdout-{tid}"))
+                .spawn(move || -> Result<(Vec<i32>, f64, f64, usize), String> {
+                    let record_teacher = net.is_none();
+                    let mut slot = EnvSlot::new(opp, false, record_teacher, false);
+                    let mut scratch = NetScratch::new(d_model);
+                    let mut hidden = vec![0.0f32; d_model];
+                    let mut places = Vec::new();
+                    let mut wr_sum = 0.0f64;
+                    let mut dmg_sum = 0.0f64;
+                    let mut bouts = 0usize;
+                    let mut rng = (seed_start as u64).wrapping_add((tid as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
+                    if rng == 0 {
+                        rng = 1;
+                    }
+                    loop {
+                        let g_idx = next_game.fetch_add(1, Ordering::Relaxed);
+                        if g_idx >= games {
+                            break;
+                        }
+                        hidden.fill(0.0);
+                        let seed = seed_start.wrapping_add(g_idx as i64);
+                        let seat = g_idx % 8;
+                        let mut out = slot.reset(seed, seat)?;
+                        let mut last_stage = out.stage;
+                        let mut move_budget = 0i32;
+                        while out.done == 0 {
+                            if out.stage != last_stage {
+                                move_budget = 0;
+                                last_stage = out.stage;
+                            }
+                            let mask_move = max_moves_per_stage > 0 && move_budget >= max_moves_per_stage;
+                            let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
+                            let (act, steer) = if let Some(ref n) = net {
+                                let net_out = n.forward(&out, &mut hidden, stateless, mask_move, &mut scratch);
+                                let (a, _) = sample_action(&scratch.joint_log_probs, n_act, greedy, temperature, &mut rng);
+                                (a, net_out.steer)
+                            } else {
+                                let t = out.teacher_action;
+                                let a = if t >= 0 && (t as usize) < n_act { t as usize } else { 0 };
+                                (a, out.teacher_steer)
+                            };
+                            if max_moves_per_stage > 0 && out.action_kind[act] == 5 {
+                                move_budget += 1;
+                            }
+                            out = slot.step(act as i32, steer[0], steer[1])?;
+                        }
+                        places.push(out.placement.clamp(1, 8));
+                        let hero_side = capture_side(&slot.g, seat);
+                        let stage = (out.stage.max(20) as f64).min(36.0);
+                        for k in 0..n_bouts_each {
+                            let r_idx = (g_idx * n_bouts_each + k) % n_ref;
+                            let ref_side = &ref_boards[r_idx];
+                            for &red in &[false, true] {
+                                let (blue, right) = if red { (ref_side, &hero_side) } else { (&hero_side, ref_side) };
+                                let case = FightCase {
+                                    id: "holdout".into(),
+                                    seed: (seed_start + (g_idx * 100 + k) as i64 + if red { 1 } else { 0 }) as f64,
+                                    stage,
+                                    blue: blue.clone(),
+                                    red: right.clone(),
+                                    ghost: None,
+                                    pve: None,
+                                    rule: None,
+                                    tick_ms: Some(25.0),
+                                };
+                                let res = value_fight(&case, red);
+                                let (w, d) = match (res.winner, red) {
+                                    ("blue", false) => (1.0, res.round_damage[0]),
+                                    ("red", true) => (1.0, res.round_damage[1]),
+                                    ("red", false) => (0.0, -res.round_damage[1]),
+                                    ("blue", true) => (0.0, -res.round_damage[0]),
+                                    _ => (0.5, -(stage / 2.0).ceil()),
+                                };
+                                wr_sum += w;
+                                dmg_sum += d;
+                                bouts += 1;
+                            }
+                        }
+                    }
+                    Ok((places, wr_sum, dmg_sum, bouts))
+                })
+                .map_err(|e| format!("spawn holdout worker {tid}: {e}"))?,
+        );
+    }
+
+    let mut all_places = Vec::with_capacity(games);
+    let mut total_wr = 0.0f64;
+    let mut total_dmg = 0.0f64;
+    let mut total_bouts = 0usize;
+    for h in handles {
+        let (p, w, d, b) = h.join().map_err(|_| "holdout worker panicked".to_string())??;
+        all_places.extend_from_slice(&p);
+        total_wr += w;
+        total_dmg += d;
+        total_bouts += b;
+    }
+    let nb = total_bouts.max(1) as f64;
+    let np = all_places.len().max(1) as f64;
+    Ok(HoldoutSummary {
+        games: all_places.len(),
+        ref_boards: n_ref,
+        bouts: total_bouts,
+        holdout_wr: total_wr / nb,
+        mean_dmg: total_dmg / nb,
+        mean_place: all_places.iter().map(|&p| p as f64).sum::<f64>() / np,
+        elapsed_secs: t0.elapsed().as_secs_f64(),
+    })
+}
+
 pub fn eval_entity_net_gpu(
     servers: &[(std::path::PathBuf, std::path::PathBuf)],
     max_batch: usize,

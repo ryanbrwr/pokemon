@@ -496,6 +496,9 @@ def main() -> None:
     parser.add_argument("--pfsp", action="store_true", help="Dynamically reweight practice vs craft games via PFSP (1 - wr)^p.")
     parser.add_argument("--pfsp-power", type=float, default=2.0, help="PFSP exponent p on (1 - winrate)^p.")
     parser.add_argument("--snapshot-every", type=int, default=0, help="Save a frozen league snapshot every N updates (0=off).")
+    parser.add_argument("--league-games", type=int, default=0, help="Target episodes per update vs frozen .pacnet league opponents (Boat mode).")
+    parser.add_argument("--league-seed-pacnets", type=str, default="", help="Comma-separated initial .pacnet paths to seed into the league pool.")
+    parser.add_argument("--opp-temperature", type=float, default=0.5, help="Sampling temperature for frozen .pacnet league opponents.")
     parser.add_argument("--threads", type=int, default=32)
     parser.add_argument("--ppo-epochs", type=int, default=2)
     parser.add_argument("--batch-size", type=int, default=1024)
@@ -618,8 +621,17 @@ def main() -> None:
         return kl, shp
 
     boat_inbox = Path(args.boat_inbox) if args.boat_inbox else None
+    league_shm = shm_root / "league"
+    league_wr_ema: Dict[str, float] = {}
     if boat_inbox is not None:
         boat_inbox.mkdir(parents=True, exist_ok=True)
+        league_shm.mkdir(parents=True, exist_ok=True)
+        for raw_p in [p.strip() for p in args.league_seed_pacnets.split(",") if p.strip()]:
+            src_p = Path(raw_p)
+            if src_p.is_file():
+                dst_p = league_shm / src_p.name
+                shutil.copy2(src_p, dst_p)
+                league_wr_ema[dst_p.name] = 0.5
     boat_version = [start_update]
 
     def publish_boat_manifest(update: int, stop: bool = False) -> None:
@@ -627,13 +639,30 @@ def main() -> None:
             return
         _, shape_scale = schedule(min(update, args.updates))
         n_prac, n_craft = opponent_budget()
-        tot = max(1, args.selfplay_games + n_prac + n_craft)
+        lg_names = sorted(league_wr_ema.keys())
+        n_lg = args.league_games if lg_names else 0
+        tot = max(1, args.selfplay_games + n_prac + n_craft + n_lg)
         sp_f = args.selfplay_games / tot
         pr_f = n_prac / tot
+        cr_f = n_craft / tot
+        lg_f = n_lg / tot
+        if lg_names:
+            raw_w = [max(0.05, 1.0 - league_wr_ema[n]) ** args.pfsp_power for n in lg_names]
+            sw = sum(raw_w)
+            lg_weights = ",".join(f"{w / sw:.4f}" for w in raw_w)
+            lg_list = ",".join(lg_names)
+        else:
+            lg_list = ""
+            lg_weights = ""
         manifest = (
             f"VERSION={update}\n"
             f"SP_FRAC={sp_f:.4f}\n"
             f"PRAC_FRAC={pr_f:.4f}\n"
+            f"CRAFT_FRAC={cr_f:.4f}\n"
+            f"LEAGUE_FRAC={lg_f:.4f}\n"
+            f"LEAGUE_LIST=\"{lg_list}\"\n"
+            f"LEAGUE_WEIGHTS=\"{lg_weights}\"\n"
+            f"OPP_TEMP={args.opp_temperature}\n"
             f"GAMMA={args.gamma}\n"
             f"LAM={args.gae_lambda}\n"
             f"SHAPE={shape_scale:.5f}\n"
@@ -673,12 +702,13 @@ def main() -> None:
         assert boat_inbox is not None
         t0 = time.perf_counter()
         n_prac, n_craft = opponent_budget()
-        target_eps = max(1, args.selfplay_games + n_prac + n_craft)
+        n_lg = args.league_games if league_wr_ema else 0
+        target_eps = max(1, args.selfplay_games + n_prac + n_craft + n_lg)
         min_ver = max(1, update - args.boat_max_lag)
         res: Dict[str, object] = {"dirs": []}
-        ep_counts = {"sp": 0, "prac": 0, "craft": 0}
-        wr_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0}
-        place_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0}
+        ep_counts = {"sp": 0, "prac": 0, "craft": 0, "league": 0}
+        wr_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0, "league": 0.0}
+        place_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0, "league": 0.0}
         collected = 0
         shard_i = 0
         if buf.exists():
@@ -713,13 +743,19 @@ def main() -> None:
                     shutil.rmtree(dst, ignore_errors=True)
                     continue
                 res["dirs"].append(dst)
-                k = kind if kind in ep_counts else "craft"
+                if kind.startswith("lg"):
+                    k = "league"
+                    snap_tag = kind[3:] if kind.startswith("lg-") else ""
+                    if snap_tag and snap_tag in league_wr_ema:
+                        league_wr_ema[snap_tag] = 0.8 * league_wr_ema[snap_tag] + 0.2 * wr
+                else:
+                    k = kind if kind in ep_counts else "craft"
                 ep_counts[k] += eps
                 wr_sums[k] += wr * eps
                 place_sums[k] += mp * eps
                 collected += eps
                 shard_i += 1
-        for k in ("sp", "prac", "craft"):
+        for k in ("sp", "prac", "craft", "league"):
             if ep_counts[k] > 0:
                 res[k] = {
                     "episodes": ep_counts[k],
@@ -826,12 +862,14 @@ def main() -> None:
             wall = time.perf_counter() - t_w0
             wr_cr = cr_stats["winrate"] * 100.0 if cr_stats else 0.0
             n_cr_ep = int(cr_stats["episodes"]) if cr_stats else 0
+            lg_stats = roll.get("league")
             prac_str = f" wr_prac={pr_stats['winrate']*100.0:4.1f}%(n={int(pr_stats['episodes'])})" if pr_stats else ""
+            lg_str = f" wr_lg={lg_stats['winrate']*100.0:4.1f}%(n={int(lg_stats['episodes'])})" if lg_stats else ""
             sp_place = sp_stats["mean_place"] if sp_stats else 0.0
             print(
                 f"Upd {update:03d}/{args.updates} | roll={roll['sec']:.1f}s lrn={t_learn:.1f}s wait={t_wait:.1f}s "
                 f"wall={wall:.1f}s ({step_decisions / max(wall, 1e-6):.0f} dec/s) "
-                f"| sp_place={sp_place:.2f}(eps={total_episodes}){prac_str} wr_craft={wr_cr:4.1f}%(n={n_cr_ep}) "
+                f"| sp_place={sp_place:.2f}(eps={total_episodes}){prac_str} wr_craft={wr_cr:4.1f}%(n={n_cr_ep}){lg_str} "
                 f"| kl={np.mean(stats['kl']):.3f} ent={np.mean(stats['ent']):.2f} vf={np.mean(stats['vf']):.3f} "
                 f"clip={100*np.mean(stats['clip']):.1f}% shp={shape_scale:.2f}",
                 flush=True,
@@ -840,6 +878,18 @@ def main() -> None:
                 snap_dir = out_dir / "snapshots"
                 snap_dir.mkdir(parents=True, exist_ok=True)
                 torch.save({"config": cfg.to_dict(), "model_state": model.state_dict(), "update": update}, snap_dir / f"upd_{update:03d}.pt")
+                if boat_inbox is not None:
+                    sname = f"snap{update:03d}.pacnet"
+                    stmp = league_shm / f"{sname}.tmp"
+                    export_pacnet(model, stmp)
+                    stmp.replace(league_shm / sname)
+                    league_wr_ema[sname] = 0.5
+                    # Keep pool bounded to newest 10 snapshots (never evict seeded exploiters)
+                    auto_snaps = sorted(k for k in league_wr_ema if k.startswith("snap"))
+                    while len(auto_snaps) > 8:
+                        old = auto_snaps.pop(0)
+                        league_wr_ema.pop(old, None)
+                        (league_shm / old).unlink(missing_ok=True)
 
             if update % args.eval_every == 0 or update == args.updates:
                 if update < args.updates:

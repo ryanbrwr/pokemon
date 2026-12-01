@@ -1,6 +1,7 @@
 use pac_sim::policy::Policy;
 use pac_sim::worker::batch_env::{
-    eval_entity_net, eval_entity_net_gpu, rollout_entity_net, rollout_entity_net_gpu,
+    eval_entity_net, eval_entity_net_gpu, eval_holdout_boards, rollout_entity_net,
+    rollout_entity_net_gpu,
 };
 use pac_sim::worker::entity_net::EntityNet;
 use std::path::PathBuf;
@@ -40,6 +41,10 @@ fn main() {
     let mut max_batch: usize = 512;
     let mut envs_per_thread: usize = 8;
     let mut opponent_path: Option<PathBuf> = None;
+    let mut opponent_pacnet_path: Option<PathBuf> = None;
+    let mut opp_temperature: f32 = 0.5;
+    let mut holdout_boards_path = PathBuf::from("full-match/benchmark/recorded-ranked-winners-256.json");
+    let mut holdout_bouts: usize = 8;
     let mut out_dir = PathBuf::from(".full-build/rl-shard");
     let mut games: usize = 128;
     let mut threads: usize = std::thread::available_parallelism()
@@ -65,6 +70,10 @@ fn main() {
             "--max-batch" => { i += 1; max_batch = args[i].parse().expect("invalid --max-batch"); }
             "--envs-per-thread" => { i += 1; envs_per_thread = args[i].parse().expect("invalid --envs-per-thread"); }
             "--opponent" => { i += 1; opponent_path = Some(PathBuf::from(&args[i])); }
+            "--opponent-pacnet" => { i += 1; opponent_pacnet_path = Some(PathBuf::from(&args[i])); }
+            "--opp-temperature" => { i += 1; opp_temperature = args[i].parse().expect("invalid --opp-temperature"); }
+            "--holdout-boards" => { i += 1; holdout_boards_path = PathBuf::from(&args[i]); }
+            "--holdout-bouts" => { i += 1; holdout_bouts = args[i].parse().expect("invalid --holdout-bouts"); }
             "--out" => { i += 1; out_dir = PathBuf::from(&args[i]); }
             "--games" => { i += 1; games = args[i].parse().expect("invalid --games"); }
             "--threads" => { i += 1; threads = args[i].parse().expect("invalid --threads"); }
@@ -87,6 +96,12 @@ fn main() {
     }
 
     let opp = load_policy(opponent_path.as_ref());
+    let opp_net = opponent_pacnet_path.as_ref().map(|p| {
+        Arc::new(EntityNet::load(p).unwrap_or_else(|e| {
+            eprintln!("failed to load --opponent-pacnet {}: {e}", p.display());
+            std::process::exit(1);
+        }))
+    });
     let gpu_servers = gpu_servers_spec.as_deref().map(parse_gpu_servers);
 
     match mode.as_str() {
@@ -101,7 +116,10 @@ fn main() {
                     eprintln!("failed to load .pacnet {}: {e}", model_path.display());
                     std::process::exit(1);
                 }));
-                eval_entity_net(net, &opp, games, threads, seed, greedy, temperature, stateless, max_moves)
+                eval_entity_net(
+                    net, &opp, opp_net, opp_temperature, games, threads, seed, greedy, temperature,
+                    stateless, max_moves,
+                )
             }
             .unwrap_or_else(|e| {
                 eprintln!("eval failed: {e}");
@@ -132,8 +150,9 @@ fn main() {
                     std::process::exit(1);
                 }));
                 rollout_entity_net(
-                    net, &opp, games, threads, seed, all_seats, temperature, stateless, max_moves,
-                    gamma, lam, shape_scale, step_penalty, &out_dir,
+                    net, &opp, opp_net, opp_temperature, games, threads, seed, all_seats,
+                    temperature, stateless, max_moves, gamma, lam, shape_scale, step_penalty,
+                    &out_dir,
                 )
             }
             .unwrap_or_else(|e| {
@@ -154,8 +173,36 @@ fn main() {
                 mb,
             );
         }
+        "holdout" => {
+            let net = if model_path.as_os_str().is_empty() {
+                None
+            } else {
+                Some(Arc::new(EntityNet::load(&model_path).unwrap_or_else(|e| {
+                    eprintln!("failed to load .pacnet {}: {e}", model_path.display());
+                    std::process::exit(1);
+                })))
+            };
+            let s = eval_holdout_boards(
+                net, &opp, &holdout_boards_path, games, holdout_bouts, threads, seed, greedy,
+                temperature, stateless, max_moves,
+            )
+            .unwrap_or_else(|e| {
+                eprintln!("holdout failed: {e}");
+                std::process::exit(1);
+            });
+            println!(
+                "RUST_HOLDOUT games={} ref_boards={} bouts={} sec={:.2} holdout_wr={:.1}% mean_dmg={:.2} mean_place={:.2}",
+                s.games,
+                s.ref_boards,
+                s.bouts,
+                s.elapsed_secs,
+                s.holdout_wr * 100.0,
+                s.mean_dmg,
+                s.mean_place,
+            );
+        }
         other => {
-            eprintln!("Unknown --mode {other} (expected eval or rollout)");
+            eprintln!("Unknown --mode {other} (expected eval, rollout, or holdout)");
             std::process::exit(2);
         }
     }
