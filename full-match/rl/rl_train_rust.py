@@ -701,7 +701,7 @@ def main() -> None:
                 except Exception:
                     f.unlink(missing_ok=True)
                     continue
-                if ver < min_ver:
+                if ver < min_ver or ver > update:
                     f.unlink(missing_ok=True)
                     continue
                 dst = buf / f"s_{shard_i:04d}"
