@@ -69,12 +69,13 @@ def load_merged_rl_shards_to_device(shard_dirs: List[Path], device: torch.device
     ep_off = 0
     has_hidden = True
     for sd in shard_dirs:
+        n_rows = int(np.load(sd / "action.npy").shape[0])
         for k in ROW_KEYS + FLAT_KEYS:
             arr = np.load(sd / f"{k}.npy")
             if k == "entity_offsets":
-                arr = arr.astype(np.int64, copy=False) + e_off
+                arr = arr[:n_rows].astype(np.int64, copy=False) + e_off
             elif k == "action_offsets":
-                arr = arr.astype(np.int64, copy=False) + a_off
+                arr = arr[:n_rows].astype(np.int64, copy=False) + a_off
             parts[k].append(arr)
         e_off += int(parts["entity_group_flat"][-1].shape[0])
         a_off += int(parts["action_kind_flat"][-1].shape[0])
