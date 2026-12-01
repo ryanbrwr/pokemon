@@ -496,6 +496,8 @@ def main() -> None:
     parser.add_argument("--envs-per-thread", type=int, default=8)
     parser.add_argument("--max-batch", type=int, default=512)
     parser.add_argument("--compile", action="store_true", help="Use torch.compile with bucketed (E, A) shapes on the GPU learner.")
+    parser.add_argument("--boat-inbox", type=str, default="", help="Directory where remote Boat workers drop <ver>_<kind>_<eps>_*.tar.zst shards; enables decoupled CPU-fleet actor mode.")
+    parser.add_argument("--boat-max-lag", type=int, default=3, help="Max policy version lag accepted from remote Boat workers.")
     args = parser.parse_args()
 
     device = select_device(args.device)
@@ -582,7 +584,46 @@ def main() -> None:
         shp = args.shape_start + (args.shape_end - args.shape_start) * frac
         return kl, shp
 
-    def sync_actor_weights(slot_name: str) -> Optional[Path]:
+    boat_inbox = Path(args.boat_inbox) if args.boat_inbox else None
+    if boat_inbox is not None:
+        boat_inbox.mkdir(parents=True, exist_ok=True)
+    boat_version = [start_update]
+
+    def publish_boat_manifest(update: int, stop: bool = False) -> None:
+        if boat_inbox is None:
+            return
+        _, shape_scale = schedule(min(update, args.updates))
+        n_prac, n_craft = opponent_budget()
+        tot = max(1, args.selfplay_games + n_prac + n_craft)
+        sp_f = args.selfplay_games / tot
+        pr_f = n_prac / tot
+        manifest = (
+            f"VERSION={update}\n"
+            f"SP_FRAC={sp_f:.4f}\n"
+            f"PRAC_FRAC={pr_f:.4f}\n"
+            f"GAMMA={args.gamma}\n"
+            f"LAM={args.gae_lambda}\n"
+            f"SHAPE={shape_scale:.5f}\n"
+            f"STEP_PEN={args.step_penalty}\n"
+            f"TEMP={args.temperature}\n"
+            f"MAX_MOVES={args.max_moves_per_stage}\n"
+            f"STATELESS={1 if args.stateless else 0}\n"
+            f"STOP={1 if stop else 0}\n"
+        )
+        m_tmp = shm_root / "version.txt.tmp"
+        m_tmp.write_text(manifest)
+        m_tmp.replace(shm_root / "version.txt")
+
+    def sync_actor_weights(slot_name: str, update_ver: Optional[int] = None) -> Optional[Path]:
+        if boat_inbox is not None and slot_name != "eval":
+            p_path = shm_root / "actor.pacnet"
+            p_tmp = shm_root / "actor.pacnet.tmp"
+            export_pacnet(model, p_tmp)
+            p_tmp.replace(p_path)
+            if update_ver is not None:
+                boat_version[0] = update_ver
+                publish_boat_manifest(update_ver, stop=False)
+            return p_path
         if gpu_pool is not None:
             w_path = shm_root / f"actor_{slot_name}.pt"
             tmp = w_path.with_suffix(".pt.tmp")
@@ -594,8 +635,71 @@ def main() -> None:
         export_pacnet(model, p_path)
         return p_path
 
+    def collect_from_boat(update: int, buf: Path) -> Dict[str, object]:
+        """Drain completed .tar.zst shards dropped by remote Boat CPU workers into boat_inbox."""
+        assert boat_inbox is not None
+        t0 = time.perf_counter()
+        n_prac, n_craft = opponent_budget()
+        target_eps = max(1, args.selfplay_games + n_prac + n_craft)
+        min_ver = max(1, update - args.boat_max_lag)
+        res: Dict[str, object] = {"dirs": []}
+        ep_counts = {"sp": 0, "prac": 0, "craft": 0}
+        wr_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0}
+        place_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0}
+        collected = 0
+        shard_i = 0
+        if buf.exists():
+            shutil.rmtree(buf, ignore_errors=True)
+        buf.mkdir(parents=True, exist_ok=True)
+        while collected < target_eps:
+            files = sorted(boat_inbox.glob("*.tar.zst"))
+            if not files:
+                time.sleep(0.25)
+                continue
+            for f in files:
+                if collected >= target_eps:
+                    break
+                parts = f.name.split("_")
+                try:
+                    ver = int(parts[0].lstrip("v"))
+                    kind = parts[1]
+                    eps = int(parts[2])
+                    mp = float(parts[3]) / 100.0 if len(parts) > 3 else 4.5
+                    wr = float(parts[4]) / 1000.0 if len(parts) > 4 else 0.5
+                except Exception:
+                    f.unlink(missing_ok=True)
+                    continue
+                if ver < min_ver:
+                    f.unlink(missing_ok=True)
+                    continue
+                dst = buf / f"s_{shard_i:04d}"
+                dst.mkdir(parents=True, exist_ok=True)
+                rc = subprocess.run(["tar", "--zstd", "-xf", str(f), "-C", str(dst)], capture_output=True)
+                f.unlink(missing_ok=True)
+                if rc.returncode != 0 or not (dst / "action.npy").is_file():
+                    shutil.rmtree(dst, ignore_errors=True)
+                    continue
+                res["dirs"].append(dst)
+                k = kind if kind in ep_counts else "craft"
+                ep_counts[k] += eps
+                wr_sums[k] += wr * eps
+                place_sums[k] += mp * eps
+                collected += eps
+                shard_i += 1
+        for k in ("sp", "prac", "craft"):
+            if ep_counts[k] > 0:
+                res[k] = {
+                    "episodes": ep_counts[k],
+                    "mean_place": place_sums[k] / ep_counts[k],
+                    "winrate": wr_sums[k] / ep_counts[k],
+                }
+        res["sec"] = time.perf_counter() - t0
+        return res
+
     def collect(update: int, pacnet: Optional[Path], buf: Path) -> Dict[str, object]:
         """Runs in a background thread: Rust actors write shards for `update` into /dev/shm."""
+        if boat_inbox is not None:
+            return collect_from_boat(update, buf)
         _, shape_scale = schedule(update)
         t0 = time.perf_counter()
         res: Dict[str, object] = {"dirs": []}
@@ -653,7 +757,7 @@ def main() -> None:
     try:
         # Behaviour policy for update u is the weights after update u-2 (one update stale);
         # PPO ratios use the stored behaviour log-probs, so this stays on-policy-corrected.
-        actor_0 = sync_actor_weights("0")
+        actor_0 = sync_actor_weights("0", update_ver=start_update)
         pending = pool.submit(collect, start_update, actor_0, shm_root / "buf_0")
 
         for update in range(start_update, args.updates + 1):
@@ -675,7 +779,7 @@ def main() -> None:
 
             if update < args.updates:
                 slot = update % 2
-                actor_net = sync_actor_weights(str(slot))
+                actor_net = sync_actor_weights(str(slot), update_ver=update + 1)
                 pending = pool.submit(collect, update + 1, actor_net, shm_root / f"buf_{slot}")
 
             t_l0 = time.perf_counter()
@@ -739,6 +843,7 @@ def main() -> None:
             else:
                 save(update)
     finally:
+        publish_boat_manifest(args.updates, stop=True)
         pool.shutdown()
         if gpu_pool is not None:
             gpu_pool.close()
