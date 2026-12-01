@@ -56,16 +56,48 @@ FLAT_KEYS = (
 
 def load_rl_shard_to_device(shard_dir: Path, device: torch.device) -> Dict[str, torch.Tensor]:
     """Loads a whole CSR shard straight onto the GPU so minibatch gathers never touch the CPU."""
+    return load_merged_rl_shards_to_device([shard_dir], device)
+
+
+def load_merged_rl_shards_to_device(shard_dirs: List[Path], device: torch.device) -> Dict[str, torch.Tensor]:
+    """Concatenates multiple CSR shards into ONE merged GPU batch with globally normalized advantages."""
+    parts: Dict[str, List[np.ndarray]] = {k: [] for k in ROW_KEYS + FLAT_KEYS}
+    hidden_parts: List[np.ndarray] = []
+    ep_parts: List[np.ndarray] = []
+    e_off = 0
+    a_off = 0
+    ep_off = 0
+    has_hidden = True
+    for sd in shard_dirs:
+        for k in ROW_KEYS + FLAT_KEYS:
+            arr = np.load(sd / f"{k}.npy")
+            if k == "entity_offsets":
+                arr = arr.astype(np.int64, copy=False) + e_off
+            elif k == "action_offsets":
+                arr = arr.astype(np.int64, copy=False) + a_off
+            parts[k].append(arr)
+        e_off += int(parts["entity_group_flat"][-1].shape[0])
+        a_off += int(parts["action_kind_flat"][-1].shape[0])
+        ep = np.load(sd / "episode_id.npy").astype(np.int64, copy=False)
+        ep_parts.append(ep + ep_off)
+        ep_off += int(ep.max()) + 1 if ep.size > 0 else 0
+        hp = sd / "hidden.npy"
+        if has_hidden and hp.exists():
+            hidden_parts.append(np.load(hp))
+        else:
+            has_hidden = False
+
     out: Dict[str, torch.Tensor] = {}
     for k in ROW_KEYS + FLAT_KEYS:
-        out[k] = torch.from_numpy(np.load(shard_dir / f"{k}.npy")).to(device)
-    hidden_p = shard_dir / "hidden.npy"
-    if hidden_p.exists():
-        out["hidden"] = torch.from_numpy(np.load(hidden_p)).to(device)
+        merged = parts[k][0] if len(parts[k]) == 1 else np.concatenate(parts[k], axis=0)
+        out[k] = torch.from_numpy(merged).to(device)
+    if has_hidden and hidden_parts:
+        h_merged = hidden_parts[0] if len(hidden_parts) == 1 else np.concatenate(hidden_parts, axis=0)
+        out["hidden"] = torch.from_numpy(h_merged).to(device)
     adv = out["advantages"].float()
     out["advantages"] = (adv - adv.mean()) / (adv.std(unbiased=False) + 1e-8)
-    out["action_count_np"] = np.load(shard_dir / "action_count.npy")
-    out["episode_id_np"] = np.load(shard_dir / "episode_id.npy")
+    out["action_count_np"] = out["action_count"].cpu().numpy()
+    out["episode_id_np"] = ep_parts[0] if len(ep_parts) == 1 else np.concatenate(ep_parts, axis=0)
     return out
 
 
@@ -392,13 +424,13 @@ def ppo_update(
                 )}
                 fn_ref = compiled_ref if use_c and compiled_ref is not None else bc_ref
                 fn_mod = compiled_model if use_c else model
-                with torch.no_grad(), torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
-                    ref_jlp = fn_ref(**inputs, hidden=None)["joint_log_probs"].float()
                 init_h = (
                     shard["hidden"][torch.from_numpy(init_idx).to(device)].float()
                     if init_idx is not None
                     else None
                 )
+                with torch.no_grad(), torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
+                    ref_jlp = fn_ref(**inputs, hidden=init_h, seq_len=args.seq_len if use_seq else 1)["joint_log_probs"].float()
                 with torch.amp.autocast(device_type=device.type, dtype=amp_dtype, enabled=use_amp):
                     out = fn_mod(**inputs, hidden=init_h, seq_len=args.seq_len if use_seq else 1)
                     jlp = out["joint_log_probs"].float()
@@ -765,7 +797,7 @@ def main() -> None:
             t_w0 = time.perf_counter()
             roll = pending.result()
             t_wait = time.perf_counter() - t_w0
-            shards = [load_rl_shard_to_device(d, device) for d in roll["dirs"]]
+            shards = [load_merged_rl_shards_to_device(roll["dirs"], device)] if roll["dirs"] else []
             for d in roll["dirs"]:
                 shutil.rmtree(d, ignore_errors=True)
             step_decisions = sum(int(s["action"].shape[0]) for s in shards)
