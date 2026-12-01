@@ -20,7 +20,7 @@ use crate::{
     worker::{
         actions::{Action, ActionView, legal_action_list},
         actors::{Actors, perform},
-        control::craft_choice_stage,
+        control::{craft_choice, craft_choice_stage},
         features::action_features,
         lobby::{deal, drive, prepare, steer},
         observation::observation,
@@ -216,6 +216,7 @@ struct EnvSlot {
     teacher_phase_steps: [u8; 8],
     teacher_route: [Option<Plan>; 8],
     combat_search: bool,
+    macro_only: bool,
 }
 
 impl EnvSlot {
@@ -270,6 +271,7 @@ impl EnvSlot {
             teacher_phase_steps: [0; 8],
             teacher_route: std::array::from_fn(|_| None),
             combat_search: std::env::var("PAC_COMBAT_SEARCH").as_deref() == Ok("1"),
+            macro_only: std::env::var("PAC_MACRO_ONLY").as_deref() == Ok("1"),
         }
     }
 
@@ -340,10 +342,15 @@ impl EnvSlot {
 
         match chosen {
             Action::Advance => {
-                if self.combat_search
+                if (self.combat_search || self.macro_only)
                     && self.g.state.phase == GamePhaseState::PICK
                     && self.g.state.players[self.seat].alive
                 {
+                    if self.macro_only {
+                        let plan_copy = self.plans[self.seat].clone();
+                        let pol_copy = self.opponent_policy.clone();
+                        crate::policy::deploy_craft_lineup(&mut self.g, self.seat, &plan_copy, &pol_copy);
+                    }
                     let stage = self.g.state.stage_level;
                     let neutral = crate::game::pve::pve_stage(&mut self.g, stage).is_some();
                     if !neutral {
@@ -486,6 +493,9 @@ impl EnvSlot {
 
     fn capture_actions(&mut self, require_non_trivial: bool) -> bool {
         let mut actions = legal_action_list(&mut self.g, self.seat);
+        if self.macro_only && self.g.state.phase == GamePhaseState::PICK {
+            actions.retain(|a| !matches!(a, Action::Move { .. } | Action::Switch { .. } | Action::Lock));
+        }
         if !self.record_teacher && self.g.state.phase == GamePhaseState::PICK {
             let s = self.seat.min(7);
             let cur_stage = self.g.state.stage_level as i32;
@@ -647,10 +657,17 @@ impl EnvSlot {
                     } else {
                         let pol_refs: Vec<&Policy> =
                             (0..self.g.seats()).map(|s| &self.policies[s]).collect();
-                        drive(&mut self.g, &scripted, &self.plans, &pol_refs);
-                        if self.g.state.players[self.seat].alive && self.capture_actions(true) {
-                            self.prep_remaining = 1;
-                            return Ok(());
+                        if self.macro_only {
+                            let all_alive: Vec<Seat> = (0..self.g.seats())
+                                .filter(|&s| self.g.state.players[s].alive)
+                                .collect();
+                            drive(&mut self.g, &all_alive, &self.plans, &pol_refs);
+                        } else {
+                            drive(&mut self.g, &scripted, &self.plans, &pol_refs);
+                            if self.g.state.players[self.seat].alive && self.capture_actions(true) {
+                                self.prep_remaining = 1;
+                                return Ok(());
+                            }
                         }
                     }
                 }
@@ -935,14 +952,18 @@ impl EnvSlot {
                         self.teacher_phase_steps[s] = 0;
                     }
                     let mut phase = self.teacher_stage_phase[s];
-                    let chosen = craft_choice_stage(
-                        &mut self.g,
-                        self.seat,
-                        &menu_vals,
-                        &pol,
-                        &mut plan_ref,
-                        &mut phase,
-                    );
+                    let chosen = if self.macro_only {
+                        craft_choice(&mut self.g, self.seat, &menu_vals, &pol, &mut plan_ref)
+                    } else {
+                        craft_choice_stage(
+                            &mut self.g,
+                            self.seat,
+                            &menu_vals,
+                            &pol,
+                            &mut plan_ref,
+                            &mut phase,
+                        )
+                    };
                     if phase != self.teacher_stage_phase[s] {
                         self.teacher_stage_phase[s] = phase;
                         self.teacher_phase_steps[s] = 0;
