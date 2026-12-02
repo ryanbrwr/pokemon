@@ -610,7 +610,7 @@ def main() -> None:
 
     def opponent_budget() -> tuple[int, int]:
         total = args.practice_games + args.craft_games
-        if not args.pfsp or total <= 0:
+        if not args.pfsp or args.practice_games <= 0 or args.craft_games <= 0:
             return args.practice_games, args.craft_games
         wp = max(0.05, 1.0 - pfsp_wr["prac"]) ** args.pfsp_power
         wc = max(0.05, 1.0 - pfsp_wr["craft"]) ** args.pfsp_power

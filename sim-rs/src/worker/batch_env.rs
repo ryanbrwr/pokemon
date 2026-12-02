@@ -2206,6 +2206,7 @@ pub fn rollout_entity_net(
                                         let hero_side = capture_side(&slot.g, s);
                                         let stg = (out.stage.max(20) as f64).min(36.0);
                                         let mut wins = 0.0f64;
+                                        let mut dmg_sum = 0.0f64;
                                         let n_b = 4usize.min(eb.len());
                                         for k in 0..n_b {
                                             let r_idx = (lobby_idx * 4 + s * 3 + k) % eb.len();
@@ -2223,13 +2224,20 @@ pub fn rollout_entity_net(
                                                 tick_ms: Some(25.0),
                                             };
                                             let r = value_fight(&case, red);
-                                            wins += match (r.winner, red) {
-                                                ("blue", false) | ("red", true) => 1.0,
-                                                ("red", false) | ("blue", true) => 0.0,
-                                                _ => 0.5,
+                                            let (w, d) = match (r.winner, red) {
+                                                ("blue", false) => (1.0, r.round_damage[0]),
+                                                ("red", true) => (1.0, r.round_damage[1]),
+                                                ("red", false) => (0.0, -r.round_damage[1]),
+                                                ("blue", true) => (0.0, -r.round_damage[0]),
+                                                _ => (0.5, -(stg / 2.0).ceil()),
                                             };
+                                            wins += w;
+                                            dmg_sum += d;
                                         }
-                                        elite_bonus = elite_board_bonus * (wins / n_b as f64) as f32;
+                                        let wr = wins / n_b as f64;
+                                        let dmg_norm = (dmg_sum / n_b as f64 / 20.0).clamp(-1.0, 1.0);
+                                        let bag_pen = (hero_side.items.len() as f32).min(4.0) * 0.03;
+                                        elite_bonus = elite_board_bonus * (wr as f32 + 0.35 * dmg_norm as f32) - bag_pen;
                                     }
                                 }
                             }
