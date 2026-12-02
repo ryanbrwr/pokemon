@@ -40,7 +40,7 @@ pub const ENTITY_DIM: usize = RICH_UNIT;
 /// Maximum legal actions exposed per decision.
 pub const MAX_ACTIONS: usize = 384;
 /// Continuous features per legal action (24 details + 16 entity deltas).
-pub const ACTION_FEAT_DIM: usize = 52;
+pub const ACTION_FEAT_DIM: usize = 56;
 /// Number of native action kinds (`training::KINDS`).
 pub const NUM_ACTION_KINDS: usize = KINDS.len();
 
@@ -218,6 +218,7 @@ struct EnvSlot {
     combat_search: bool,
     macro_only: bool,
     macro_fielding: bool,
+    neural_lineup: bool,
     user_fielded_stage: [i32; 8],
 }
 
@@ -273,8 +274,9 @@ impl EnvSlot {
             teacher_phase_steps: [0; 8],
             teacher_route: std::array::from_fn(|_| None),
             combat_search: std::env::var("PAC_COMBAT_SEARCH").as_deref() == Ok("1"),
-            macro_only: matches!(std::env::var("PAC_MACRO_ONLY").as_deref(), Ok("1") | Ok("2")),
-            macro_fielding: std::env::var("PAC_MACRO_ONLY").as_deref() == Ok("2"),
+            macro_only: matches!(std::env::var("PAC_MACRO_ONLY").as_deref(), Ok("1") | Ok("2") | Ok("3")),
+            macro_fielding: matches!(std::env::var("PAC_MACRO_ONLY").as_deref(), Ok("2") | Ok("3")),
+            neural_lineup: std::env::var("PAC_MACRO_ONLY").as_deref() == Ok("3"),
             user_fielded_stage: [-1; 8],
         }
     }
@@ -357,7 +359,7 @@ impl EnvSlot {
                     && self.g.state.phase == GamePhaseState::PICK
                     && self.g.state.players[self.seat].alive
                 {
-                    if self.macro_only {
+                    if self.macro_only && !self.neural_lineup {
                         let should_deploy = if self.macro_fielding {
                             let s = self.seat.min(7);
                             let cur_stage = self.g.state.stage_level as i32;
@@ -541,10 +543,19 @@ impl EnvSlot {
                     }
                 }
                 let mut seen_bench_move = std::collections::HashSet::new();
+                let mut seen_bench_row = std::collections::HashSet::new();
+                let neural_lineup = self.neural_lineup;
                 actions.retain(|a| match a {
                     Action::Lock => false,
                     Action::Move { id, y, .. } => {
-                        *y > 0 && is_bench_id.contains(id.as_ref()) && seen_bench_move.insert(id.clone())
+                        if *y <= 0 || !is_bench_id.contains(id.as_ref()) {
+                            false
+                        } else if neural_lineup {
+                            // Up to 3 discrete in-distribution row slots (y=1 back, y=2 mid, y=3 front) per bench unit
+                            seen_bench_row.insert((id.clone(), *y))
+                        } else {
+                            seen_bench_move.insert(id.clone())
+                        }
                     }
                     Action::Switch { id, y, .. } => {
                         let src_bench = is_bench_id.contains(id.as_ref());
@@ -977,6 +988,107 @@ impl EnvSlot {
             out.action_feats[dst + 49] = opp_p;
             out.action_feats[dst + 50] = self_c;
             out.action_feats[dst + 51] = alive_norm;
+            // S6 Human-Meta action features [52..56] (non-holdout 1450-1530 Elo priors)
+            let hm = crate::worker::human_meta::human_meta_prior();
+            let board_names: Vec<&str> = field_ids.iter().map(|&uid| self.g.world[uid].name.as_str()).collect();
+            let unit_by_id = |uid_str: &str| -> Option<(&str, f32, bool)> {
+                for &pid in field_ids.iter().chain(bench_ids.iter()) {
+                    let u = &self.g.world[pid];
+                    if u.id == uid_str {
+                        return Some((u.name.as_str(), u.stars as f32, u.position_y > 0));
+                    }
+                }
+                None
+            };
+            let unit_by_hex = |hx: i32, hy: i32| -> Option<(&str, f32, bool, usize)> {
+                for &pid in field_ids.iter().chain(bench_ids.iter()) {
+                    let u = &self.g.world[pid];
+                    if u.position_x == hx && u.position_y == hy {
+                        return Some((u.name.as_str(), u.stars as f32, u.position_y > 0, u.items.values().len()));
+                    }
+                }
+                None
+            };
+            let avg_pair_syn = |uname: &str| -> f32 {
+                if board_names.is_empty() {
+                    return 0.0;
+                }
+                let sum: f32 = board_names.iter().map(|&bn| hm.pair_synergy(uname, bn)).sum();
+                (sum / board_names.len() as f32).clamp(0.0, 1.0)
+            };
+            let (m_unit, m_syn, m_bis, m_delta) = match act {
+                Action::Buy(slot) => {
+                    if let Some(pkm) = shop_snapshot.get(*slot) {
+                        let un = pkm.as_str();
+                        (hm.unit_score(un), avg_pair_syn(un), 0.0, 0.0)
+                    } else {
+                        (0.0, 0.0, 0.0, 0.0)
+                    }
+                }
+                Action::Equip { item, x, y } => {
+                    if let Some((un, stars, on_b, n_it)) = unit_by_hex(*x, *y) {
+                        let us = hm.unit_score(un);
+                        let bis = hm.bis_item_score(un, item.as_str());
+                        // Strongly prefer fielded board units and stacking carries (1-2 existing items)
+                        let stack_bonus = if n_it == 1 || n_it == 2 { 0.22 } else { 0.0 };
+                        let dlt = if on_b {
+                            bis + 0.35 * (stars / 3.0) + 0.25 * us + stack_bonus
+                        } else {
+                            -0.5
+                        };
+                        (us, avg_pair_syn(un), bis, dlt.clamp(-1.0, 2.0))
+                    } else {
+                        (0.0, 0.0, 0.0, 0.0)
+                    }
+                }
+                Action::Move { id, y, .. } => {
+                    if let Some((un, stars, _)) = unit_by_id(id.as_ref()) {
+                        let us = hm.unit_score(un);
+                        let syn = avg_pair_syn(un);
+                        let (rng, n_it, max_hp) = field_ids.iter().chain(bench_ids.iter())
+                            .find(|&&pid| self.g.world[pid].id == id.as_ref())
+                            .map_or((1.0, 0usize, 100.0), |&pid| {
+                                let u = &self.g.world[pid];
+                                (u.range, u.items.values().len(), u.max_hp)
+                            });
+                        let row_ok = if (rng <= 1.0 && *y == 3) || (rng > 1.0 && *y == 1) { 0.35 } else if *y == 2 { 0.12 } else { -0.10 };
+                        let pwr = (stars * 0.45) + (n_it as f32 * 0.30) + (max_hp as f32 / 800.0).min(0.6);
+                        let dlt = pwr + 0.45 * us + 0.45 * syn + row_ok;
+                        (us, syn, 0.0, dlt.clamp(-1.0, 3.0))
+                    } else {
+                        (0.0, 0.0, 0.0, 0.0)
+                    }
+                }
+                Action::Switch { id, x, y } => {
+                    if let (Some((u_src, s_src, b_src)), Some((u_dst, s_dst, b_dst, it_dst))) =
+                        (unit_by_id(id.as_ref()), unit_by_hex(*x, *y))
+                    {
+                        let it_src = field_ids.iter().chain(bench_ids.iter())
+                            .find(|&&pid| self.g.world[pid].id == id.as_ref())
+                            .map_or(0usize, |&pid| self.g.world[pid].items.values().len());
+                        let (enter_u, enter_s, enter_it, exit_u, exit_s, exit_it) = if !b_src && b_dst {
+                            (u_src, s_src, it_src, u_dst, s_dst, it_dst)
+                        } else {
+                            (u_dst, s_dst, it_dst, u_src, s_src, it_src)
+                        };
+                        let us_in = hm.unit_score(enter_u);
+                        let syn_in = avg_pair_syn(enter_u);
+                        let us_out = hm.unit_score(exit_u);
+                        let syn_out = avg_pair_syn(exit_u);
+                        let pwr_in = enter_s * 0.65 + enter_it as f32 * 0.45 + 0.40 * (us_in + syn_in);
+                        let pwr_out = exit_s * 0.65 + exit_it as f32 * 0.45 + 0.40 * (us_out + syn_out);
+                        let dlt = pwr_in - pwr_out;
+                        (us_in, syn_in, 0.0, dlt.clamp(-2.0, 2.0))
+                    } else {
+                        (0.0, 0.0, 0.0, 0.0)
+                    }
+                }
+                _ => (0.0, 0.0, 0.0, 0.0),
+            };
+            out.action_feats[dst + 52] = m_unit;
+            out.action_feats[dst + 53] = m_syn;
+            out.action_feats[dst + 54] = m_bis;
+            out.action_feats[dst + 55] = m_delta;
             let (e_idx, hex) = match act {
                 Action::Buy(slot) | Action::Remove(slot) => {
                     (shop_slot_to_entity.get(slot).copied().unwrap_or(-1), -1)
@@ -1571,7 +1683,66 @@ pub fn collect_dagger_bc(
                                 let mask_move = move_budget[s] >= 4;
                                 let net_out = tn.forward(&out, &mut t_hiddens[s], false, mask_move, &mut t_scratch);
                                 let na = (n_act.max(0) as usize).min(MAX_ACTIONS);
-                                let (a, _) = sample_action(&t_scratch.joint_log_probs, na, false, 0.35, &mut rng);
+                                let hm_teacher = std::env::var("PAC_HUMAN_META_TEACHER").as_deref() == Ok("1");
+                                let mut chosen_a: Option<usize> = None;
+                                if hm_teacher && out.phase == 0 && na > 0 {
+                                    // Gentle human-meta comp & BiS equip nudge on Buy/Equip logits
+                                    for i in 0..na {
+                                        match slot.pending_actions.get(i) {
+                                            Some(Action::Buy(_)) => {
+                                                let us = out.action_feats[i * ACTION_FEAT_DIM + 52];
+                                                let syn = out.action_feats[i * ACTION_FEAT_DIM + 53];
+                                                t_scratch.joint_log_probs[i] += 0.15 * us + 0.25 * syn;
+                                            }
+                                            Some(Action::Equip { .. }) => {
+                                                let bis = out.action_feats[i * ACTION_FEAT_DIM + 54];
+                                                t_scratch.joint_log_probs[i] += 0.35 * bis;
+                                            }
+                                            _ => {}
+                                        }
+                                    }
+                                    // Once teacher finishes shopping/combining (wants to Advance), handle lineup deployment cleanly
+                                    let (top_a, _) = sample_action(&t_scratch.joint_log_probs, na, true, 1.0, &mut rng);
+                                    if matches!(slot.pending_actions.get(top_a), Some(Action::Advance)) {
+                                        let p_cur = &slot.g.world.players[s];
+                                        let cap = p_cur.level.max(1.0) as usize;
+                                        let on_b = p_cur.board.keys().into_iter().filter(|&id| {
+                                            slot.g.world[id].position_y > 0 && pokemon::does_count_for_team_size(&slot.g, id)
+                                        }).count();
+                                        if on_b < cap {
+                                            let mut best_mv: Option<(usize, f32)> = None;
+                                            for i in 0..na {
+                                                if matches!(slot.pending_actions.get(i), Some(Action::Move { y, .. }) if *y > 0) {
+                                                    let sc = out.action_feats[i * ACTION_FEAT_DIM + 55];
+                                                    if best_mv.map_or(true, |(_, bs)| sc > bs) {
+                                                        best_mv = Some((i, sc));
+                                                    }
+                                                }
+                                            }
+                                            if let Some((idx, _)) = best_mv {
+                                                chosen_a = Some(idx);
+                                            }
+                                        } else if move_budget[s] < 3 {
+                                            let mut best_sw: Option<(usize, f32)> = None;
+                                            for i in 0..na {
+                                                if matches!(slot.pending_actions.get(i), Some(Action::Switch { .. })) {
+                                                    let sc = out.action_feats[i * ACTION_FEAT_DIM + 55];
+                                                    if sc > 0.30 && best_sw.map_or(true, |(_, bs)| sc > bs) {
+                                                        best_sw = Some((i, sc));
+                                                    }
+                                                }
+                                            }
+                                            if let Some((idx, _)) = best_sw {
+                                                chosen_a = Some(idx);
+                                            }
+                                        }
+                                    }
+                                }
+                                let a = if let Some(ca) = chosen_a {
+                                    ca
+                                } else {
+                                    sample_action(&t_scratch.joint_log_probs, na, hm_teacher, 0.35, &mut rng).0
+                                };
                                 out.teacher_action = a as i32;
                                 out.teacher_steer = net_out.steer;
                                 if out.action_kind[a] == 5 {
