@@ -69,6 +69,8 @@ def load_merged_rl_shards_to_device(shard_dirs: List[Path], device: torch.device
     ep_off = 0
     has_hidden = True
     for sd in shard_dirs:
+        if not (sd / "action.npy").is_file() or not (sd / "global_obs.npy").is_file():
+            continue
         n_rows = int(np.load(sd / "action.npy").shape[0])
         for k in ROW_KEYS + FLAT_KEYS:
             arr = np.load(sd / f"{k}.npy")
