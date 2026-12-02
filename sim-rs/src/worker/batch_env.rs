@@ -2169,7 +2169,7 @@ pub fn rollout_entity_net(
                             let mask_move = max_moves_per_stage > 0 && move_budget[s] >= max_moves_per_stage;
                             let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
                             let (act, steer) = if !has_opp_net || s == hero_seat {
-                                let mut h_prev = [0.0f32; 256];
+                                let mut h_prev = [0.0f32; 512];
                                 if !stateless {
                                     h_prev[..d_model].copy_from_slice(&hiddens[s]);
                                 }

@@ -150,8 +150,8 @@ struct GruCell {
 impl GruCell {
     fn step(&self, x: &[f32], h: &[f32], out: &mut [f32]) {
         let d = self.d;
-        let mut gi = [0.0f32; 3 * 256];
-        let mut gh = [0.0f32; 3 * 256];
+        let mut gi = [0.0f32; 3 * 512];
+        let mut gh = [0.0f32; 3 * 512];
         let n3 = 3 * d;
         for o in 0..n3 {
             let row_i = &self.w_ih[o * d..(o + 1) * d];
@@ -459,8 +459,8 @@ impl EntityNet {
         let n_act = (slot.action_count.max(0) as usize).min(MAX_ACTIONS);
 
         // 1. Global encoder
-        let mut g_tmp = [0.0f32; 256];
-        let mut g_emb = [0.0f32; 256];
+        let mut g_tmp = [0.0f32; 512];
+        let mut g_emb = [0.0f32; 512];
         self.global_0.forward(&slot.global[..GLOBAL_DIM], &mut g_tmp[..d]);
         self.global_1.forward_inplace(&mut g_tmp[..d]);
         gelu_inplace(&mut g_tmp[..d]);
@@ -569,8 +569,8 @@ impl EntityNet {
         }
 
         // Mean + Max pooling over entities
-        let mut ent_mean = [0.0f32; 256];
-        let mut ent_max = [0.0f32; 256];
+        let mut ent_mean = [0.0f32; 512];
+        let mut ent_max = [0.0f32; 512];
         if n_ent > 0 {
             for j in 0..d {
                 ent_max[j] = f32::NEG_INFINITY;
@@ -592,21 +592,21 @@ impl EntityNet {
         }
 
         // 3. Recurrent core
-        let mut core_cat = [0.0f32; 3 * 256];
+        let mut core_cat = [0.0f32; 3 * 512];
         core_cat[..d].copy_from_slice(&g_emb[..d]);
         core_cat[d..2 * d].copy_from_slice(&ent_mean[..d]);
         core_cat[2 * d..3 * d].copy_from_slice(&ent_max[..d]);
-        let mut core_in = [0.0f32; 256];
+        let mut core_in = [0.0f32; 512];
         self.core_0.forward(&core_cat[..3 * d], &mut core_in[..d]);
         self.core_1.forward_inplace(&mut core_in[..d]);
         gelu_inplace(&mut core_in[..d]);
 
-        let zero_h = [0.0f32; 256];
+        let zero_h = [0.0f32; 512];
         let h_in = if stateless { &zero_h[..d] } else { &hidden[..d] };
-        let mut next_h = [0.0f32; 256];
+        let mut next_h = [0.0f32; 512];
         self.gru.step(&core_in[..d], h_in, &mut next_h[..d]);
         hidden[..d].copy_from_slice(&next_h[..d]);
-        let mut h = [0.0f32; 256];
+        let mut h = [0.0f32; 512];
         self.core_norm.forward(&next_h[..d], &mut h[..d]);
 
         // Determine if any non-move action exists when mask_move is requested
@@ -648,7 +648,7 @@ impl EntityNet {
         }
 
         // 4b. Option / pointer logits (batched SIMD SGEMM across all n_act options)
-        let mut q = [0.0f32; 256];
+        let mut q = [0.0f32; 512];
         self.option_query.forward(&h[..d], &mut q[..d]);
         let inv_sqrt_d = 1.0f32 / (d as f32).sqrt();
 
