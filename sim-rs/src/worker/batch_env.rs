@@ -2416,6 +2416,125 @@ pub fn load_elite_boards(path: &std::path::Path, max_place: u64) -> Result<Vec<c
     Ok(boards)
 }
 
+
+fn rerank_equip_switch_action(
+    slot: &EnvSlot,
+    seat: usize,
+    log_probs: &[f32],
+    n_act: usize,
+    default_act: usize,
+    k: usize,
+) -> usize {
+    use crate::policy::tactics::capture_side;
+    use crate::trace::{FightCase, value_fight};
+    if k <= 1 || slot.g.state.stage_level < 15.0 || slot.g.state.phase != GamePhaseState::PICK {
+        return default_act;
+    }
+    let best_lp = log_probs[default_act];
+    // Collect top-k indices within 2.5 nats of best_lp
+    let mut top: Vec<(usize, f32)> = (0..n_act)
+        .filter(|&i| log_probs[i] >= best_lp - 2.5)
+        .map(|i| (i, log_probs[i]))
+        .collect();
+    top.sort_by(|a, b| b.1.total_cmp(&a.1));
+    top.truncate(k);
+    if top.len() < 2 {
+        return default_act;
+    }
+    // Only rerank if at least one candidate is Equip/Switch/Move-to-board AND at least 2 candidates are board/Advance
+    let is_board_act = |idx: usize| -> bool {
+        match slot.pending_actions.get(idx) {
+            Some(Action::Equip { .. }) | Some(Action::Switch { .. }) => true,
+            Some(Action::Move { y, .. }) => *y > 0,
+            _ => false,
+        }
+    };
+    let n_board = top.iter().filter(|&&(idx, _)| is_board_act(idx)).count();
+    if n_board == 0 {
+        return default_act;
+    }
+    // Find highest-HP alive opponent as scout target
+    let threat_seat = (0..slot.g.seats())
+        .filter(|&i| i != seat && slot.g.state.players[i].alive)
+        .max_by(|&a, &b| slot.g.world.players[a].life.total_cmp(&slot.g.world.players[b].life));
+    let Some(t_seat) = threat_seat else {
+        return default_act;
+    };
+    let base_side = capture_side(&slot.g, seat);
+    let enemy_side = capture_side(&slot.g, t_seat);
+    let stage = slot.g.state.stage_level;
+    let seed = stage * 97.0 + seat as f64;
+
+    let mut best_idx = default_act;
+    let mut best_score = f64::NEG_INFINITY;
+    for &(idx, lp) in &top {
+        let Some(act) = slot.pending_actions.get(idx) else {
+            continue;
+        };
+        if !matches!(
+            act,
+            Action::Equip { .. } | Action::Switch { .. } | Action::Move { .. } | Action::Advance
+        ) {
+            continue;
+        }
+        let mut cand = base_side.clone();
+        match act {
+            Action::Equip { item, x, y } => {
+                if let Some(u) = cand
+                    .units
+                    .iter_mut()
+                    .find(|u| (u.x as i32) == *x && (u.y as i32) == *y)
+                {
+                    if u.items.len() < 3 {
+                        u.items.push(item.as_str().into());
+                    }
+                }
+            }
+            Action::Switch { id, x, y } | Action::Move { id, x, y } => {
+                if let Some(src_i) = cand.units.iter().position(|u| u.id == id.as_ref()) {
+                    let (ox, oy) = (cand.units[src_i].x, cand.units[src_i].y);
+                    if let Some(dst_u) = cand
+                        .units
+                        .iter_mut()
+                        .find(|u| (u.x as i32) == *x && (u.y as i32) == *y)
+                    {
+                        dst_u.x = ox;
+                        dst_u.y = oy;
+                    }
+                    cand.units[src_i].x = *x as f64;
+                    cand.units[src_i].y = *y as f64;
+                }
+            }
+            Action::Advance => {}
+            _ => continue,
+        }
+        let case = FightCase {
+            id: "s3-rerank".into(),
+            seed,
+            stage,
+            blue: cand,
+            red: enemy_side.clone(),
+            ghost: None,
+            pve: None,
+            rule: None,
+            tick_ms: Some(25.0),
+        };
+        let res = value_fight(&case, false);
+        let swing = match res.winner {
+            "blue" => res.round_damage[0],
+            "red" => -res.round_damage[1],
+            _ => -(stage / 2.0).ceil(),
+        };
+        // Blend combat swing (HP units) with neural log-prob tiebreaker
+        let score = swing + 0.5 * (lp as f64);
+        if score > best_score {
+            best_score = score;
+            best_idx = idx;
+        }
+    }
+    best_idx
+}
+
 pub fn eval_holdout_boards(
     net: Option<std::sync::Arc<crate::worker::entity_net::EntityNet>>,
     opponent: &Policy,
@@ -2490,9 +2609,16 @@ pub fn eval_holdout_boards(
                             }
                             let mask_move = max_moves_per_stage > 0 && move_budget >= max_moves_per_stage;
                             let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
+                            let rerank_k: usize = std::env::var("PAC_RERANK_K")
+                                .ok()
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or(0);
                             let (act, steer) = if let Some(ref n) = net {
                                 let net_out = n.forward(&out, &mut hidden, stateless, mask_move, &mut scratch);
-                                let (a, _) = sample_action(&scratch.joint_log_probs, n_act, greedy, temperature, &mut rng);
+                                let (mut a, _) = sample_action(&scratch.joint_log_probs, n_act, greedy, temperature, &mut rng);
+                                if rerank_k > 1 {
+                                    a = rerank_equip_switch_action(&slot, seat, &scratch.joint_log_probs, n_act, a, rerank_k);
+                                }
                                 (a, net_out.steer)
                             } else {
                                 let t = out.teacher_action;
