@@ -1,7 +1,7 @@
 use pac_sim::policy::Policy;
 use pac_sim::worker::batch_env::{
-    eval_entity_net, eval_entity_net_gpu, eval_holdout_boards, rollout_entity_net,
-    rollout_entity_net_gpu,
+    eval_entity_net, eval_entity_net_gpu, eval_holdout_boards, load_elite_boards,
+    rollout_entity_net, rollout_entity_net_gpu,
 };
 use pac_sim::worker::entity_net::EntityNet;
 use std::path::PathBuf;
@@ -45,6 +45,8 @@ fn main() {
     let mut opp_temperature: f32 = 0.5;
     let mut holdout_boards_path = PathBuf::from("full-match/benchmark/recorded-ranked-winners-256.json");
     let mut holdout_bouts: usize = 8;
+    let mut elite_boards_path: Option<PathBuf> = None;
+    let mut elite_board_bonus: f32 = 0.0;
     let mut out_dir = PathBuf::from(".full-build/rl-shard");
     let mut games: usize = 128;
     let mut threads: usize = std::thread::available_parallelism()
@@ -74,6 +76,8 @@ fn main() {
             "--opp-temperature" => { i += 1; opp_temperature = args[i].parse().expect("invalid --opp-temperature"); }
             "--holdout-boards" => { i += 1; holdout_boards_path = PathBuf::from(&args[i]); }
             "--holdout-bouts" => { i += 1; holdout_bouts = args[i].parse().expect("invalid --holdout-bouts"); }
+            "--elite-boards" => { i += 1; elite_boards_path = Some(PathBuf::from(&args[i])); }
+            "--elite-board-bonus" => { i += 1; elite_board_bonus = args[i].parse().expect("invalid --elite-board-bonus"); }
             "--out" => { i += 1; out_dir = PathBuf::from(&args[i]); }
             "--games" => { i += 1; games = args[i].parse().expect("invalid --games"); }
             "--threads" => { i += 1; threads = args[i].parse().expect("invalid --threads"); }
@@ -149,10 +153,20 @@ fn main() {
                     eprintln!("failed to load .pacnet {}: {e}", model_path.display());
                     std::process::exit(1);
                 }));
+                let elite_boards = if elite_board_bonus > 0.0 {
+                    elite_boards_path.as_ref().map(|p| {
+                        Arc::new(load_elite_boards(p, 4).unwrap_or_else(|e| {
+                            eprintln!("failed to load --elite-boards {}: {e}", p.display());
+                            std::process::exit(1);
+                        }))
+                    })
+                } else {
+                    None
+                };
                 rollout_entity_net(
                     net, &opp, opp_net, opp_temperature, games, threads, seed, all_seats,
                     temperature, stateless, max_moves, gamma, lam, shape_scale, step_penalty,
-                    &out_dir,
+                    elite_boards, elite_board_bonus, &out_dir,
                 )
             }
             .unwrap_or_else(|e| {

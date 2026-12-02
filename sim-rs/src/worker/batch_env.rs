@@ -2002,12 +2002,13 @@ impl RlShard {
         lam: f32,
         shape_scale: f32,
         step_penalty: f32,
+        terminal_bonus: f32,
     ) {
         let n = self.entity_count.len();
         if n == 0 {
             return;
         }
-        let term_r = (4.5 - place as f32) / 3.5;
+        let term_r = (4.5 - place as f32) / 3.5 + terminal_bonus;
         self.reward.resize(n, 0.0);
         for t in 0..n {
             // Round feedback arrives on the step AFTER combat; attribute shaping to step t.
@@ -2097,8 +2098,12 @@ pub fn rollout_entity_net(
     lam: f32,
     shape_scale: f32,
     step_penalty: f32,
+    elite_boards: Option<std::sync::Arc<Vec<crate::models::player::Side>>>,
+    elite_board_bonus: f32,
     out_dir: &std::path::Path,
 ) -> Result<CollectSummary, String> {
+    use crate::policy::tactics::capture_side;
+    use crate::trace::{FightCase, value_fight};
     use crate::worker::entity_net::NetScratch;
     use std::sync::{
         Arc,
@@ -2121,6 +2126,7 @@ pub fn rollout_entity_net(
         let net = Arc::clone(&net);
         let opp = opponent.clone();
         let opp_net = opp_net.clone();
+        let elite_boards = elite_boards.clone();
         let next_lobby = Arc::clone(&next_lobby);
         handles.push(
             thread::Builder::new()
@@ -2193,8 +2199,42 @@ pub fn rollout_entity_net(
                             } else {
                                 out.placement
                             };
+                            let mut elite_bonus = 0.0f32;
+                            if elite_board_bonus > 0.0 {
+                                if let Some(ref eb) = elite_boards {
+                                    if !eb.is_empty() {
+                                        let hero_side = capture_side(&slot.g, s);
+                                        let stg = (out.stage.max(20) as f64).min(36.0);
+                                        let mut wins = 0.0f64;
+                                        let n_b = 4usize.min(eb.len());
+                                        for k in 0..n_b {
+                                            let r_idx = (lobby_idx * 4 + s * 3 + k) % eb.len();
+                                            let red = (k & 1) == 1;
+                                            let (blue, right) = if red { (&eb[r_idx], &hero_side) } else { (&hero_side, &eb[r_idx]) };
+                                            let case = FightCase {
+                                                id: "elite-bonus".into(),
+                                                seed: (seed + (k as i64) * 17) as f64,
+                                                stage: stg,
+                                                blue: blue.clone(),
+                                                red: right.clone(),
+                                                ghost: None,
+                                                pve: None,
+                                                rule: None,
+                                                tick_ms: Some(25.0),
+                                            };
+                                            let r = value_fight(&case, red);
+                                            wins += match (r.winner, red) {
+                                                ("blue", false) | ("red", true) => 1.0,
+                                                ("red", false) | ("blue", true) => 0.0,
+                                                _ => 0.5,
+                                            };
+                                        }
+                                        elite_bonus = elite_board_bonus * (wins / n_b as f64) as f32;
+                                    }
+                                }
+                            }
                             let ep_id = shard.episodes as i32;
-                            sb.finalize_episode(place, ep_id, gamma, lam, shape_scale, step_penalty);
+                            sb.finalize_episode(place, ep_id, gamma, lam, shape_scale, step_penalty, elite_bonus);
                             shard.merge_from(sb, 0);
                             *sb = RlShard::default();
                         }
@@ -2308,11 +2348,17 @@ pub struct HoldoutSummary {
     pub elapsed_secs: f64,
 }
 
-fn load_holdout_winner_boards(path: &std::path::Path) -> Result<Vec<crate::models::player::Side>, String> {
+pub fn load_elite_boards(path: &std::path::Path, max_place: u64) -> Result<Vec<crate::models::player::Side>, String> {
     let raw = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
     let rows: Vec<serde_json::Value> = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
     let mut boards = Vec::new();
     for (i, row) in rows.iter().enumerate() {
+        if max_place > 0 {
+            let p = row["place"].as_u64().or_else(|| row["placement"].as_u64()).unwrap_or(1);
+            if p > max_place {
+                continue;
+            }
+        }
         let Some(units) = row["units"].as_array() else { continue; };
         if !(5..=10).contains(&units.len()) {
             continue;
@@ -2384,7 +2430,7 @@ pub fn eval_holdout_boards(
     };
     use std::time::Instant;
 
-    let ref_boards = Arc::new(load_holdout_winner_boards(holdout_path)?);
+    let ref_boards = Arc::new(load_elite_boards(holdout_path, 0)?);
     let n_ref = ref_boards.len();
     let n_bouts_each = bouts_per_game.max(1).min(n_ref);
     let n_threads = threads.max(1).min(games.max(1));
@@ -2806,7 +2852,7 @@ pub fn rollout_entity_net_gpu(
                                         a.out.placement
                                     };
                                     let ep_id = shard.episodes as i32;
-                                    sb.finalize_episode(place, ep_id, gamma, lam, shape_scale, step_penalty);
+                                    sb.finalize_episode(place, ep_id, gamma, lam, shape_scale, step_penalty, 0.0);
                                     shard.merge_from(sb, 0);
                                     *sb = RlShard::default();
                                 }

@@ -499,6 +499,8 @@ def main() -> None:
     parser.add_argument("--league-games", type=int, default=0, help="Target episodes per update vs frozen .pacnet league opponents (Boat mode).")
     parser.add_argument("--league-seed-pacnets", type=str, default="", help="Comma-separated initial .pacnet paths to seed into the league pool.")
     parser.add_argument("--opp-temperature", type=float, default=0.5, help="Sampling temperature for frozen .pacnet league opponents.")
+    parser.add_argument("--elite-board-bonus", type=float, default=0.0, help="Terminal reward bonus * combat WR vs public-elite-boards.json (top-4 human boards).")
+    parser.add_argument("--macro-mode", type=int, default=2, help="PAC_MACRO_ONLY mode published to Boat workers (1=macro-only, 2=macro+fielding).")
     parser.add_argument("--threads", type=int, default=32)
     parser.add_argument("--ppo-epochs", type=int, default=2)
     parser.add_argument("--batch-size", type=int, default=1024)
@@ -663,6 +665,8 @@ def main() -> None:
             f"LEAGUE_LIST=\"{lg_list}\"\n"
             f"LEAGUE_WEIGHTS=\"{lg_weights}\"\n"
             f"OPP_TEMP={args.opp_temperature}\n"
+            f"ELITE_BONUS={args.elite_board_bonus}\n"
+            f"MACRO_MODE={args.macro_mode}\n"
             f"GAMMA={args.gamma}\n"
             f"LAM={args.gae_lambda}\n"
             f"SHAPE={shape_scale:.5f}\n"
