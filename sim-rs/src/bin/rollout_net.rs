@@ -191,13 +191,16 @@ fn main() {
                 std::process::exit(1);
             });
             println!(
-                "RUST_HOLDOUT games={} ref_boards={} bouts={} sec={:.2} holdout_wr={:.1}% mean_dmg={:.2} mean_place={:.2}",
+                "RUST_HOLDOUT games={} ref_boards={} bouts={} sec={:.2} holdout_wr={:.1}% mean_dmg={:.2} top2_games={} top2_wr={:.1}% top2_dmg={:.2} mean_place={:.2}",
                 s.games,
                 s.ref_boards,
                 s.bouts,
                 s.elapsed_secs,
                 s.holdout_wr * 100.0,
                 s.mean_dmg,
+                s.top2_games,
+                s.top2_wr * 100.0,
+                s.top2_dmg,
                 s.mean_place,
             );
         }

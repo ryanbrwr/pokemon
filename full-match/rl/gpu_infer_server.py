@@ -38,7 +38,7 @@ from entity_model import EntityPolicy, ModelConfig  # noqa: E402
 SHM_BYTES = 128 * 1024 * 1024
 GLOBAL_DIM = 372
 ENTITY_DIM = 91
-ACTION_FEAT_DIM = 48
+ACTION_FEAT_DIM = 52
 REQ_HDR = struct.Struct("<IIIIIf")
 
 

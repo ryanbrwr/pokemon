@@ -654,11 +654,23 @@ impl EntityNet {
 
         let mut per_kind_max = [f32::NEG_INFINITY; 32];
         if n_act > 0 {
-            self.action_feat_0.forward_batch(
-                &slot.action_feats[..n_act * ACTION_FEAT_DIM],
-                n_act,
-                &mut scratch.af_emb[..n_act * d],
-            );
+            let af_in = self.action_feat_0.in_dim;
+            if af_in == ACTION_FEAT_DIM {
+                self.action_feat_0.forward_batch(
+                    &slot.action_feats[..n_act * ACTION_FEAT_DIM],
+                    n_act,
+                    &mut scratch.af_emb[..n_act * d],
+                );
+            } else {
+                let mut packed = vec![0.0f32; n_act * af_in];
+                let copy_d = af_in.min(ACTION_FEAT_DIM);
+                for a in 0..n_act {
+                    packed[a * af_in..a * af_in + copy_d].copy_from_slice(
+                        &slot.action_feats[a * ACTION_FEAT_DIM..a * ACTION_FEAT_DIM + copy_d],
+                    );
+                }
+                self.action_feat_0.forward_batch(&packed, n_act, &mut scratch.af_emb[..n_act * d]);
+            }
             for a in 0..n_act {
                 let af = &mut scratch.af_emb[a * d..(a + 1) * d];
                 self.action_feat_1.forward_inplace(af);

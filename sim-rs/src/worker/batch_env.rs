@@ -40,7 +40,7 @@ pub const ENTITY_DIM: usize = RICH_UNIT;
 /// Maximum legal actions exposed per decision.
 pub const MAX_ACTIONS: usize = 384;
 /// Continuous features per legal action (24 details + 16 entity deltas).
-pub const ACTION_FEAT_DIM: usize = 48;
+pub const ACTION_FEAT_DIM: usize = 52;
 /// Number of native action kinds (`training::KINDS`).
 pub const NUM_ACTION_KINDS: usize = KINDS.len();
 
@@ -217,6 +217,8 @@ struct EnvSlot {
     teacher_route: [Option<Plan>; 8],
     combat_search: bool,
     macro_only: bool,
+    macro_fielding: bool,
+    user_fielded_stage: [i32; 8],
 }
 
 impl EnvSlot {
@@ -271,7 +273,9 @@ impl EnvSlot {
             teacher_phase_steps: [0; 8],
             teacher_route: std::array::from_fn(|_| None),
             combat_search: std::env::var("PAC_COMBAT_SEARCH").as_deref() == Ok("1"),
-            macro_only: std::env::var("PAC_MACRO_ONLY").as_deref() == Ok("1"),
+            macro_only: matches!(std::env::var("PAC_MACRO_ONLY").as_deref(), Ok("1") | Ok("2")),
+            macro_fielding: std::env::var("PAC_MACRO_ONLY").as_deref() == Ok("2"),
+            user_fielded_stage: [-1; 8],
         }
     }
 
@@ -310,6 +314,7 @@ impl EnvSlot {
             self.teacher_stage_phase[s] = 0;
             self.teacher_phase_steps[s] = 0;
             self.teacher_route[s] = None;
+            self.user_fielded_stage[s] = -1;
         }
         self.finished = false;
         self.last_placement = 0;
@@ -339,6 +344,12 @@ impl EnvSlot {
             })?;
         let chosen = self.pending_actions[idx].clone();
         self.pending_actions.clear();
+        if self.macro_fielding
+            && self.g.state.phase == GamePhaseState::PICK
+            && matches!(chosen, Action::Switch { .. } | Action::Move { .. })
+        {
+            self.user_fielded_stage[self.seat.min(7)] = self.g.state.stage_level as i32;
+        }
 
         match chosen {
             Action::Advance => {
@@ -347,9 +358,36 @@ impl EnvSlot {
                     && self.g.state.players[self.seat].alive
                 {
                     if self.macro_only {
-                        let plan_copy = self.plans[self.seat].clone();
-                        let pol_copy = self.opponent_policy.clone();
-                        crate::policy::deploy_craft_lineup(&mut self.g, self.seat, &plan_copy, &pol_copy);
+                        let should_deploy = if self.macro_fielding {
+                            let s = self.seat.min(7);
+                            let cur_stage = self.g.state.stage_level as i32;
+                            if self.user_fielded_stage[s] != cur_stage {
+                                true
+                            } else {
+                                let p = &self.g.world.players[self.seat];
+                                let mut on_board = 0usize;
+                                let mut on_bench = 0usize;
+                                for id in p.board.keys() {
+                                    let u = &self.g.world[id];
+                                    if u.position_y > 0 {
+                                        if pokemon::does_count_for_team_size(&self.g, id) {
+                                            on_board += 1;
+                                        }
+                                    } else {
+                                        on_bench += 1;
+                                    }
+                                }
+                                let cap = p.level.max(1.0) as usize;
+                                on_board < cap && on_bench > 0
+                            }
+                        } else {
+                            true
+                        };
+                        if should_deploy {
+                            let plan_copy = self.plans[self.seat].clone();
+                            let pol_copy = self.opponent_policy.clone();
+                            crate::policy::deploy_craft_lineup(&mut self.g, self.seat, &plan_copy, &pol_copy);
+                        }
                     }
                     let stage = self.g.state.stage_level;
                     let neutral = crate::game::pve::pve_stage(&mut self.g, stage).is_some();
@@ -494,7 +532,30 @@ impl EnvSlot {
     fn capture_actions(&mut self, require_non_trivial: bool) -> bool {
         let mut actions = legal_action_list(&mut self.g, self.seat);
         if self.macro_only && self.g.state.phase == GamePhaseState::PICK {
-            actions.retain(|a| !matches!(a, Action::Move { .. } | Action::Switch { .. } | Action::Lock));
+            if self.macro_fielding {
+                let mut is_bench_id = std::collections::HashSet::new();
+                for uid in self.g.world.players[self.seat].board.keys() {
+                    let u = &self.g.world[uid];
+                    if u.position_y <= 0 {
+                        is_bench_id.insert(u.id.clone());
+                    }
+                }
+                let mut seen_bench_move = std::collections::HashSet::new();
+                actions.retain(|a| match a {
+                    Action::Lock => false,
+                    Action::Move { id, y, .. } => {
+                        *y > 0 && is_bench_id.contains(id.as_ref()) && seen_bench_move.insert(id.clone())
+                    }
+                    Action::Switch { id, y, .. } => {
+                        let src_bench = is_bench_id.contains(id.as_ref());
+                        let dst_bench = *y <= 0;
+                        src_bench != dst_bench
+                    }
+                    _ => true,
+                });
+            } else {
+                actions.retain(|a| !matches!(a, Action::Move { .. } | Action::Switch { .. } | Action::Lock));
+            }
         }
         if !self.record_teacher && self.g.state.phase == GamePhaseState::PICK {
             let s = self.seat.min(7);
@@ -806,6 +867,40 @@ impl EnvSlot {
             unit_sell_refund.insert(u.id.clone(), est_refund);
         }
 
+        // Shared-pool scouting features: how many copies & distinct opponents hold each family.
+        let mut opp_family_copies: HashMap<Pkm, u32> = HashMap::new();
+        let mut opp_family_players: HashMap<Pkm, u32> = HashMap::new();
+        let mut alive_count: u32 = 0;
+        for s_idx in 0..self.g.seats().min(8) {
+            if !self.g.state.players[s_idx].alive {
+                continue;
+            }
+            alive_count += 1;
+            if s_idx == self.seat {
+                continue;
+            }
+            let mut seen_fams = std::collections::HashSet::new();
+            for uid in self.g.world.players[s_idx].board.keys() {
+                let u = &self.g.world[uid];
+                let fam = family_of(u.name);
+                let copies = match u.stars.round() as i32 {
+                    3 => 9u32,
+                    2 => 3u32,
+                    _ => 1u32,
+                };
+                *opp_family_copies.entry(fam).or_insert(0) += copies;
+                if seen_fams.insert(fam) {
+                    *opp_family_players.entry(fam).or_insert(0) += 1;
+                }
+            }
+        }
+        let mut unit_id_to_fam: HashMap<String, Pkm> = HashMap::new();
+        for uid in self.g.world.players[self.seat].board.keys() {
+            let u = &self.g.world[uid];
+            unit_id_to_fam.insert(u.id.clone(), family_of(u.name));
+        }
+        let alive_norm = (alive_count as f32 / 8.0).clamp(0.0, 1.0);
+
         let n_actions = self.pending_actions.len().min(MAX_ACTIONS);
         out.action_count = n_actions as i32;
         for (i, (act, opt)) in self.pending_actions.iter().zip(opts.iter()).take(n_actions).enumerate() {
@@ -860,6 +955,28 @@ impl EnvSlot {
             out.action_feats[dst + 45] = completes_upgrade;
             out.action_feats[dst + 46] = levels_up_on_xp;
             out.action_feats[dst + 47] = bench_free_norm;
+            let scout_fam: Option<Pkm> = match act {
+                Action::Buy(slot) | Action::Remove(slot) => {
+                    shop_snapshot.get(*slot).copied().map(family_of)
+                }
+                Action::Sell(id) | Action::Move { id, .. } | Action::Switch { id, .. } => {
+                    unit_id_to_fam.get(id.as_ref()).copied()
+                }
+                _ => None,
+            };
+            let (opp_c, opp_p, self_c) = if let Some(fam) = scout_fam {
+                (
+                    (opp_family_copies.get(&fam).copied().unwrap_or(0) as f32 / 9.0).clamp(0.0, 2.0),
+                    (opp_family_players.get(&fam).copied().unwrap_or(0) as f32 / 7.0).clamp(0.0, 1.0),
+                    (owned_copies.get(&fam).copied().unwrap_or(0) as f32 / 9.0).clamp(0.0, 1.0),
+                )
+            } else {
+                (0.0, 0.0, 0.0)
+            };
+            out.action_feats[dst + 48] = opp_c;
+            out.action_feats[dst + 49] = opp_p;
+            out.action_feats[dst + 50] = self_c;
+            out.action_feats[dst + 51] = alive_norm;
             let (e_idx, hex) = match act {
                 Action::Buy(slot) | Action::Remove(slot) => {
                     (shop_slot_to_entity.get(slot).copied().unwrap_or(-1), -1)
@@ -952,7 +1069,7 @@ impl EnvSlot {
                         self.teacher_phase_steps[s] = 0;
                     }
                     let mut phase = self.teacher_stage_phase[s];
-                    let chosen = if self.macro_only {
+                    let chosen = if self.macro_only && !self.macro_fielding {
                         craft_choice(&mut self.g, self.seat, &menu_vals, &pol, &mut plan_ref)
                     } else {
                         craft_choice_stage(
@@ -1372,14 +1489,15 @@ pub fn collect_teacher_bc(
         teacher_policy,
         all_seats,
         None,
+        None,
         1.0,
         out_dir,
     )
 }
 
-/// Pure-Rust multi-threaded teacher BC / DAgger collector.
-/// When `student` is `Some`, executes the student policy with probability `1 - beta` and the teacher
-/// with probability `beta`, while ALWAYS recording `out.teacher_action` as the supervised label.
+/// Pure-Rust multi-threaded teacher BC / DAgger / distillation collector.
+/// When `teacher_net` is `Some`, uses that frozen `.pacnet` (with recurrent GRU) as the
+/// supervised teacher instead of `teacher_policy`.
 pub fn collect_dagger_bc(
     games: usize,
     threads: usize,
@@ -1388,6 +1506,7 @@ pub fn collect_dagger_bc(
     opponent_policy: &Policy,
     all_seats: bool,
     student: Option<std::sync::Arc<crate::worker::entity_net::EntityNet>>,
+    teacher_net: Option<std::sync::Arc<crate::worker::entity_net::EntityNet>>,
     beta: f32,
     out_dir: &std::path::Path,
 ) -> Result<CollectSummary, String> {
@@ -1410,23 +1529,31 @@ pub fn collect_dagger_bc(
         let t_pol = teacher_policy.clone();
         let o_pol = opponent_policy.clone();
         let stu = student.as_ref().map(Arc::clone);
+        let tnet = teacher_net.as_ref().map(Arc::clone);
         let next_lobby = Arc::clone(&next_lobby);
         let done_lobbies = Arc::clone(&done_lobbies);
         handles.push(
             thread::Builder::new()
                 .name(format!("pac-collect-{tid}"))
                 .spawn(move || -> Result<CsrShard, String> {
-                    let mut slot = EnvSlot::new_with_teacher(o_pol, t_pol, false, true, all_seats);
+                    let record_scripted = tnet.is_none();
+                    let mut slot = EnvSlot::new_with_teacher(o_pol, t_pol, false, record_scripted, all_seats);
                     let mut shard = CsrShard::default();
                     let mut seat_bufs: [CsrShard; 8] = std::array::from_fn(|_| CsrShard::default());
                     let d_model = stu.as_ref().map_or(128, |n| n.d_model);
+                    let td_model = tnet.as_ref().map_or(128, |n| n.d_model);
                     let mut scratch = NetScratch::new(d_model);
                     let mut hidden = vec![0.0f32; d_model];
+                    let mut t_scratch = NetScratch::new(td_model);
+                    let mut t_hiddens: [Vec<f32>; 8] = std::array::from_fn(|_| vec![0.0f32; td_model]);
                     let mut rng = (seed_start as u64).wrapping_add((tid as u64 + 1) * 0x9E37_79B9_7F4A_7C15) | 1;
                     loop {
                         let lobby_idx = next_lobby.fetch_add(1, Ordering::Relaxed);
                         if lobby_idx >= target_lobbies {
                             break;
+                        }
+                        for h in &mut t_hiddens {
+                            h.fill(0.0);
                         }
                         let seed = seed_start.wrapping_add(lobby_idx as i64);
                         let seat0 = if all_seats { 0 } else { lobby_idx % 8 };
@@ -1435,12 +1562,23 @@ pub fn collect_dagger_bc(
                         let mut move_budget = [0i32; 8];
                         while out.done == 0 {
                             let n_act = out.action_count;
-                            let t_act = out.teacher_action;
                             let s = (out.seat as usize).min(7);
                             if out.stage != last_stage[s] {
                                 move_budget[s] = 0;
                                 last_stage[s] = out.stage;
                             }
+                            if let Some(ref tn) = tnet {
+                                let mask_move = move_budget[s] >= 4;
+                                let net_out = tn.forward(&out, &mut t_hiddens[s], false, mask_move, &mut t_scratch);
+                                let na = (n_act.max(0) as usize).min(MAX_ACTIONS);
+                                let (a, _) = sample_action(&t_scratch.joint_log_probs, na, false, 0.35, &mut rng);
+                                out.teacher_action = a as i32;
+                                out.teacher_steer = net_out.steer;
+                                if out.action_kind[a] == 5 {
+                                    move_budget[s] += 1;
+                                }
+                            }
+                            let t_act = out.teacher_action;
                             if n_act > 0 && t_act >= 0 && t_act < n_act {
                                 seat_bufs[s].append_step(&out);
                             }
@@ -2163,6 +2301,9 @@ pub struct HoldoutSummary {
     pub bouts: usize,
     pub holdout_wr: f64,
     pub mean_dmg: f64,
+    pub top2_games: usize,
+    pub top2_wr: f64,
+    pub top2_dmg: f64,
     pub mean_place: f64,
     pub elapsed_secs: f64,
 }
@@ -2260,7 +2401,7 @@ pub fn eval_holdout_boards(
         handles.push(
             thread::Builder::new()
                 .name(format!("pac-holdout-{tid}"))
-                .spawn(move || -> Result<(Vec<i32>, f64, f64, usize), String> {
+                .spawn(move || -> Result<(Vec<i32>, f64, f64, usize, usize, f64, f64, usize), String> {
                     let record_teacher = net.is_none();
                     let mut slot = EnvSlot::new(opp, false, record_teacher, false);
                     let mut scratch = NetScratch::new(d_model);
@@ -2269,6 +2410,10 @@ pub fn eval_holdout_boards(
                     let mut wr_sum = 0.0f64;
                     let mut dmg_sum = 0.0f64;
                     let mut bouts = 0usize;
+                    let mut top2_games = 0usize;
+                    let mut top2_wr_sum = 0.0f64;
+                    let mut top2_dmg_sum = 0.0f64;
+                    let mut top2_bouts = 0usize;
                     let mut rng = (seed_start as u64).wrapping_add((tid as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
                     if rng == 0 {
                         rng = 1;
@@ -2305,7 +2450,12 @@ pub fn eval_holdout_boards(
                             }
                             out = slot.step(act as i32, steer[0], steer[1])?;
                         }
-                        places.push(out.placement.clamp(1, 8));
+                        let place = out.placement.clamp(1, 8);
+                        places.push(place);
+                        let is_top2 = place <= 2;
+                        if is_top2 {
+                            top2_games += 1;
+                        }
                         let hero_side = capture_side(&slot.g, seat);
                         let stage = (out.stage.max(20) as f64).min(36.0);
                         for k in 0..n_bouts_each {
@@ -2335,10 +2485,15 @@ pub fn eval_holdout_boards(
                                 wr_sum += w;
                                 dmg_sum += d;
                                 bouts += 1;
+                                if is_top2 {
+                                    top2_wr_sum += w;
+                                    top2_dmg_sum += d;
+                                    top2_bouts += 1;
+                                }
                             }
                         }
                     }
-                    Ok((places, wr_sum, dmg_sum, bouts))
+                    Ok((places, wr_sum, dmg_sum, bouts, top2_games, top2_wr_sum, top2_dmg_sum, top2_bouts))
                 })
                 .map_err(|e| format!("spawn holdout worker {tid}: {e}"))?,
         );
@@ -2348,14 +2503,23 @@ pub fn eval_holdout_boards(
     let mut total_wr = 0.0f64;
     let mut total_dmg = 0.0f64;
     let mut total_bouts = 0usize;
+    let mut total_top2_games = 0usize;
+    let mut total_top2_wr = 0.0f64;
+    let mut total_top2_dmg = 0.0f64;
+    let mut total_top2_bouts = 0usize;
     for h in handles {
-        let (p, w, d, b) = h.join().map_err(|_| "holdout worker panicked".to_string())??;
+        let (p, w, d, b, t2g, t2w, t2d, t2b) = h.join().map_err(|_| "holdout worker panicked".to_string())??;
         all_places.extend_from_slice(&p);
         total_wr += w;
         total_dmg += d;
         total_bouts += b;
+        total_top2_games += t2g;
+        total_top2_wr += t2w;
+        total_top2_dmg += t2d;
+        total_top2_bouts += t2b;
     }
     let nb = total_bouts.max(1) as f64;
+    let nt2 = total_top2_bouts.max(1) as f64;
     let np = all_places.len().max(1) as f64;
     Ok(HoldoutSummary {
         games: all_places.len(),
@@ -2363,6 +2527,9 @@ pub fn eval_holdout_boards(
         bouts: total_bouts,
         holdout_wr: total_wr / nb,
         mean_dmg: total_dmg / nb,
+        top2_games: total_top2_games,
+        top2_wr: if total_top2_bouts > 0 { total_top2_wr / nt2 } else { 0.0 },
+        top2_dmg: if total_top2_bouts > 0 { total_top2_dmg / nt2 } else { 0.0 },
         mean_place: all_places.iter().map(|&p| p as f64).sum::<f64>() / np,
         elapsed_secs: t0.elapsed().as_secs_f64(),
     })

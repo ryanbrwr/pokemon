@@ -35,7 +35,7 @@ NUM_HEXES = 32  # 8 columns x 4 rows (row 0 = bench, rows 1..3 = board)
 class ModelConfig:
     global_dim: int = 372
     entity_dim: int = 91
-    action_feat_dim: int = 48
+    action_feat_dim: int = 52
     num_action_kinds: int = 16
     d_model: int = 128
     n_heads: int = 4

@@ -14,6 +14,7 @@ fn main() {
     let mut teacher_path: Option<PathBuf> = None;
     let mut opponent_path: Option<PathBuf> = None;
     let mut student_path: Option<PathBuf> = None;
+    let mut teacher_pacnet_path: Option<PathBuf> = None;
     let mut beta: f32 = 1.0;
     let mut out_dir = PathBuf::from(".full-build/m1/bc_csr");
     let mut all_seats = false;
@@ -44,6 +45,10 @@ fn main() {
             "--student" => {
                 i += 1;
                 student_path = Some(PathBuf::from(&args[i]));
+            }
+            "--teacher-pacnet" => {
+                i += 1;
+                teacher_pacnet_path = Some(PathBuf::from(&args[i]));
             }
             "--beta" => {
                 i += 1;
@@ -81,6 +86,11 @@ fn main() {
             panic!("failed to load student .pacnet {}: {e}", p.display())
         }))
     });
+    let teacher_net = teacher_pacnet_path.as_ref().map(|p| {
+        Arc::new(EntityNet::load(p).unwrap_or_else(|e| {
+            panic!("failed to load teacher .pacnet {}: {e}", p.display())
+        }))
+    });
 
     let opp_policy = match opponent_path {
         Some(ref p) => {
@@ -102,6 +112,7 @@ fn main() {
         &opp_policy,
         all_seats,
         student,
+        teacher_net,
         beta,
         &out_dir,
     )
