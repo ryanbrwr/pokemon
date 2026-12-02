@@ -2503,6 +2503,23 @@ pub fn eval_holdout_boards(
                             top2_games += 1;
                         }
                         let hero_side = capture_side(&slot.g, seat);
+                        if std::env::var("PAC_AUDIT_BOARDS").as_deref() == Ok("1") {
+                            let active: Vec<_> = hero_side.units.iter().filter(|u| u.y > 0.0).collect();
+                            let n_u = active.len();
+                            let eq_items: usize = active.iter().map(|u| u.items.len()).sum();
+                            let bag_items = hero_side.items.len();
+                            let c3 = active.iter().filter(|u| u.items.len() >= 3).count();
+                            let c2 = active.iter().filter(|u| u.items.len() >= 2).count();
+                            let avg_stars = if n_u > 0 {
+                                active.iter().map(|u| u.stars.unwrap_or(1.0)).sum::<f64>() / n_u as f64
+                            } else { 0.0 };
+                            let s3 = active.iter().filter(|u| u.stars.unwrap_or(1.0) >= 3.0).count();
+                            let lvl = hero_side.level.unwrap_or(0.0);
+                            eprintln!(
+                                "AUDIT place={} stage={} level={:.0} units={} eq_items={} bag_items={} c3={} c2={} avg_stars={:.2} stars3={}",
+                                place, out.stage, lvl, n_u, eq_items, bag_items, c3, c2, avg_stars, s3
+                            );
+                        }
                         let stage = (out.stage.max(20) as f64).min(36.0);
                         for k in 0..n_bouts_each {
                             let r_idx = (g_idx * n_bouts_each + k) % n_ref;
