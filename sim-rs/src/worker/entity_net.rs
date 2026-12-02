@@ -768,7 +768,7 @@ impl EntityNet {
         }
 
         // 4c. Continuous steering
-        let mut s_mid = [0.0f32; 128];
+        let mut s_mid = [0.0f32; 256];
         let mut s_out = [0.0f32; 2];
         self.steer_0.forward(&h[..d], &mut s_mid[..d / 2]);
         gelu_inplace(&mut s_mid[..d / 2]);
