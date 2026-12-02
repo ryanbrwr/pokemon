@@ -537,6 +537,7 @@ def main() -> None:
     parser.add_argument("--boat-inbox", type=str, default="", help="Directory where remote Boat workers drop <ver>_<kind>_<eps>_*.tar.zst shards; enables decoupled CPU-fleet actor mode.")
     parser.add_argument("--boat-max-lag", type=int, default=3, help="Max policy version lag accepted from remote Boat workers.")
     args = parser.parse_args()
+    import os
     os.environ["PAC_MACRO_ONLY"] = str(args.macro_mode)
 
     device = select_device(args.device)
