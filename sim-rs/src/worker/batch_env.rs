@@ -2978,12 +2978,18 @@ pub fn eval_holdout_boards(
     let t0 = Instant::now();
     let d_model = net.as_ref().map(|n| n.d_model).unwrap_or(256);
     let opp_d_model = opp_net.as_ref().map(|n| n.d_model).unwrap_or(d_model);
+    let dsearch = crate::worker::decision_search::SearchCfg::from_env()?.map(Arc::new);
+    if dsearch.is_some() && n_threads > 1 {
+        return Err("PAC_DSEARCH forks rollouts and needs --threads 1; shard games with PAC_HOLDOUT_OFFSET".into());
+    }
+    let offset: usize = std::env::var("PAC_HOLDOUT_OFFSET").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
 
     let mut handles = Vec::with_capacity(n_threads);
     for tid in 0..n_threads {
         let net = net.clone();
         let opp = opponent.clone();
         let opp_net = opp_net.clone();
+        let dsearch = dsearch.clone();
         let ref_boards = Arc::clone(&ref_boards);
         let next_game = Arc::clone(&next_game);
         handles.push(
@@ -3006,11 +3012,15 @@ pub fn eval_holdout_boards(
                     let mut top2_dmg_sum = 0.0f64;
                     let mut top2_bouts = 0usize;
                     let mut rng: u64;
+                    let mut child_fd: Option<(i32, usize)> = None;
                     loop {
                         let g_idx = next_game.fetch_add(1, Ordering::Relaxed);
                         if g_idx >= games {
                             break;
                         }
+                        let g_idx = g_idx + offset;
+                        let mut decision_no = 0usize;
+                        let mut stage_searches = (0i32, 0usize);
                         hidden.fill(0.0);
                         for h in &mut opp_hiddens {
                             h.fill(0.0);
@@ -3047,6 +3057,53 @@ pub fn eval_holdout_boards(
                                 if rerank_k > 1 {
                                     a = rerank_equip_switch_action(&slot, seat, &scratch.joint_log_probs, n_act, a, rerank_k);
                                 }
+                                if let (None, Some(cfg)) = (child_fd, dsearch.as_ref()) {
+                                    use crate::worker::decision_search::{Fork, decision_row, fork, mix};
+                                    if stage_searches.0 != out.stage {
+                                        stage_searches = (out.stage, 0);
+                                    }
+                                    let budget_left = stage_searches.1 < cfg.per_stage && decision_no < cfg.max_decisions;
+                                    if let Some(cands) = cfg.candidates(out.stage, &scratch.joint_log_probs[..n_act], &out.action_kind[..n_act], a).filter(|_| budget_left) {
+                                        decision_no += 1;
+                                        stage_searches.1 += 1;
+                                        let mut stats = Vec::with_capacity(cands.len());
+                                        'cand: for &(c, _) in &cands {
+                                            let mut vals = Vec::with_capacity(cfg.n);
+                                            for j in 0..cfg.n {
+                                                match fork(cfg.timeout)? {
+                                                    Fork::Child(fd) => {
+                                                        child_fd = Some((fd, j));
+                                                        a = c;
+                                                        if !cfg.oracle {
+                                                            let fresh = mix(seed as u64, decision_no as u64, j as u64);
+                                                            slot.g.world.rng.reseed((fresh & 0x7fff_ffff) as i32);
+                                                            rng = fresh | 1;
+                                                        }
+                                                        break 'cand;
+                                                    }
+                                                    Fork::Parent(Some(v)) => vals.push(v),
+                                                    Fork::Parent(None) => {}
+                                                }
+                                            }
+                                            let n = vals.len().max(1) as f64;
+                                            stats.push((
+                                                if vals.is_empty() { f64::NEG_INFINITY } else { vals.iter().map(|v| v.0).sum::<f64>() / n },
+                                                vals.iter().map(|v| v.1).sum::<f64>() / n,
+                                                vals.iter().map(|v| v.2).sum::<f64>() / n,
+                                                vals.len(),
+                                            ));
+                                        }
+                                        if child_fd.is_none() {
+                                            let sampled = a;
+                                            let base = cands.iter().position(|c| c.0 == sampled).map_or(f64::NEG_INFINITY, |i| stats[i].0);
+                                            let (bi, best) = stats.iter().enumerate().fold((0, f64::NEG_INFINITY), |acc, (i, s)| if s.0 > acc.1 { (i, s.0) } else { acc });
+                                            if best > base + cfg.margin {
+                                                a = cands[bi].0;
+                                            }
+                                            cfg.log_decision(decision_row(seed, out.stage, decision_no, &out.action_kind[..n_act], &cands, &stats, sampled, a));
+                                        }
+                                    }
+                                }
                                 (a, net_out.steer)
                             } else {
                                 let t = out.teacher_action;
@@ -3059,6 +3116,10 @@ pub fn eval_holdout_boards(
                             out = slot.step(act as i32, steer[0], steer[1])?;
                         }
                         let place = if has_opp_net { out.all_placements[seat] } else { out.placement }.clamp(1, 8);
+                        if let (Some((fd, j)), Some(cfg)) = (child_fd, dsearch.as_ref()) {
+                            let (score, wr) = cfg.score(&capture_side(&slot.g, seat), place, out.stage, seed, j);
+                            crate::worker::decision_search::report(fd, score, place, wr);
+                        }
                         let mut game = HoldoutGame { seed, seat, place, stage: out.stage, wins: 0.0, dmg: 0.0, bouts: 0 };
                         let is_top2 = place <= 2;
                         if is_top2 {
