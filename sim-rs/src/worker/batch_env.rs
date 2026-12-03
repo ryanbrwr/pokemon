@@ -399,6 +399,7 @@ impl EnvSlot {
                         if let Some(a) = arch {
                             crate::policy::archetype_commit::field_toward(&mut self.g, self.seat, a, &pol_copy);
                         }
+                        crate::policy::route::field(&mut self.g, self.seat, &pol_copy);
                         crate::policy::assemble_meta_items(&mut self.g, self.seat, &pol_copy);
                     }
                     let stage = self.g.state.stage_level;
@@ -1711,6 +1712,10 @@ pub fn collect_dagger_bc(
                         let seed = seed_start.wrapping_add(lobby_idx as i64);
                         let seat0 = if all_seats { 0 } else { lobby_idx % 8 };
                         let mut out = slot.reset(seed, seat0)?;
+                        for p in 0..8 {
+                            slot.g.state.players[p].route =
+                                crate::policy::route::route_enabled() && record_scripted && (all_seats || p == seat0);
+                        }
                         let mut last_stage = [out.stage; 8];
                         let mut move_budget = [0i32; 8];
                         while out.done == 0 {
@@ -2066,6 +2071,7 @@ pub fn eval_entity_net(
                         let mut out = slot.reset(seed, if has_opp_net { 0 } else { hero_seat })?;
                         slot.g.state.players[hero_seat].item_picker = crate::policy::item_picker_enabled();
                         slot.g.state.players[hero_seat].archetype_commit = crate::policy::archetype_commit::archetype_enabled();
+                        slot.g.state.players[hero_seat].route = crate::policy::route::route_enabled();
                         let mut last_stage = [out.stage; 8];
                         let mut move_budget = [0i32; 8];
                         while out.done == 0 {
@@ -3015,6 +3021,7 @@ pub fn eval_holdout_boards(
                         let mut out = slot.reset(seed, if has_opp_net { 0 } else { seat })?;
                         slot.g.state.players[seat].item_picker = crate::policy::item_picker_enabled();
                         slot.g.state.players[seat].archetype_commit = crate::policy::archetype_commit::archetype_enabled();
+                        slot.g.state.players[seat].route = crate::policy::route::route_enabled();
                         let mut last_stage = [out.stage; 8];
                         let mut move_budget = [0i32; 8];
                         while out.done == 0 {
