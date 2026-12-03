@@ -503,6 +503,7 @@ def main() -> None:
     parser.add_argument("--league-games", type=int, default=0, help="Target episodes per update vs frozen .pacnet league opponents (Boat mode).")
     parser.add_argument("--league-seed-pacnets", type=str, default="", help="Comma-separated initial .pacnet paths to seed into the league pool.")
     parser.add_argument("--opp-temperature", type=float, default=0.5, help="Sampling temperature for frozen .pacnet league opponents.")
+    parser.add_argument("--board-quality-bonus", type=float, default=0.0, help="Terminal reward weight * (2*wr - 1), wr = final-board combat win rate vs 8 deduped elite top-4 boards.")
     parser.add_argument("--elite-board-bonus", type=float, default=0.0, help="Terminal reward bonus * combat WR vs public-elite-boards.json (top-4 human boards).")
     parser.add_argument("--macro-mode", type=int, default=2, help="PAC_MACRO_ONLY mode published to Boat workers (1=macro-only, 2=macro+fielding).")
     parser.add_argument("--threads", type=int, default=32)
@@ -672,6 +673,7 @@ def main() -> None:
             f"LEAGUE_WEIGHTS=\"{lg_weights}\"\n"
             f"OPP_TEMP={args.opp_temperature}\n"
             f"ELITE_BONUS={args.elite_board_bonus}\n"
+            f"BQ_BONUS={args.board_quality_bonus}\n"
             f"MACRO_MODE={args.macro_mode}\n"
             f"META_DEPLOY={os.environ.get('PAC_META_DEPLOY', '0')}\n"
             f"GAMMA={args.gamma}\n"
@@ -722,6 +724,7 @@ def main() -> None:
         place_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0, "league": 0.0}
         collected = 0
         shard_i = 0
+        bq_sum, bq_n = 0.0, 0
         if buf.exists():
             shutil.rmtree(buf, ignore_errors=True)
         buf.mkdir(parents=True, exist_ok=True)
@@ -754,6 +757,11 @@ def main() -> None:
                     shutil.rmtree(dst, ignore_errors=True)
                     continue
                 res["dirs"].append(dst)
+                bq_file = dst / "bq.txt"
+                if bq_file.is_file():
+                    b_sum, b_n = bq_file.read_text().split()
+                    bq_sum += float(b_sum)
+                    bq_n += int(b_n)
                 if kind.startswith("lg"):
                     k = "league"
                     snap_tag = kind[3:] if kind.startswith("lg-") else ""
@@ -773,6 +781,8 @@ def main() -> None:
                     "mean_place": place_sums[k] / ep_counts[k],
                     "winrate": wr_sums[k] / ep_counts[k],
                 }
+        if bq_n > 0:
+            res["bq"] = {"score": bq_sum / bq_n, "boards": bq_n}
         res["sec"] = time.perf_counter() - t0
         return res
 
@@ -875,12 +885,14 @@ def main() -> None:
             n_cr_ep = int(cr_stats["episodes"]) if cr_stats else 0
             lg_stats = roll.get("league")
             prac_str = f" wr_prac={pr_stats['winrate']*100.0:4.1f}%(n={int(pr_stats['episodes'])})" if pr_stats else ""
+            bq_stats = roll.get("bq")
+            bq_str = f" bq={bq_stats['score']*100.0:4.1f}%(n={bq_stats['boards']})" if bq_stats else ""
             lg_str = f" wr_lg={lg_stats['winrate']*100.0:4.1f}%(n={int(lg_stats['episodes'])})" if lg_stats else ""
             sp_place = sp_stats["mean_place"] if sp_stats else 0.0
             print(
                 f"Upd {update:03d}/{args.updates} | roll={roll['sec']:.1f}s lrn={t_learn:.1f}s wait={t_wait:.1f}s "
                 f"wall={wall:.1f}s ({step_decisions / max(wall, 1e-6):.0f} dec/s) "
-                f"| sp_place={sp_place:.2f}(eps={total_episodes}){prac_str} wr_craft={wr_cr:4.1f}%(n={n_cr_ep}){lg_str} "
+                f"| sp_place={sp_place:.2f}(eps={total_episodes}){prac_str} wr_craft={wr_cr:4.1f}%(n={n_cr_ep}){lg_str}{bq_str} "
                 f"| kl={np.mean(stats['kl']):.3f} ent={np.mean(stats['ent']):.2f} vf={np.mean(stats['vf']):.3f} "
                 f"clip={100*np.mean(stats['clip']):.1f}% shp={shape_scale:.2f}",
                 flush=True,

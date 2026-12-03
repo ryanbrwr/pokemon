@@ -2165,6 +2165,8 @@ struct RlShard {
     episodes: usize,
     lobbies: usize,
     placement_sum: u64,
+    bq_sum: f64,
+    bq_n: usize,
 }
 
 impl RlShard {
@@ -2299,6 +2301,8 @@ impl RlShard {
         self.episodes += other.episodes;
         self.lobbies += other.lobbies;
         self.placement_sum += other.placement_sum;
+        self.bq_sum += other.bq_sum;
+        self.bq_n += other.bq_n;
     }
 }
 
@@ -2322,6 +2326,7 @@ pub fn rollout_entity_net(
     step_penalty: f32,
     elite_boards: Option<std::sync::Arc<Vec<crate::models::player::Side>>>,
     elite_board_bonus: f32,
+    board_quality_bonus: f32,
     out_dir: &std::path::Path,
 ) -> Result<CollectSummary, String> {
     use crate::policy::tactics::capture_side;
@@ -2463,6 +2468,41 @@ pub fn rollout_entity_net(
                                     }
                                 }
                             }
+                            if board_quality_bonus > 0.0 {
+                                if let Some(ref eb) = elite_boards {
+                                    if !eb.is_empty() {
+                                        let hero_side = capture_side(&slot.g, s);
+                                        let stg = (out.stage.max(20) as f64).min(36.0);
+                                        let n_b = 8usize.min(eb.len());
+                                        let mut wins = 0.0f64;
+                                        for k in 0..n_b {
+                                            let r_idx = (lobby_idx * 8 + s * 5 + k * 31) % eb.len();
+                                            let red = (k & 1) == 1;
+                                            let (blue, right) = if red { (&eb[r_idx], &hero_side) } else { (&hero_side, &eb[r_idx]) };
+                                            let case = FightCase {
+                                                id: "board-quality".into(),
+                                                seed: (seed + (k as i64) * 23) as f64,
+                                                stage: stg,
+                                                blue: blue.clone(),
+                                                red: right.clone(),
+                                                ghost: None,
+                                                pve: None,
+                                                rule: None,
+                                                tick_ms: Some(25.0),
+                                            };
+                                            wins += match (value_fight(&case, red).winner, red) {
+                                                ("blue", false) | ("red", true) => 1.0,
+                                                ("red", false) | ("blue", true) => 0.0,
+                                                _ => 0.5,
+                                            };
+                                        }
+                                        let bq_wr = wins / n_b as f64;
+                                        shard.bq_sum += bq_wr;
+                                        shard.bq_n += 1;
+                                        elite_bonus += board_quality_bonus * (2.0 * bq_wr as f32 - 1.0);
+                                    }
+                                }
+                            }
                             let ep_id = shard.episodes as i32;
                             sb.finalize_episode(place, ep_id, gamma, lam, shape_scale, step_penalty, elite_bonus);
                             shard.merge_from(sb, 0);
@@ -2552,6 +2592,10 @@ fn write_rl_shard_npy(
         total_bytes += std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
     }
 
+    if merged.bq_n > 0 {
+        std::fs::write(out_dir.join("bq.txt"), format!("{} {}", merged.bq_sum, merged.bq_n))
+            .map_err(|e| format!("write bq.txt: {e}"))?;
+    }
     Ok(CollectSummary {
         episodes: merged.episodes,
         lobbies: merged.lobbies,

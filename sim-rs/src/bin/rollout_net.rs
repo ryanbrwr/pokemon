@@ -48,6 +48,7 @@ fn main() {
     let mut holdout_games_path: Option<PathBuf> = None;
     let mut elite_boards_path: Option<PathBuf> = None;
     let mut elite_board_bonus: f32 = 0.0;
+    let mut board_quality_bonus: f32 = 0.0;
     let mut out_dir = PathBuf::from(".full-build/rl-shard");
     let mut games: usize = 128;
     let mut threads: usize = std::thread::available_parallelism()
@@ -79,6 +80,7 @@ fn main() {
             "--holdout-games" => { i += 1; holdout_games_path = Some(PathBuf::from(&args[i])); }
             "--holdout-bouts" => { i += 1; holdout_bouts = args[i].parse().expect("invalid --holdout-bouts"); }
             "--elite-boards" => { i += 1; elite_boards_path = Some(PathBuf::from(&args[i])); }
+            "--board-quality-bonus" => { i += 1; board_quality_bonus = args[i].parse().expect("invalid --board-quality-bonus"); }
             "--elite-board-bonus" => { i += 1; elite_board_bonus = args[i].parse().expect("invalid --elite-board-bonus"); }
             "--out" => { i += 1; out_dir = PathBuf::from(&args[i]); }
             "--games" => { i += 1; games = args[i].parse().expect("invalid --games"); }
@@ -155,7 +157,7 @@ fn main() {
                     eprintln!("failed to load .pacnet {}: {e}", model_path.display());
                     std::process::exit(1);
                 }));
-                let elite_boards = if elite_board_bonus > 0.0 {
+                let elite_boards = if elite_board_bonus > 0.0 || board_quality_bonus > 0.0 {
                     elite_boards_path.as_ref().map(|p| {
                         Arc::new(load_training_boards(p, 4).unwrap_or_else(|e| {
                             eprintln!("failed to load --elite-boards {}: {e}", p.display());
@@ -168,7 +170,7 @@ fn main() {
                 rollout_entity_net(
                     net, &opp, opp_net, opp_temperature, games, threads, seed, all_seats,
                     temperature, stateless, max_moves, gamma, lam, shape_scale, step_penalty,
-                    elite_boards, elite_board_bonus, &out_dir,
+                    elite_boards, elite_board_bonus, board_quality_bonus, &out_dir,
                 )
             }
             .unwrap_or_else(|e| {
