@@ -57,7 +57,7 @@ fn owned_families(g: &Game, s: Seat) -> Vec<Pkm> {
         .collect()
 }
 
-fn core_weight(a: &Archetype, f: Pkm) -> Option<f64> {
+pub(super) fn core_weight(a: &Archetype, f: Pkm) -> Option<f64> {
     a.units.iter().find(|u| u.family == f.as_str()).map(|u| u.freq)
 }
 

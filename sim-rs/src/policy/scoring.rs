@@ -208,7 +208,7 @@ pub(super) fn score(g: &Game, team: &[Pid], plan: &Plan, pol: &Policy) -> f64 {
     if team.len() >= 3 && (melee == 0 || melee == team.len()) {
         value -= 3.5;
     }
-    value + super::roles::role_score(g, team, &counts, pol)
+    value + super::roles::role_score(g, team, &counts, pol) + super::route::team(g, team)
 }
 pub(super) fn select_team(
     g: &Game,

@@ -403,6 +403,9 @@ pub(crate) fn plan_combat_lineup_with(
     let mut swaps = vec![];
     for enter in &bench {
         for leave in &field {
+            if super::route::blocks_swap(g, s, g.world[pid(g, s, enter)?].name, g.world[pid(g, s, leave)?].name) {
+                continue;
+            }
             if let Some(reclaim) = reclaim(g, pid(g, s, enter)?, pid(g, s, leave)?) {
                 swaps.push(Swap {
                     enter: enter.id.clone(),

@@ -147,6 +147,7 @@ fn desirability(g: &mut Game, s: Seat, id: Pid, plan: &Plan, p: &Policy) -> f64 
         }
         + matched as f64 * 1.8
         + super::archetype::votes(g, s, u.name, None) * 1.6
+        + super::route::desirability(g, s, u.name, pref || n > 0, upgrade)
         + peers.min(5) as f64 * 1.5
         + if pref { 2.5 } else { 0. }
         - if stage >= 11. && u.rarity == Rarity::COMMON && n == 0 {
@@ -223,6 +224,7 @@ fn spare_choice(
                 .as_ref()
                 .is_some_and(|pr| pr.protected.contains(&u.name))
             || u.name == Pkm::DITTO
+            || super::route::keep(g, s, u.name)
             || market
                 && (u.rarity == Rarity::LEGENDARY || u.has_evolution() && copies(g, s, u.name) >= 2)
             || !market
@@ -282,6 +284,9 @@ fn available(
     only_upgrades: bool,
     menu: Option<&[serde_json::Value]>,
 ) -> Option<usize> {
+    if menu.is_none() {
+        super::route::buy(g, s);
+    }
     let horizon = g.state.players[s].policy_horizon_market;
     let disciplined = p.market_discipline > 0. && g.state.stage_level >= 14.;
     let market = if g.state.stage_level >= 18. {
@@ -330,7 +335,7 @@ fn available(
             < cap(g, s);
         if player.money < cost
             || only_upgrades && !upgrade
-            || !upgrade && !starting && player.money - cost < hold
+            || !upgrade && !starting && player.money - cost < super::route::hold(g, s, n, hold)
         {
             continue;
         }
@@ -367,6 +372,7 @@ fn available(
             }
         }
         let investment = target(g, s, n)
+            || super::route::core(g, s, n).is_some()
             || horizon && pivot >= (if super::market::high(g, id) { 4. } else { 6. });
         if p.late_horizon >= 2.
             && horizon
@@ -904,7 +910,7 @@ fn finish_items(g: &mut Game, s: Seat, plan: &Plan, p: &Policy, picks: &[Pid]) {
                             0.
                         }
                 });
-            ranked.push((id, v));
+            ranked.push((id, v + super::route::holder(g, s, u.name, item)));
         }
         ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
         let holders: Vec<_> = ranked.into_iter().map(|(id, _)| id).collect();
@@ -1074,6 +1080,7 @@ pub fn play_prep_with_choice(g:&mut Game,s:Seat,plan:&mut Plan,p:&Policy,spendin
     if p.item_table > 0. {
         g.state.players[s].policy_measured_items = true
     }
+    super::route::update(g, s);
     let stage = g.state.stage_level;
     let (mut hold, save, tempo, close) = reserve(g, s, plan, p);
     choices(g, s, plan, p,hook)?;
@@ -1097,6 +1104,7 @@ pub fn play_prep_with_choice(g:&mut Game,s:Seat,plan:&mut Plan,p:&Policy,spendin
     } else {
         (goal + f64::from(plan.leveling == "push" && (9. ..18.).contains(&stage))).min(9.)
     };
+    let desired = desired.max(super::route::level(g, s));
     available(g, s, plan, p, hold, true, None);
     if p.lineup_progression > 0. {
         let progress = super::progression::refresh(g, s, plan, p, hold, desired);
@@ -1355,7 +1363,7 @@ pub fn play_prep_with_choice(g:&mut Game,s:Seat,plan:&mut Plan,p:&Policy,spendin
         rolls.min(pl.shop_free_rolls + extra)
     } else {
         rolls
-    };
+    } + super::route::rolls(g, s);
     for i in 0..=rolls as i32 {
         if matches!(planned, Some(Decision::Roll(_))) {
             if i > 0 || intent == SpendingIntent::Roll && p.inspect_shop_before_rolling > 0. {
@@ -1493,6 +1501,7 @@ pub fn play_prep_with_choice(g:&mut Game,s:Seat,plan:&mut Plan,p:&Policy,spendin
         }
     }
     let picks = deploy(g, s, plan, p);
+    super::route::field(g, s, p);
     finish_items(g, s, plan, p, &picks);
     if free(g, s) < 2. {
         spare(g, s, plan, p)

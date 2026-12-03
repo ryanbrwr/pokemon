@@ -181,6 +181,9 @@ pub struct GamePlayer {
     /// `PAC_ARCHETYPE` hero seat, and the archetype it committed to.
     pub archetype_commit: bool,
     pub archetype: Option<usize>,
+    /// `PAC_ROUTE` hero seat (craft-played archetype route; commits through `archetype`), and whether it pivoted.
+    pub route: bool,
+    pub route_pivoted: bool,
     pub policy_vertical_goal: Option<Synergy>,
     pub policy_measured_items: bool,
     pub policy_horizon_market: bool,
