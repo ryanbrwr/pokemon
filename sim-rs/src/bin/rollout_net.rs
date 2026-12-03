@@ -200,7 +200,7 @@ fn main() {
             };
             let s = eval_holdout_boards(
                 net, &opp, &holdout_boards_path, games, holdout_bouts, threads, seed, greedy,
-                temperature, stateless, max_moves,
+                temperature, stateless, max_moves, opp_net, opp_temperature,
             )
             .unwrap_or_else(|e| {
                 eprintln!("holdout failed: {e}");

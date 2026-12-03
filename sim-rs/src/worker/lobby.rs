@@ -190,7 +190,9 @@ pub(super) fn steer(g: &mut Game, seats: &[Seat], plans: &[Plan], policies: &[&P
         if preference != 0. {
             let mut best = f64::NEG_INFINITY;
             for (j, (id, x, y, item)) in targets.iter().enumerate() {
-                let value = if let Some(item) = item {
+                let value = if let Some(item) = item.filter(|_| g.state.players[s].item_picker) {
+                    6. * policy::item_pick_value(g, s, item)
+                } else if let Some(item) = item {
                     policy::carousel_item_value(g, s, *item, &plans[s], policies[s])
                 } else {
                     g.state

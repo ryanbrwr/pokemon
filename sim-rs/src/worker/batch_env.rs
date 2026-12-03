@@ -574,6 +574,27 @@ impl EnvSlot {
                 actions.retain(|a| !matches!(a, Action::Move { .. } | Action::Switch { .. } | Action::Lock));
             }
         }
+        if self.g.state.players[self.seat].item_picker && self.g.state.phase == GamePhaseState::PICK {
+            let picks: Vec<(String, usize)> = self.g.state.players[self.seat]
+                .choices
+                .iter()
+                .filter(|c| c.kind == crate::game::enums::PlayerChoiceType::ITEM && !c.items.is_empty())
+                .map(|c| {
+                    let best = (0..c.items.len())
+                        .max_by(|&a, &b| {
+                            let va = crate::policy::item_pick_value(&self.g, self.seat, c.items[a]);
+                            let vb = crate::policy::item_pick_value(&self.g, self.seat, c.items[b]);
+                            va.total_cmp(&vb)
+                        })
+                        .unwrap_or(0);
+                    (c.id.clone(), best)
+                })
+                .collect();
+            actions.retain(|a| match a {
+                Action::Choice { id, index } => picks.iter().all(|(pid, best)| pid.as_str() != id.as_ref() || best == index),
+                _ => true,
+            });
+        }
         if crate::policy::item_planner_enabled() && self.macro_only && !self.neural_lineup && self.g.state.phase == GamePhaseState::PICK {
             actions.retain(|a| match a {
                 Action::Equip { item, .. } => !crate::enums::ITEM_COMPONENTS.contains(item),
@@ -2022,10 +2043,7 @@ pub fn eval_entity_net(
                     let mut opp_hiddens: [Vec<f32>; 8] = std::array::from_fn(|_| vec![0.0f32; opp_d_model]);
                     let mut places = Vec::new();
                     let mut decisions = 0usize;
-                    let mut rng = (seed_start as u64).wrapping_add((tid as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
-                    if rng == 0 {
-                        rng = 1;
-                    }
+                    let mut rng: u64;
                     loop {
                         let g_idx = next_game.fetch_add(1, Ordering::Relaxed);
                         if g_idx >= games {
@@ -2036,8 +2054,10 @@ pub fn eval_entity_net(
                             h.fill(0.0);
                         }
                         let seed = seed_start.wrapping_add(g_idx as i64);
+                        rng = (seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
                         let hero_seat = g_idx % 8;
                         let mut out = slot.reset(seed, if has_opp_net { 0 } else { hero_seat })?;
+                        slot.g.state.players[hero_seat].item_picker = crate::policy::item_picker_enabled();
                         let mut last_stage = [out.stage; 8];
                         let mut move_budget = [0i32; 8];
                         while out.done == 0 {
@@ -2924,6 +2944,8 @@ pub fn eval_holdout_boards(
     temperature: f32,
     stateless: bool,
     max_moves_per_stage: i32,
+    opp_net: Option<std::sync::Arc<crate::worker::entity_net::EntityNet>>,
+    opp_temperature: f32,
 ) -> Result<HoldoutSummary, String> {
     use crate::policy::tactics::capture_side;
     use crate::trace::{FightCase, value_fight};
@@ -2941,11 +2963,13 @@ pub fn eval_holdout_boards(
     let next_game = Arc::new(AtomicUsize::new(0));
     let t0 = Instant::now();
     let d_model = net.as_ref().map(|n| n.d_model).unwrap_or(256);
+    let opp_d_model = opp_net.as_ref().map(|n| n.d_model).unwrap_or(d_model);
 
     let mut handles = Vec::with_capacity(n_threads);
     for tid in 0..n_threads {
         let net = net.clone();
         let opp = opponent.clone();
+        let opp_net = opp_net.clone();
         let ref_boards = Arc::clone(&ref_boards);
         let next_game = Arc::clone(&next_game);
         handles.push(
@@ -2953,9 +2977,12 @@ pub fn eval_holdout_boards(
                 .name(format!("pac-holdout-{tid}"))
                 .spawn(move || -> Result<(Vec<HoldoutGame>, f64, f64, usize, usize, f64, f64, usize), String> {
                     let record_teacher = net.is_none();
-                    let mut slot = EnvSlot::new(opp, false, record_teacher, false);
+                    let has_opp_net = opp_net.is_some();
+                    let mut slot = EnvSlot::new(opp, false, record_teacher, has_opp_net);
                     let mut scratch = NetScratch::new(d_model);
+                    let mut opp_scratch = NetScratch::new(opp_d_model);
                     let mut hidden = vec![0.0f32; d_model];
+                    let mut opp_hiddens: [Vec<f32>; 8] = std::array::from_fn(|_| vec![0.0f32; opp_d_model]);
                     let mut places: Vec<HoldoutGame> = Vec::new();
                     let mut wr_sum = 0.0f64;
                     let mut dmg_sum = 0.0f64;
@@ -2964,33 +2991,41 @@ pub fn eval_holdout_boards(
                     let mut top2_wr_sum = 0.0f64;
                     let mut top2_dmg_sum = 0.0f64;
                     let mut top2_bouts = 0usize;
-                    let mut rng = (seed_start as u64).wrapping_add((tid as u64 + 1) * 0x9E37_79B9_7F4A_7C15);
-                    if rng == 0 {
-                        rng = 1;
-                    }
+                    let mut rng: u64;
                     loop {
                         let g_idx = next_game.fetch_add(1, Ordering::Relaxed);
                         if g_idx >= games {
                             break;
                         }
                         hidden.fill(0.0);
+                        for h in &mut opp_hiddens {
+                            h.fill(0.0);
+                        }
                         let seed = seed_start.wrapping_add(g_idx as i64);
+                        rng = (seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
                         let seat = g_idx % 8;
-                        let mut out = slot.reset(seed, seat)?;
-                        let mut last_stage = out.stage;
-                        let mut move_budget = 0i32;
+                        let mut out = slot.reset(seed, if has_opp_net { 0 } else { seat })?;
+                        slot.g.state.players[seat].item_picker = crate::policy::item_picker_enabled();
+                        let mut last_stage = [out.stage; 8];
+                        let mut move_budget = [0i32; 8];
                         while out.done == 0 {
-                            if out.stage != last_stage {
-                                move_budget = 0;
-                                last_stage = out.stage;
+                            let s = if has_opp_net { (out.seat as usize).min(7) } else { seat };
+                            if out.stage != last_stage[s] {
+                                move_budget[s] = 0;
+                                last_stage[s] = out.stage;
                             }
-                            let mask_move = max_moves_per_stage > 0 && move_budget >= max_moves_per_stage;
+                            let mask_move = max_moves_per_stage > 0 && move_budget[s] >= max_moves_per_stage;
                             let n_act = (out.action_count.max(0) as usize).min(MAX_ACTIONS);
                             let rerank_k: usize = std::env::var("PAC_RERANK_K")
                                 .ok()
                                 .and_then(|v| v.parse().ok())
                                 .unwrap_or(0);
-                            let (act, steer) = if let Some(ref n) = net {
+                            let (act, steer) = if s != seat {
+                                let on = opp_net.as_ref().unwrap();
+                                let net_out = on.forward(&out, &mut opp_hiddens[s], stateless, mask_move, &mut opp_scratch);
+                                let (a, _) = sample_action(&opp_scratch.joint_log_probs, n_act, greedy, opp_temperature, &mut rng);
+                                (a, net_out.steer)
+                            } else if let Some(ref n) = net {
                                 let net_out = n.forward(&out, &mut hidden, stateless, mask_move, &mut scratch);
                                 let (mut a, _) = sample_action(&scratch.joint_log_probs, n_act, greedy, temperature, &mut rng);
                                 if rerank_k > 1 {
@@ -3003,11 +3038,11 @@ pub fn eval_holdout_boards(
                                 (a, out.teacher_steer)
                             };
                             if max_moves_per_stage > 0 && out.action_kind[act] == 5 {
-                                move_budget += 1;
+                                move_budget[s] += 1;
                             }
                             out = slot.step(act as i32, steer[0], steer[1])?;
                         }
-                        let place = out.placement.clamp(1, 8);
+                        let place = if has_opp_net { out.all_placements[seat] } else { out.placement }.clamp(1, 8);
                         let mut game = HoldoutGame { seed, seat, place, stage: out.stage, wins: 0.0, dmg: 0.0, bouts: 0 };
                         let is_top2 = place <= 2;
                         if is_top2 {
