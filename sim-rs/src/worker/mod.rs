@@ -21,6 +21,7 @@ mod history;
 pub mod value;
 pub mod spending;
 pub mod rollout_search;
+pub mod decision_search;
 pub mod expert;
 pub mod metrics;
 mod stage;
