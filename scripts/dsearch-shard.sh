@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# usage: shard.sh OUT_PREFIX GAMES SHARDS [extra env as KEY=VAL ...]
+# usage: DS_BASE=0 dsearch-shard.sh OUT_PREFIX GAMES SHARDS [extra env as KEY=VAL ...]
+# Games are seeds 910001+DS_BASE .. +GAMES-1; model at $DS_MODEL (default ~/.capy/work/p7/s2_v2_snap120_384_52d.pacnet).
 # Runs the holdout eval as SHARDS single-thread processes (needed for PAC_DSEARCH forks), then merges per-game rows.
 set -euo pipefail
 out=$(realpath -m $1); games=$2; shards=$3; shift 3
-cd /workspace/pokemon
+cd "$(dirname "$0")/.."
 per=$(( (games + shards - 1) / shards ))
+base=${DS_BASE:-0}
+model=${DS_MODEL:-$HOME/.capy/work/p7/s2_v2_snap120_384_52d.pacnet}
 pids=()
 for ((k=0; k<shards; k++)); do
   off=$((k*per)); n=$(( games - off < per ? games - off : per ))
   (( n > 0 )) || continue
-  env PAC_MACRO_ONLY=2 PAC_META_DEPLOY=1 PAC_HOLDOUT_OFFSET=$off "$@" ./sim-rs/target/release/rollout_net --mode holdout \
-    --model $HOME/.capy/work/p7/s2_v2_snap120_384_52d.pacnet --opponent full-match/benchmark/craft-v11.json \
+  env PAC_MACRO_ONLY=2 PAC_META_DEPLOY=1 PAC_HOLDOUT_OFFSET=$((base+off)) "$@" ./sim-rs/target/release/rollout_net --mode holdout \
+    --model $model --opponent full-match/benchmark/craft-v11.json \
     --games $n --threads 1 --seed 910001 --holdout-bouts 16 --holdout-games ${out}.s$k.jsonl > ${out}.s$k.log 2>&1 &
   pids+=($!)
 done
