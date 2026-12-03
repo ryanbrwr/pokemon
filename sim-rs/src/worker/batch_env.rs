@@ -390,6 +390,8 @@ impl EnvSlot {
                             let pol_copy = self.opponent_policy.clone();
                             crate::policy::deploy_craft_lineup(&mut self.g, self.seat, &plan_copy, &pol_copy);
                         }
+                        let pol_copy = self.opponent_policy.clone();
+                        crate::policy::assemble_meta_items(&mut self.g, self.seat, &pol_copy);
                     }
                     let stage = self.g.state.stage_level;
                     let neutral = crate::game::pve::pve_stage(&mut self.g, stage).is_some();
@@ -413,6 +415,9 @@ impl EnvSlot {
                         ) {
                             crate::policy::apply_combat_lineup(&mut self.g, self.seat, &lp, 1);
                         }
+                    }
+                    if !neutral && stage >= 20.0 {
+                        elite_search_lineup(&mut self.g, self.seat);
                     }
                 }
                 self.prep_remaining = 0;
@@ -2587,6 +2592,146 @@ pub fn load_elite_boards(path: &std::path::Path, max_place: u64) -> Result<Vec<c
     Ok(boards)
 }
 
+
+fn elite_search_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("PAC_ELITE_SEARCH").as_deref() == Ok("1"))
+}
+
+fn elite_search_lineup(g: &mut Game, seat: usize) {
+    use crate::policy::tactics::capture_side;
+    use crate::trace::{FightCase, value_fight};
+    if !elite_search_enabled() {
+        return;
+    }
+    let refs = crate::worker::human_meta::public_elite_sample_boards();
+    if refs.is_empty() {
+        return;
+    }
+    let stage = g.state.stage_level;
+    let p = &g.world.players[seat];
+    let mut active_ids: Vec<(crate::models::pokemon::Pid, String, i32, i32, f64)> = Vec::new();
+    let mut bench_ids: Vec<(crate::models::pokemon::Pid, String, i32, i32, f64)> = Vec::new();
+    let meta = crate::worker::human_meta::human_meta_prior();
+    for pid in p.board.keys() {
+        let u = &g.world[pid];
+        if !pokemon::does_count_for_team_size(g, pid) {
+            continue;
+        }
+        let val = u.stars * 3.0
+            + (u.items.len() as f64) * 2.5
+            + (meta.unit_score(u.name.as_str()) as f64) * 4.0
+            + match u.rarity {
+                crate::enums::Rarity::LEGENDARY => 3.5,
+                crate::enums::Rarity::UNIQUE => 2.0,
+                _ => 0.0,
+            };
+        if u.position_y > 0 {
+            let can_bench = crate::game::data::game_data().pokemons[u.name.as_str()].can_be_benched;
+            if can_bench {
+                active_ids.push((pid, u.id.clone(), u.position_x, u.position_y, val));
+            }
+        } else if pokemon::can_be_placed(g, pid) {
+            bench_ids.push((pid, u.id.clone(), u.position_x, u.position_y, val));
+        }
+    }
+    if active_ids.is_empty() {
+        return;
+    }
+    active_ids.sort_by(|a, b| a.4.total_cmp(&b.4));
+    bench_ids.sort_by(|a, b| b.4.total_cmp(&a.4));
+
+    // Build up to 5 concrete swap/reposition candidates:
+    // (bench_uid, target_x, target_y) where swapping bench_uid onto (target_x, target_y) swaps units.
+    let mut swaps: Vec<(String, i32, i32)> = Vec::new();
+    for b in bench_ids.iter().take(3) {
+        for a in active_ids.iter().take(2) {
+            swaps.push((b.1.clone(), a.2, a.3));
+            if swaps.len() >= 5 {
+                break;
+            }
+        }
+        if swaps.len() >= 5 {
+            break;
+        }
+    }
+    // Also add 1 horizontal mirror swap of the strongest backline carry (x -> 7-x) to test corner flip
+    if let Some(carry) = active_ids.iter().rev().find(|a| a.3 == 1 && a.2 != 7 - a.2) {
+        swaps.push((carry.1.clone(), 7 - carry.2, carry.3));
+    }
+    if swaps.is_empty() {
+        return;
+    }
+
+    let base_side = capture_side(g, seat);
+    let n_opp = 4usize.min(refs.len());
+    let base_off = (stage as usize * 3 + seat) % refs.len();
+    let score_side = |cand: &crate::models::player::Side| -> f64 {
+        let mut total = 0.0f64;
+        for k in 0..n_opp {
+            let opp = &refs[(base_off + k * 3) % refs.len()];
+            let case = FightCase {
+                id: "s7-elite-search".into(),
+                seed: stage * 131.0 + (k as f64) * 17.0,
+                stage,
+                blue: cand.clone(),
+                red: opp.clone(),
+                ghost: None,
+                pve: None,
+                rule: None,
+                tick_ms: Some(25.0),
+            };
+            let res = value_fight(&case, false);
+            let swing = match res.winner {
+                "blue" => 15.0 + res.round_damage[0],
+                "red" => -res.round_damage[1],
+                _ => -(stage / 2.0).ceil(),
+            };
+            total += swing;
+        }
+        total / (n_opp as f64)
+    };
+
+    let base_score = score_side(&base_side);
+    let mut best_score = base_score + 0.5;
+    let mut best_swap: Option<(String, i32, i32)> = None;
+
+    for (uid, tx, ty) in swaps {
+        let mut cand = base_side.clone();
+        if let Some(src_i) = cand.units.iter().position(|u| u.id == uid) {
+            let (ox, oy) = (cand.units[src_i].x, cand.units[src_i].y);
+            if let Some(dst_u) = cand
+                .units
+                .iter_mut()
+                .find(|u| (u.x as i32) == tx && (u.y as i32) == ty)
+            {
+                dst_u.x = ox;
+                dst_u.y = oy;
+            }
+            cand.units[src_i].x = tx as f64;
+            cand.units[src_i].y = ty as f64;
+        } else {
+            continue;
+        }
+        let sc = score_side(&cand);
+        if sc > best_score {
+            best_score = sc;
+            best_swap = Some((uid, tx, ty));
+        }
+    }
+
+    if let Some((uid, tx, ty)) = best_swap {
+        crate::game::commands::dispatch(
+            g,
+            crate::game::commands::Command::DragDropPokemon {
+                player: seat,
+                id: uid,
+                x: tx,
+                y: ty,
+            },
+        );
+    }
+}
 
 fn rerank_equip_switch_action(
     slot: &EnvSlot,
