@@ -491,7 +491,103 @@ pub fn deploy_craft_lineup(g: &mut Game, seat: Seat, plan: &Plan, policy: &Polic
     deploy(g, seat, plan, policy);
 }
 
+pub fn item_planner_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("PAC_ITEM_PLANNER").as_deref() == Ok("1"))
+}
+
+fn recipe(a: Item, b: Item) -> Option<Item> {
+    RECIPES.iter().find(|(_, x, y)| (*x == a && *y == b) || (*x == b && *y == a)).map(|r| r.0)
+}
+
+/// Builds completed items from bag components by elite recipe fit. Every candidate is a final item on a unit:
+/// a bag component that completes the component a unit already holds, a pair of bag components onto a unit
+/// holding none, or a completed bag item. The best (item fit to the unit's family, carry weight) goes first, so
+/// components never meet on the wrong unit. Single components wait in the bag until stage 20.
+pub fn plan_items(g: &mut Game, seat: Seat, pol: &Policy) {
+    let prior = crate::worker::human_meta::recipe_prior();
+    static CFG: OnceLock<(f64, f64)> = OnceLock::new();
+    let (carry_weight, park_stage) = *CFG.get_or_init(|| {
+        let var = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+        (var("PAC_PLANNER_CARRY", 0.15), var("PAC_PLANNER_PARK_STAGE", 20.0))
+    });
+    for _ in 0..12 {
+        let inv = g.world.players[seat].items.clone();
+        let comps: Vec<Item> = inv.iter().copied().filter(|i| ITEM_COMPONENTS.contains(i)).collect();
+        let mut best: Option<(f64, Vec<Item>, Pid)> = None;
+        for uid in active(g, seat) {
+            let u = &g.world[uid];
+            if u.items.len() >= 3 || !data::data().units.get(&u.name).is_some_and(|d| d.can_hold_items) {
+                continue;
+            }
+            let held = u.items.values();
+            let carry = (power(g, uid, pol) / 40.0).clamp(0.0, 2.0) * carry_weight + held.len() as f64 * 0.05;
+            let fit = |it: Item| prior.fit(u.name.as_str(), it.as_str()) as f64 + carry;
+            let mut options: Vec<(Item, Vec<Item>)> = Vec::new();
+            if let Some(&c) = held.iter().find(|i| ITEM_COMPONENTS.contains(i)) {
+                for &d in &comps {
+                    if let Some(res) = recipe(c, d) {
+                        options.push((res, vec![d]));
+                    }
+                }
+            } else {
+                for (i, &a) in comps.iter().enumerate() {
+                    for &b in &comps[i + 1..] {
+                        if let Some(res) = recipe(a, b) {
+                            options.push((res, vec![a, b]));
+                        }
+                    }
+                }
+            }
+            for &it in &inv {
+                if !ITEM_COMPONENTS.contains(&it) && !UNHOLDABLE_ITEMS.contains(&it) {
+                    options.push((it, vec![it]));
+                }
+            }
+            for (res, parts) in options {
+                if held.contains(&res) {
+                    continue;
+                }
+                let sc = fit(res);
+                if best.as_ref().is_none_or(|b| sc > b.0) {
+                    best = Some((sc, parts, uid));
+                }
+            }
+        }
+        let Some((_, parts, uid)) = best else { break };
+        let before = g.world.players[seat].items.len();
+        for it in parts {
+            equip(g, seat, it, uid);
+        }
+        if g.world.players[seat].items.len() == before {
+            break;
+        }
+    }
+    if g.state.stage_level < park_stage {
+        return;
+    }
+    for item in g.world.players[seat].items.clone() {
+        if !ITEM_COMPONENTS.contains(&item) {
+            continue;
+        }
+        let target = active(g, seat)
+            .into_iter()
+            .filter(|&id| {
+                let u = &g.world[id];
+                u.items.len() < 3 && !u.items.values().iter().any(|i| ITEM_COMPONENTS.contains(i))
+            })
+            .max_by(|&a, &b| power(g, a, pol).total_cmp(&power(g, b, pol)));
+        if let Some(uid) = target {
+            equip(g, seat, item, uid);
+        }
+    }
+}
+
 pub fn assemble_meta_items(g: &mut Game, seat: Seat, pol: &Policy) {
+    if item_planner_enabled() {
+        plan_items(g, seat, pol);
+        return;
+    }
     if !meta_deploy_enabled() {
         return;
     }

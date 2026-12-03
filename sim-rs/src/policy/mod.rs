@@ -64,7 +64,7 @@ macro_rules! define_policy {
 include!(concat!(env!("OUT_DIR"), "/policy_registry.rs"));
 mod scoring;
 pub mod trait_choice;
-pub use scoring::{assemble_meta_items, deploy_craft_lineup, deploy_lineup};
+pub use scoring::{assemble_meta_items, deploy_craft_lineup, deploy_lineup, item_planner_enabled};
 mod craft;
 pub use craft::carousel_item_value;
 mod vertical;
@@ -88,7 +88,7 @@ mod transition;
 pub use transition::improve_carry_transition;
 mod spending;
 pub use prep::{play_prep_with_spending,play_prep_with_choice};
-pub use spending::{SpendingBook, SpendingIntent, SpendingState, spending_state};
+pub use spending::{SpendingBook, SpendingIntent, SpendingState, spend_down, spending_state};
 mod archetype;
 mod late_combat;
 mod market;

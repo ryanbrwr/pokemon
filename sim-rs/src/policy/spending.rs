@@ -3,7 +3,7 @@ use super::scoring::active;
 use crate::{
     data::data,
     enums::Pkm,
-    game::{Game, Seat, data::game_data, models::experience, pokemon, utils::max_team_size},
+    game::{Game, Seat, commands::{Command, dispatch}, data::game_data, models::experience, pokemon, utils::max_team_size},
 };
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
@@ -137,5 +137,58 @@ impl SpendingBook {
             }
         }
         choice
+    }
+}
+
+fn env_f64(key: &str, default: f64) -> f64 {
+    std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+}
+
+/// Late-game spend-down (`PAC_SPEND_DOWN=1`): from `PAC_SPEND_STAGE` (default 24) it turns banked gold above
+/// `PAC_SPEND_RESERVE` (default 10) into XP up to level 9, then into rolls that buy copies of fielded units that
+/// can still evolve and hold at least `PAC_SPEND_MIN_ITEMS` items (default 0).
+pub fn spend_down(g: &mut Game, s: Seat) {
+    static CFG: std::sync::OnceLock<Option<(f64, f64, f64)>> = std::sync::OnceLock::new();
+    let Some((from_stage, reserve, min_items)) = *CFG.get_or_init(|| {
+        (std::env::var("PAC_SPEND_DOWN").as_deref() == Ok("1")).then(|| {
+            (env_f64("PAC_SPEND_STAGE", 24.0), env_f64("PAC_SPEND_RESERVE", 10.0), env_f64("PAC_SPEND_MIN_ITEMS", 0.0))
+        })
+    }) else {
+        return;
+    };
+    if g.state.stage_level < from_stage || !g.state.players[s].alive {
+        return;
+    }
+    let rule = g.state.special_game_rule;
+    for _ in 0..40 {
+        let p = &g.world.players[s];
+        if p.level >= 9.0 || p.money < experience::get_level_up_cost(rule) + reserve || !experience::can_level_up(g, s) {
+            break;
+        }
+        dispatch(g, Command::LevelUp { player: s });
+    }
+    for _ in 0..30 {
+        let wanted: HashSet<Pkm> = active(g, s)
+            .into_iter()
+            .filter(|id| {
+                let u = &g.world[*id];
+                u.evolution != Pkm::DEFAULT && u.evolution_rule == "count" && u.items.len() as f64 >= min_items
+            })
+            .map(|id| super::scoring::family(g.world[id].name))
+            .collect();
+        for idx in 0..g.state.players[s].shop.len() {
+            let n = g.state.players[s].shop[idx];
+            if n != Pkm::DEFAULT && wanted.contains(&super::scoring::family(n)) {
+                if g.world.players[s].money < crate::game::shop::get_buy_price(g, n, rule) + reserve {
+                    continue;
+                }
+                dispatch(g, Command::BuyPokemon { player: s, index: idx });
+            }
+        }
+        let p = &g.world.players[s];
+        if wanted.is_empty() || (p.shop_free_rolls <= 0.0 && p.money < 2.0 + reserve) {
+            break;
+        }
+        dispatch(g, Command::ShopReroll { player: s });
     }
 }
