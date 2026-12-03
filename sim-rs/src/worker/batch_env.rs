@@ -360,6 +360,10 @@ impl EnvSlot {
                     && self.g.state.players[self.seat].alive
                 {
                     if self.macro_only && !self.neural_lineup {
+                        let arch = crate::policy::archetype_commit::committed(&mut self.g, self.seat);
+                        if let Some(a) = arch {
+                            crate::policy::archetype_commit::shop_toward(&mut self.g, self.seat, a);
+                        }
                         crate::policy::spend_down(&mut self.g, self.seat);
                         let should_deploy = if self.macro_fielding {
                             let s = self.seat.min(7);
@@ -392,6 +396,9 @@ impl EnvSlot {
                             crate::policy::deploy_craft_lineup(&mut self.g, self.seat, &plan_copy, &pol_copy);
                         }
                         let pol_copy = self.opponent_policy.clone();
+                        if let Some(a) = arch {
+                            crate::policy::archetype_commit::field_toward(&mut self.g, self.seat, a, &pol_copy);
+                        }
                         crate::policy::assemble_meta_items(&mut self.g, self.seat, &pol_copy);
                     }
                     let stage = self.g.state.stage_level;
@@ -2058,6 +2065,7 @@ pub fn eval_entity_net(
                         let hero_seat = g_idx % 8;
                         let mut out = slot.reset(seed, if has_opp_net { 0 } else { hero_seat })?;
                         slot.g.state.players[hero_seat].item_picker = crate::policy::item_picker_enabled();
+                        slot.g.state.players[hero_seat].archetype_commit = crate::policy::archetype_commit::archetype_enabled();
                         let mut last_stage = [out.stage; 8];
                         let mut move_budget = [0i32; 8];
                         while out.done == 0 {
@@ -3006,6 +3014,7 @@ pub fn eval_holdout_boards(
                         let seat = g_idx % 8;
                         let mut out = slot.reset(seed, if has_opp_net { 0 } else { seat })?;
                         slot.g.state.players[seat].item_picker = crate::policy::item_picker_enabled();
+                        slot.g.state.players[seat].archetype_commit = crate::policy::archetype_commit::archetype_enabled();
                         let mut last_stage = [out.stage; 8];
                         let mut move_budget = [0i32; 8];
                         while out.done == 0 {
@@ -3078,6 +3087,8 @@ pub fn eval_holdout_boards(
                                 "seed": seed, "seat": seat, "place": place, "stage": out.stage,
                                 "level": hero_side.level, "gold": p.money, "life": p.life,
                                 "bag": hero_side.items, "bonuses": hero_side.bonuses, "units": units,
+                                "archetype": slot.g.state.players[seat].archetype,
+                                "coverage": slot.g.state.players[seat].archetype.map(|a| crate::policy::archetype_commit::coverage(&slot.g, seat, a)),
                             });
                             if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
                                 let _ = f.write_all(format!("{}\n", row).as_bytes());

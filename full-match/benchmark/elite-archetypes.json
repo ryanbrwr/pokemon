@@ -1,0 +1,2549 @@
+[
+ {
+  "size": 44,
+  "traits": [
+   "PSYCHIC",
+   "HUMAN"
+  ],
+  "units": [
+   {
+    "family": "RALTS",
+    "form": "KIRLIA",
+    "freq": 0.773,
+    "items": [
+     "PROTECTIVE_PADS",
+     "SOUL_DEW",
+     "AQUA_EGG",
+     "SCOPE_LENS"
+    ],
+    "carry": 1.44
+   },
+   {
+    "family": "GROOKEY",
+    "form": "THWACKEY",
+    "freq": 0.591,
+    "items": [
+     "DAWN_STONE",
+     "AQUA_EGG",
+     "WATER_STONE",
+     "SOUL_DEW"
+    ],
+    "carry": 2.19
+   },
+   {
+    "family": "ABRA",
+    "form": "KADABRA",
+    "freq": 0.523,
+    "items": [
+     "LOADED_DICE",
+     "XRAY_VISION",
+     "PROTECTIVE_PADS",
+     "PUNCHING_GLOVE"
+    ],
+    "carry": 1.43
+   },
+   {
+    "family": "HAPPINY",
+    "form": "CHANSEY",
+    "freq": 0.409,
+    "items": [
+     "DAWN_STONE",
+     "MAX_REVIVE",
+     "ASSAULT_VEST",
+     "SHINY_CHARM"
+    ],
+    "carry": 2.33
+   },
+   {
+    "family": "BELDUM",
+    "form": "METANG",
+    "freq": 0.318,
+    "items": [
+     "SHINY_CHARM",
+     "MAX_REVIVE",
+     "HEAVY_DUTY_BOOTS",
+     "STICKY_BARB"
+    ],
+    "carry": 0.5
+   }
+  ]
+ },
+ {
+  "size": 28,
+  "traits": [
+   "ARTIFICIAL",
+   "STEEL"
+  ],
+  "units": [
+   {
+    "family": "HONEDGE",
+    "form": "DOUBLADE",
+    "freq": 0.964,
+    "items": [
+     "SHINY_CHARM",
+     "SHED_SHELL",
+     "POKE_DOLL",
+     "MAX_REVIVE"
+    ],
+    "carry": 1.52
+   },
+   {
+    "family": "BELDUM",
+    "form": "METANG",
+    "freq": 0.893,
+    "items": [
+     "WONDER_BOX",
+     "ASSAULT_VEST",
+     "POWER_LENS",
+     "KINGS_ROCK"
+    ],
+    "carry": 0.72
+   },
+   {
+    "family": "VAROOM",
+    "form": "REVAVROOM",
+    "freq": 0.821,
+    "items": [
+     "SHED_SHELL",
+     "MACHO_BRACE",
+     "WONDER_BOX",
+     "THUNDER_STONE"
+    ],
+    "carry": 0.7
+   },
+   {
+    "family": "KLINK",
+    "form": "KLANG",
+    "freq": 0.643,
+    "items": [
+     "XRAY_VISION",
+     "EXP_SHARE",
+     "FLAME_ORB",
+     "UPGRADE"
+    ],
+    "carry": 1.5
+   },
+   {
+    "family": "PAWNIARD",
+    "form": "BISHARP",
+    "freq": 0.607,
+    "items": [
+     "XRAY_VISION",
+     "FLAME_ORB",
+     "THUNDER_STONE",
+     "MACHO_BRACE"
+    ],
+    "carry": 2.24
+   },
+   {
+    "family": "PORYGON",
+    "form": "PORYGON_2",
+    "freq": 0.607,
+    "items": [
+     "METAL_COAT",
+     "XRAY_VISION",
+     "GRACIDEA_FLOWER",
+     "EXP_SHARE"
+    ],
+    "carry": 2.59
+   },
+   {
+    "family": "ELEKID",
+    "form": "ELECTABUZZ",
+    "freq": 0.357,
+    "items": [
+     "SHINY_CHARM",
+     "ROCKY_HELMET",
+     "SMOKE_BALL",
+     "MAX_ELIXIR"
+    ],
+    "carry": 1.6
+   },
+   {
+    "family": "MAGNEMITE",
+    "form": "MAGNETON",
+    "freq": 0.357,
+    "items": [
+     "TERRAIN_EXTENDER",
+     "GRACIDEA_FLOWER",
+     "UPGRADE",
+     "RED_ORB"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "GENESECT",
+    "form": "GENESECT",
+    "freq": 0.286,
+    "items": [
+     "XRAY_VISION",
+     "FLAME_ORB",
+     "UPGRADE",
+     "RED_ORB"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "NOSEPASS",
+    "form": "PROBOPASS",
+    "freq": 0.286,
+    "items": [
+     "TERRAIN_EXTENDER",
+     "BLUE_ORB",
+     "SHED_SHELL",
+     "DEEP_SEA_TOOTH"
+    ],
+    "carry": 0.88
+   }
+  ]
+ },
+ {
+  "size": 26,
+  "traits": [
+   "GHOST",
+   "HUMAN"
+  ],
+  "units": [
+   {
+    "family": "HONEDGE",
+    "form": "DOUBLADE",
+    "freq": 0.654,
+    "items": [
+     "SHINY_CHARM",
+     "MAX_REVIVE",
+     "ICE_STONE",
+     "POKE_DOLL"
+    ],
+    "carry": 1.18
+   },
+   {
+    "family": "SNORUNT",
+    "form": "GLALIE",
+    "freq": 0.538,
+    "items": [
+     "PUNCHING_GLOVE",
+     "LOADED_DICE",
+     "XRAY_VISION",
+     "RED_ORB"
+    ],
+    "carry": 1.57
+   },
+   {
+    "family": "GASTLY",
+    "form": "HAUNTER",
+    "freq": 0.462,
+    "items": [
+     "LOADED_DICE",
+     "STAR_DUST",
+     "UPGRADE",
+     "BLUE_ORB"
+    ],
+    "carry": 0.92
+   },
+   {
+    "family": "FUECOCO",
+    "form": "CROCALOR",
+    "freq": 0.462,
+    "items": [
+     "GREEN_ORB"
+    ],
+    "carry": 0.17
+   },
+   {
+    "family": "TIMBURR",
+    "form": "GURDURR",
+    "freq": 0.462,
+    "items": [
+     "MUSCLE_BAND",
+     "GREEN_ORB",
+     "MOON_STONE",
+     "SOUL_DEW"
+    ],
+    "carry": 1.25
+   },
+   {
+    "family": "LITWICK",
+    "form": "LITWICK",
+    "freq": 0.346,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "CHIMCHAR",
+    "form": "CHIMCHAR",
+    "freq": 0.308,
+    "items": [
+     "KINGS_ROCK",
+     "ASSAULT_VEST",
+     "MUSCLE_BAND"
+    ],
+    "carry": 0.38
+   },
+   {
+    "family": "MACHOP",
+    "form": "MACHAMP",
+    "freq": 0.269,
+    "items": [
+     "SAFETY_GOGGLES",
+     "FLAME_ORB",
+     "RED_ORB",
+     "POWER_LENS"
+    ],
+    "carry": 2.43
+   }
+  ]
+ },
+ {
+  "size": 24,
+  "traits": [
+   "LIGHT",
+   "ELECTRIC"
+  ],
+  "units": [
+   {
+    "family": "SHINX",
+    "form": "LUXIO",
+    "freq": 0.708,
+    "items": [
+     "SHINY_CHARM",
+     "MOON_STONE",
+     "DAWN_STONE",
+     "FIRE_STONE"
+    ],
+    "carry": 0.53
+   },
+   {
+    "family": "MAREEP",
+    "form": "FLAFFY",
+    "freq": 0.583,
+    "items": [
+     "RAZOR_FANG",
+     "BLUE_ORB",
+     "UPGRADE",
+     "PUNCHING_GLOVE"
+    ],
+    "carry": 0.43
+   },
+   {
+    "family": "ELEKID",
+    "form": "ELECTABUZZ",
+    "freq": 0.5,
+    "items": [
+     "SHINY_CHARM",
+     "MAX_REVIVE",
+     "SAFETY_GOGGLES",
+     "POKE_DOLL"
+    ],
+    "carry": 1.67
+   },
+   {
+    "family": "PORYGON",
+    "form": "PORYGON_2",
+    "freq": 0.417,
+    "items": [
+     "THUNDER_STONE",
+     "RED_ORB",
+     "ELECTIRIZER",
+     "UPGRADE"
+    ],
+    "carry": 2.3
+   },
+   {
+    "family": "HONEDGE",
+    "form": "DOUBLADE",
+    "freq": 0.417,
+    "items": [
+     "THUNDER_STONE",
+     "MAX_REVIVE",
+     "SHINY_CHARM",
+     "SHED_SHELL"
+    ],
+    "carry": 0.9
+   },
+   {
+    "family": "CHINCHOU",
+    "form": "LANTURN",
+    "freq": 0.25,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "LITWICK",
+    "form": "LAMPENT",
+    "freq": 0.25,
+    "items": [
+     "ICE_STONE",
+     "SOUL_DEW"
+    ],
+    "carry": 0.33
+   }
+  ]
+ },
+ {
+  "size": 23,
+  "traits": [
+   "AQUATIC",
+   "WATER"
+  ],
+  "units": [
+   {
+    "family": "SOBBLE",
+    "form": "DRIZZILE",
+    "freq": 0.739,
+    "items": [
+     "SOUL_DEW",
+     "CHOICE_SPECS",
+     "PROTECTIVE_PADS",
+     "RAZOR_CLAW"
+    ],
+    "carry": 1.76
+   },
+   {
+    "family": "DRATINI",
+    "form": "DRAGONAIR",
+    "freq": 0.652,
+    "items": [
+     "ROCKY_HELMET",
+     "STICKY_BARB",
+     "SHELL_BELL",
+     "MAX_REVIVE"
+    ],
+    "carry": 0.47
+   },
+   {
+    "family": "GOOMY",
+    "form": "SLIGOO",
+    "freq": 0.609,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "MAGIKARP",
+    "form": "GYARADOS",
+    "freq": 0.522,
+    "items": [
+     "POKE_DOLL",
+     "SHELL_BELL",
+     "ROCKY_HELMET",
+     "MUSCLE_BAND"
+    ],
+    "carry": 2.33
+   },
+   {
+    "family": "CORSOLA",
+    "form": "CURSOLA",
+    "freq": 0.348,
+    "items": [
+     "WATER_STONE",
+     "ROCKY_HELMET",
+     "SHINY_CHARM",
+     "ASSAULT_VEST"
+    ],
+    "carry": 2.12
+   },
+   {
+    "family": "TOTODILE",
+    "form": "CROCONAW",
+    "freq": 0.348,
+    "items": [
+     "HEART_SCALE",
+     "CHARCOAL",
+     "KINGS_ROCK"
+    ],
+    "carry": 0.38
+   },
+   {
+    "family": "HORSEA",
+    "form": "SEADRA",
+    "freq": 0.304,
+    "items": [
+     "THUNDER_STONE",
+     "PROTECTIVE_PADS",
+     "DEEP_SEA_TOOTH",
+     "UPGRADE"
+    ],
+    "carry": 0.71
+   },
+   {
+    "family": "POLIWAG",
+    "form": "POLIWAG",
+    "freq": 0.304,
+    "items": [
+     "POKERUS_VIAL",
+     "SHELL_BELL",
+     "MUSCLE_BAND",
+     "GREEN_ORB"
+    ],
+    "carry": 0.71
+   }
+  ]
+ },
+ {
+  "size": 17,
+  "traits": [
+   "DRAGON",
+   "GROUND"
+  ],
+  "units": [
+   {
+    "family": "TRAPINCH",
+    "form": "VIBRAVA",
+    "freq": 0.882,
+    "items": [
+     "WONDER_BOX",
+     "SPELL_TAG"
+    ],
+    "carry": 0.13
+   },
+   {
+    "family": "GIBLE",
+    "form": "GABITE",
+    "freq": 0.824,
+    "items": [
+     "TRASH",
+     "MAX_REVIVE",
+     "POWER_LENS",
+     "PROTECTOR"
+    ],
+    "carry": 0.71
+   },
+   {
+    "family": "FRIGIBAX",
+    "form": "ARCTIBAX",
+    "freq": 0.471,
+    "items": [
+     "KINGS_ROCK",
+     "ROCKY_HELMET",
+     "DUSK_STONE",
+     "PROTECTIVE_PADS"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "MAGIKARP",
+    "form": "GYARADOS",
+    "freq": 0.471,
+    "items": [
+     "ROCKY_HELMET",
+     "STICKY_BARB",
+     "MAX_REVIVE",
+     "KINGS_ROCK"
+    ],
+    "carry": 2.12
+   },
+   {
+    "family": "HORSEA",
+    "form": "SEADRA",
+    "freq": 0.471,
+    "items": [
+     "RED_ORB",
+     "PROTECTIVE_PADS",
+     "PUNCHING_GLOVE",
+     "DEEP_SEA_TOOTH"
+    ],
+    "carry": 1.88
+   },
+   {
+    "family": "RHYHORN",
+    "form": "RHYDON",
+    "freq": 0.412,
+    "items": [
+     "MUSCLE_BAND",
+     "STICKY_BARB",
+     "STAR_DUST",
+     "RED_ORB"
+    ],
+    "carry": 2.22
+   },
+   {
+    "family": "BAGON",
+    "form": "SHELGON",
+    "freq": 0.412,
+    "items": [
+     "EXPLORER_KIT",
+     "WATER_STONE"
+    ],
+    "carry": 0.29
+   },
+   {
+    "family": "LANDORUS",
+    "form": "LANDORUS",
+    "freq": 0.412,
+    "items": [
+     "RED_ORB",
+     "RAZOR_FANG",
+     "UPGRADE",
+     "SOUL_DEW"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "GEODUDE",
+    "form": "GRAVELER",
+    "freq": 0.353,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "TURTWIG",
+    "form": "GROTLE",
+    "freq": 0.294,
+    "items": [
+     "TRASH",
+     "KINGS_ROCK",
+     "SHELL_BELL",
+     "ASSAULT_VEST"
+    ],
+    "carry": 0.8
+   }
+  ]
+ },
+ {
+  "size": 15,
+  "traits": [
+   "AMORPHOUS",
+   "POISON"
+  ],
+  "units": [
+   {
+    "family": "VANILLITE",
+    "form": "VANILLISH",
+    "freq": 0.867,
+    "items": [
+     "SOUL_DEW",
+     "RAZOR_FANG",
+     "RAZOR_CLAW",
+     "UPGRADE"
+    ],
+    "carry": 1.54
+   },
+   {
+    "family": "GASTLY",
+    "form": "HAUNTER",
+    "freq": 0.667,
+    "items": [
+     "AQUA_EGG",
+     "XRAY_VISION",
+     "RED_ORB",
+     "ICE_STONE"
+    ],
+    "carry": 2.0
+   },
+   {
+    "family": "CATERPIE",
+    "form": "CATERPIE",
+    "freq": 0.6,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "TYNAMO",
+    "form": "EELEKTRIK",
+    "freq": 0.467,
+    "items": [
+     "POKE_DOLL",
+     "GOLD_MASK",
+     "SPELL_TAG"
+    ],
+    "carry": 0.43
+   },
+   {
+    "family": "DEWPIDER",
+    "form": "ARAQUANID",
+    "freq": 0.333,
+    "items": [
+     "SHINY_CHARM",
+     "INCENSE",
+     "ROCKY_HELMET",
+     "POKE_DOLL"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "PINCURCHIN",
+    "form": "PINCURCHIN",
+    "freq": 0.267,
+    "items": [
+     "SHELL_BELL",
+     "WONDER_BOX",
+     "ICE_STONE",
+     "KINGS_ROCK"
+    ],
+    "carry": 2.5
+   },
+   {
+    "family": "WIMPOD",
+    "form": "GOLISOPOD",
+    "freq": 0.267,
+    "items": [
+     "WONDER_BOX",
+     "SPELL_TAG",
+     "GREEN_ORB",
+     "OLD_AMBER"
+    ],
+    "carry": 1.5
+   },
+   {
+    "family": "KOFFING",
+    "form": "WEEZING",
+    "freq": 0.267,
+    "items": [
+     "MIRACLE_SEED",
+     "ASSAULT_VEST"
+    ],
+    "carry": 0.5
+   }
+  ]
+ },
+ {
+  "size": 15,
+  "traits": [
+   "STEEL",
+   "ARTIFICIAL"
+  ],
+  "units": [
+   {
+    "family": "MAGNEMITE",
+    "form": "MAGNETON",
+    "freq": 0.933,
+    "items": [
+     "ABILITY_SHIELD",
+     "PROTECTIVE_PADS",
+     "MOON_STONE",
+     "MAGNET"
+    ],
+    "carry": 0.79
+   },
+   {
+    "family": "ELEKID",
+    "form": "ELECTABUZZ",
+    "freq": 0.867,
+    "items": [
+     "MAX_REVIVE",
+     "SAFETY_GOGGLES",
+     "SHINY_CHARM",
+     "ASSAULT_VEST"
+    ],
+    "carry": 0.92
+   },
+   {
+    "family": "HONEDGE",
+    "form": "DOUBLADE",
+    "freq": 0.8,
+    "items": [
+     "SHINY_CHARM",
+     "WONDER_BOX",
+     "KINGS_ROCK",
+     "RAZOR_FANG"
+    ],
+    "carry": 1.42
+   },
+   {
+    "family": "BELDUM",
+    "form": "METANG",
+    "freq": 0.667,
+    "items": [
+     "ELECTIRIZER",
+     "SPELL_TAG",
+     "MAX_REVIVE",
+     "TERRAIN_EXTENDER"
+    ],
+    "carry": 0.9
+   },
+   {
+    "family": "KLINK",
+    "form": "KLANG",
+    "freq": 0.533,
+    "items": [
+     "SPELL_TAG",
+     "THUNDER_STONE",
+     "UPGRADE",
+     "XRAY_VISION"
+    ],
+    "carry": 0.88
+   },
+   {
+    "family": "PAWNIARD",
+    "form": "BISHARP",
+    "freq": 0.4,
+    "items": [
+     "FLAME_ORB",
+     "WIDE_LENS",
+     "RED_ORB",
+     "SAFETY_GOGGLES"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "GENESECT",
+    "form": "GENESECT",
+    "freq": 0.333,
+    "items": [
+     "THUNDER_STONE",
+     "EXP_SHARE",
+     "XRAY_VISION",
+     "RAZOR_CLAW"
+    ],
+    "carry": 2.8
+   },
+   {
+    "family": "KLEFKI",
+    "form": "KLEFKI",
+    "freq": 0.333,
+    "items": [
+     "THUNDER_STONE",
+     "EXP_SHARE",
+     "XRAY_VISION",
+     "FLAME_ORB"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "VAROOM",
+    "form": "REVAVROOM",
+    "freq": 0.267,
+    "items": [
+     "UPGRADE",
+     "ABILITY_SHIELD",
+     "XRAY_VISION",
+     "SHED_SHELL"
+    ],
+    "carry": 1.25
+   },
+   {
+    "family": "SHINX",
+    "form": "LUXRAY",
+    "freq": 0.267,
+    "items": [
+     "ROCKY_HELMET",
+     "ASSAULT_VEST",
+     "POWER_LENS"
+    ],
+    "carry": 1.5
+   }
+  ]
+ },
+ {
+  "size": 12,
+  "traits": [
+   "MONSTER",
+   "GROUND"
+  ],
+  "units": [
+   {
+    "family": "GIBLE",
+    "form": "GABITE",
+    "freq": 0.667,
+    "items": [
+     "SHELL_BELL",
+     "POWER_LENS",
+     "STICKY_BARB"
+    ],
+    "carry": 0.5
+   },
+   {
+    "family": "TURTWIG",
+    "form": "GROTLE",
+    "freq": 0.5,
+    "items": [
+     "DRAGON_SCALE",
+     "SHINY_CHARM",
+     "HEART_SCALE",
+     "MAX_REVIVE"
+    ],
+    "carry": 0.83
+   },
+   {
+    "family": "GROUDON",
+    "form": "PRIMAL_GROUDON",
+    "freq": 0.5,
+    "items": [
+     "RED_ORB",
+     "MUSCLE_BAND",
+     "WIDE_LENS",
+     "GREEN_ORB"
+    ],
+    "carry": 2.67
+   },
+   {
+    "family": "TRAPINCH",
+    "form": "VIBRAVA",
+    "freq": 0.5,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "GROOKEY",
+    "form": "RILLABOOM",
+    "freq": 0.5,
+    "items": [
+     "SOUL_DEW",
+     "RARE_CANDY",
+     "HEAVY_DUTY_BOOTS",
+     "DAWN_STONE"
+    ],
+    "carry": 1.5
+   },
+   {
+    "family": "HORSEA",
+    "form": "SEADRA",
+    "freq": 0.417,
+    "items": [
+     "PROTECTIVE_PADS",
+     "SCOPE_LENS",
+     "XRAY_VISION",
+     "PUNCHING_GLOVE"
+    ],
+    "carry": 1.8
+   },
+   {
+    "family": "RHYHORN",
+    "form": "RHYDON",
+    "freq": 0.333,
+    "items": [
+     "MUSCLE_BAND",
+     "SOUL_DEW",
+     "KINGS_ROCK",
+     "SAFETY_GOGGLES"
+    ],
+    "carry": 2.29
+   },
+   {
+    "family": "STONJOURNER",
+    "form": "STONJOURNER",
+    "freq": 0.25,
+    "items": [
+     "GREEN_ORB",
+     "ABILITY_SHIELD",
+     "TRASH",
+     "GRACIDEA_FLOWER"
+    ],
+    "carry": 2.33
+   },
+   {
+    "family": "GOOMY",
+    "form": "SLIGOO",
+    "freq": 0.25,
+    "items": [],
+    "carry": 0.0
+   }
+  ]
+ },
+ {
+  "size": 12,
+  "traits": [
+   "WATER",
+   "PSYCHIC"
+  ],
+  "units": [
+   {
+    "family": "SOBBLE",
+    "form": "DRIZZILE",
+    "freq": 1.0,
+    "items": [
+     "DAWN_STONE",
+     "CHOICE_SPECS",
+     "SOUL_DEW",
+     "AQUA_EGG"
+    ],
+    "carry": 1.83
+   },
+   {
+    "family": "TOTODILE",
+    "form": "CROCONAW",
+    "freq": 0.583,
+    "items": [
+     "DAWN_STONE"
+    ],
+    "carry": 0.14
+   },
+   {
+    "family": "SOLOSIS",
+    "form": "DUOSION",
+    "freq": 0.5,
+    "items": [
+     "WATER_STONE",
+     "PROTECTIVE_PADS",
+     "XRAY_VISION",
+     "SCOPE_LENS"
+    ],
+    "carry": 1.5
+   },
+   {
+    "family": "KYOGRE",
+    "form": "KYOGRE",
+    "freq": 0.417,
+    "items": [
+     "AQUA_EGG",
+     "SOUL_DEW",
+     "DAWN_STONE",
+     "HEAVY_DUTY_BOOTS"
+    ],
+    "carry": 2.8
+   },
+   {
+    "family": "STARYU",
+    "form": "STARMIE",
+    "freq": 0.333,
+    "items": [
+     "MOON_STONE"
+    ],
+    "carry": 0.25
+   },
+   {
+    "family": "ABRA",
+    "form": "KADABRA",
+    "freq": 0.333,
+    "items": [
+     "WATER_STONE",
+     "MACH_RIBBON",
+     "PUNCHING_GLOVE"
+    ],
+    "carry": 0.75
+   },
+   {
+    "family": "SLOWPOKE",
+    "form": "SLOWBRO",
+    "freq": 0.25,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "BRONZOR",
+    "form": "BRONZONG",
+    "freq": 0.25,
+    "items": [
+     "SHINY_CHARM",
+     "POKE_DOLL",
+     "OLD_AMBER"
+    ],
+    "carry": 1.67
+   },
+   {
+    "family": "BELDUM",
+    "form": "METANG",
+    "freq": 0.25,
+    "items": [
+     "STICKY_BARB",
+     "POWER_LENS"
+    ],
+    "carry": 0.67
+   },
+   {
+    "family": "BRUXISH",
+    "form": "BRUXISH",
+    "freq": 0.25,
+    "items": [
+     "MAX_REVIVE",
+     "SHINY_CHARM",
+     "KINGS_ROCK",
+     "ASSAULT_VEST"
+    ],
+    "carry": 2.67
+   }
+  ]
+ },
+ {
+  "size": 11,
+  "traits": [
+   "NORMAL",
+   "GOURMET"
+  ],
+  "units": [
+   {
+    "family": "HONEDGE",
+    "form": "DOUBLADE",
+    "freq": 0.818,
+    "items": [
+     "SHINY_CHARM",
+     "POKE_DOLL",
+     "NEVER_MELT_ICE",
+     "OLD_AMBER"
+    ],
+    "carry": 1.11
+   },
+   {
+    "family": "PORYGON",
+    "form": "PORYGON_2",
+    "freq": 0.818,
+    "items": [
+     "DUSK_STONE",
+     "RAZOR_FANG",
+     "LOADED_DICE",
+     "MAGMARIZER"
+    ],
+    "carry": 2.67
+   },
+   {
+    "family": "HAPPINY",
+    "form": "CHANSEY",
+    "freq": 0.727,
+    "items": [
+     "CHEF_HAT",
+     "SHINY_CHARM",
+     "HEAVY_DUTY_BOOTS",
+     "MAX_REVIVE"
+    ],
+    "carry": 2.25
+   },
+   {
+    "family": "PAWNIARD",
+    "form": "BISHARP",
+    "freq": 0.636,
+    "items": [
+     "FLAME_ORB",
+     "BLACK_BELT",
+     "BIG_EATER_BELT"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "TYPE_NULL",
+    "form": "SILVALLY_DARK",
+    "freq": 0.545,
+    "items": [
+     "DARK_MEMORY",
+     "MAX_REVIVE",
+     "GOURMET_MEMORY",
+     "FAIRY_MEMORY"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "SMOLIV",
+    "form": "DOLLIV",
+    "freq": 0.545,
+    "items": [
+     "ABILITY_SHIELD",
+     "GRACIDEA_FLOWER"
+    ],
+    "carry": 0.83
+   },
+   {
+    "family": "DUSKULL",
+    "form": "DUSCLOPS",
+    "freq": 0.455,
+    "items": [
+     "ELECTIRIZER",
+     "COOKING_POT",
+     "FIRE_STONE",
+     "RAZOR_CLAW"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "BOUNSWEET",
+    "form": "BOUNSWEET",
+    "freq": 0.364,
+    "items": [
+     "CHEF_HAT",
+     "ABILITY_SHIELD"
+    ],
+    "carry": 1.25
+   },
+   {
+    "family": "LICKITUNG",
+    "form": "LICKITUNG",
+    "freq": 0.364,
+    "items": [
+     "ABILITY_SHIELD"
+    ],
+    "carry": 0.25
+   },
+   {
+    "family": "GLAMEOW",
+    "form": "GLAMEOW",
+    "freq": 0.273,
+    "items": [
+     "WONDER_BOX",
+     "RAZOR_FANG",
+     "MOON_STONE",
+     "PROTECTIVE_PADS"
+    ],
+    "carry": 1.67
+   }
+  ]
+ },
+ {
+  "size": 11,
+  "traits": [
+   "NORMAL",
+   "FAIRY"
+  ],
+  "units": [
+   {
+    "family": "HAPPINY",
+    "form": "CHANSEY",
+    "freq": 0.909,
+    "items": [
+     "DAWN_STONE",
+     "WONDER_BOX",
+     "CHOICE_SPECS",
+     "ROCKY_HELMET"
+    ],
+    "carry": 1.2
+   },
+   {
+    "family": "IGGLYBUFF",
+    "form": "JIGGLYPUFF",
+    "freq": 0.636,
+    "items": [
+     "NULLIFY_BANDANNA",
+     "EFFICIENT_BANDANNA",
+     "COVER_BAND",
+     "LUCKY_RIBBON"
+    ],
+    "carry": 0.71
+   },
+   {
+    "family": "TOGEPI",
+    "form": "TOGETIC",
+    "freq": 0.545,
+    "items": [
+     "SHINY_CHARM",
+     "COVER_BAND",
+     "DEEP_SEA_TOOTH",
+     "LOADED_DICE"
+    ],
+    "carry": 1.67
+   },
+   {
+    "family": "GROOKEY",
+    "form": "GROOKEY",
+    "freq": 0.455,
+    "items": [
+     "CHOICE_SPECS",
+     "AQUA_EGG",
+     "DAWN_STONE",
+     "EFFICIENT_BANDANNA"
+    ],
+    "carry": 2.4
+   },
+   {
+    "family": "WHISMUR",
+    "form": "LOUDRED",
+    "freq": 0.364,
+    "items": [
+     "POKEMONOMICON"
+    ],
+    "carry": 0.5
+   },
+   {
+    "family": "GIRAFARIG",
+    "form": "FARIGIRAF",
+    "freq": 0.364,
+    "items": [
+     "ASSAULT_VEST",
+     "KINGS_ROCK",
+     "ROCKY_HELMET",
+     "EFFICIENT_BANDANNA"
+    ],
+    "carry": 1.5
+   },
+   {
+    "family": "JIRACHI",
+    "form": "JIRACHI",
+    "freq": 0.273,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "POPPLIO",
+    "form": "PRIMARINA",
+    "freq": 0.273,
+    "items": [
+     "CHOICE_SPECS",
+     "DAWN_STONE",
+     "EFFICIENT_BANDANNA",
+     "DEEP_SEA_TOOTH"
+    ],
+    "carry": 2.67
+   },
+   {
+    "family": "CLEFFA",
+    "form": "CLEFAIRY",
+    "freq": 0.273,
+    "items": [
+     "SHINY_CHARM"
+    ],
+    "carry": 0.33
+   }
+  ]
+ },
+ {
+  "size": 10,
+  "traits": [
+   "ICE",
+   "AQUATIC"
+  ],
+  "units": [
+   {
+    "family": "FRIGIBAX",
+    "form": "ARCTIBAX",
+    "freq": 0.7,
+    "items": [
+     "SHINY_CHARM",
+     "STICKY_BARB",
+     "ABILITY_SHIELD"
+    ],
+    "carry": 0.57
+   },
+   {
+    "family": "VANILLITE",
+    "form": "VANILLISH",
+    "freq": 0.7,
+    "items": [
+     "SOUL_DEW",
+     "DEEP_SEA_TOOTH",
+     "WATER_STONE",
+     "LOADED_DICE"
+    ],
+    "carry": 1.29
+   },
+   {
+    "family": "SNORUNT",
+    "form": "GLALIE",
+    "freq": 0.7,
+    "items": [
+     "XRAY_VISION",
+     "RED_ORB",
+     "LOADED_DICE",
+     "UPGRADE"
+    ],
+    "carry": 2.29
+   },
+   {
+    "family": "SEEL",
+    "form": "DEWGONG",
+    "freq": 0.5,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "SPHEAL",
+    "form": "SEALEO",
+    "freq": 0.5,
+    "items": [
+     "ROCKY_HELMET"
+    ],
+    "carry": 0.2
+   },
+   {
+    "family": "REGICE",
+    "form": "REGICE",
+    "freq": 0.4,
+    "items": [
+     "SOUL_DEW",
+     "SHELL_BELL",
+     "WIDE_LENS",
+     "AQUA_EGG"
+    ],
+    "carry": 2.75
+   }
+  ]
+ },
+ {
+  "size": 10,
+  "traits": [
+   "ICE",
+   "DRAGON"
+  ],
+  "units": [
+   {
+    "family": "VANILLITE",
+    "form": "VANILLISH",
+    "freq": 1.0,
+    "items": [
+     "WONDER_BOX",
+     "LOADED_DICE",
+     "DEEP_SEA_TOOTH",
+     "XRAY_VISION"
+    ],
+    "carry": 1.1
+   },
+   {
+    "family": "SPHEAL",
+    "form": "SEALEO",
+    "freq": 0.7,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "FRIGIBAX",
+    "form": "FRIGIBAX",
+    "freq": 0.5,
+    "items": [
+     "STAR_DUST",
+     "RAZOR_CLAW"
+    ],
+    "carry": 0.33
+   },
+   {
+    "family": "GOOMY",
+    "form": "GOOMY",
+    "freq": 0.5,
+    "items": [
+     "ICE_STONE"
+    ],
+    "carry": 0.4
+   },
+   {
+    "family": "SNORUNT",
+    "form": "GLALIE",
+    "freq": 0.5,
+    "items": [
+     "LOADED_DICE",
+     "XRAY_VISION",
+     "PUNCHING_GLOVE",
+     "SAFETY_GOGGLES"
+    ],
+    "carry": 2.6
+   },
+   {
+    "family": "AMAURA",
+    "form": "AURORUS",
+    "freq": 0.5,
+    "items": [
+     "ROCKY_HELMET",
+     "MUSCLE_BAND",
+     "ASSAULT_VEST",
+     "ABILITY_SHIELD"
+    ],
+    "carry": 2.0
+   },
+   {
+    "family": "PIPLUP",
+    "form": "PRINPLUP",
+    "freq": 0.4,
+    "items": [
+     "ROCKY_HELMET",
+     "PUNCHING_GLOVE",
+     "SPELL_TAG"
+    ],
+    "carry": 0.75
+   },
+   {
+    "family": "ARTICUNO",
+    "form": "ARTICUNO",
+    "freq": 0.3,
+    "items": [
+     "SOUL_DEW",
+     "CHOICE_SPECS",
+     "PROTECTIVE_PADS",
+     "DEEP_SEA_TOOTH"
+    ],
+    "carry": 2.67
+   },
+   {
+    "family": "CUBCHOO",
+    "form": "BEARTIC",
+    "freq": 0.3,
+    "items": [],
+    "carry": 0.0
+   }
+  ]
+ },
+ {
+  "size": 10,
+  "traits": [
+   "ELECTRIC",
+   "FIGHTING"
+  ],
+  "units": [
+   {
+    "family": "ELEKID",
+    "form": "ELECTABUZZ",
+    "freq": 0.7,
+    "items": [
+     "WONDER_BOX",
+     "MACHO_BRACE",
+     "METAL_COAT",
+     "SILK_SCARF"
+    ],
+    "carry": 1.14
+   },
+   {
+    "family": "SHINX",
+    "form": "LUXIO",
+    "freq": 0.5,
+    "items": [
+     "ROCKY_HELMET",
+     "SHINY_CHARM",
+     "HEAVY_DUTY_BOOTS",
+     "WONDER_BOX"
+    ],
+    "carry": 1.2
+   },
+   {
+    "family": "MAREEP",
+    "form": "MAREEP",
+    "freq": 0.5,
+    "items": [
+     "MAGNET",
+     "GRACIDEA_FLOWER"
+    ],
+    "carry": 0.4
+   },
+   {
+    "family": "IRON_HANDS",
+    "form": "IRON_HANDS",
+    "freq": 0.4,
+    "items": [
+     "MAX_REVIVE",
+     "SHINY_CHARM",
+     "MUSCLE_BAND",
+     "KINGS_ROCK"
+    ],
+    "carry": 2.5
+   },
+   {
+    "family": "PAWMI",
+    "form": "PAWMO",
+    "freq": 0.4,
+    "items": [
+     "ROCKY_HELMET",
+     "FLAME_ORB",
+     "SMOKE_BALL"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "ZEKROM",
+    "form": "ZEKROM",
+    "freq": 0.4,
+    "items": [
+     "RED_ORB",
+     "UPGRADE",
+     "XRAY_VISION",
+     "DEEP_SEA_TOOTH"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "PORYGON",
+    "form": "PORYGON_2",
+    "freq": 0.4,
+    "items": [
+     "THUNDER_STONE",
+     "PUNCHING_GLOVE",
+     "SOUL_DEW",
+     "REAPER_CLOTH"
+    ],
+    "carry": 2.0
+   },
+   {
+    "family": "HELIOPTILE",
+    "form": "HELIOLISK",
+    "freq": 0.3,
+    "items": [
+     "DEEP_SEA_TOOTH",
+     "BLUE_ORB"
+    ],
+    "carry": 0.67
+   },
+   {
+    "family": "VENIPEDE",
+    "form": "WHIRLIPEDE",
+    "freq": 0.3,
+    "items": [
+     "WONDER_BOX",
+     "THUNDER_STONE",
+     "MUSCLE_BAND"
+    ],
+    "carry": 1.33
+   }
+  ]
+ },
+ {
+  "size": 9,
+  "traits": [
+   "FIELD",
+   "FIRE"
+  ],
+  "units": [
+   {
+    "family": "LITTEN",
+    "form": "TORRACAT",
+    "freq": 0.889,
+    "items": [
+     "SHELL_BELL",
+     "SMOKE_BALL",
+     "SOUL_DEW",
+     "MUSCLE_BAND"
+    ],
+    "carry": 0.88
+   },
+   {
+    "family": "SHINX",
+    "form": "LUXIO",
+    "freq": 0.889,
+    "items": [
+     "FIRE_STONE",
+     "SHINY_CHARM",
+     "PUNCHING_GLOVE",
+     "LOADED_DICE"
+    ],
+    "carry": 1.5
+   },
+   {
+    "family": "CYNDAQUIL",
+    "form": "QUILAVA",
+    "freq": 0.778,
+    "items": [
+     "THUNDER_STONE",
+     "MAGNET"
+    ],
+    "carry": 0.29
+   },
+   {
+    "family": "MAREEP",
+    "form": "FLAFFY",
+    "freq": 0.667,
+    "items": [
+     "RED_ORB",
+     "UPGRADE"
+    ],
+    "carry": 0.33
+   },
+   {
+    "family": "NUMEL",
+    "form": "CAMERUPT",
+    "freq": 0.556,
+    "items": [
+     "ASSAULT_VEST",
+     "SOUL_DEW",
+     "HEAVY_DUTY_BOOTS"
+    ],
+    "carry": 0.6
+   },
+   {
+    "family": "STANTLER",
+    "form": "WYRDEER",
+    "freq": 0.333,
+    "items": [
+     "FLAME_ORB",
+     "DUSK_STONE",
+     "BLACK_BELT",
+     "THUNDER_STONE"
+    ],
+    "carry": 2.67
+   },
+   {
+    "family": "HEATMOR",
+    "form": "HEATMOR",
+    "freq": 0.333,
+    "items": [
+     "ASSAULT_VEST",
+     "ROCKY_HELMET",
+     "GREEN_ORB",
+     "SOUL_DEW"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "NIDORANM",
+    "form": "NIDORINO",
+    "freq": 0.333,
+    "items": [
+     "FIRE_STONE",
+     "RED_ORB",
+     "MIRACLE_SEED"
+    ],
+    "carry": 1.0
+   }
+  ]
+ },
+ {
+  "size": 9,
+  "traits": [
+   "GRASS",
+   "FLORA"
+  ],
+  "units": [
+   {
+    "family": "GROOKEY",
+    "form": "THWACKEY",
+    "freq": 1.0,
+    "items": [
+     "GREEN_ORB",
+     "CHOICE_SPECS",
+     "AQUA_EGG",
+     "DEEP_SEA_TOOTH"
+    ],
+    "carry": 1.89
+   },
+   {
+    "family": "BULBASAUR",
+    "form": "IVYSAUR",
+    "freq": 0.889,
+    "items": [
+     "GREEN_ORB",
+     "ABILITY_SHIELD",
+     "SITRUS_BERRY",
+     "SACRED_ASH"
+    ],
+    "carry": 0.62
+   },
+   {
+    "family": "BUDEW",
+    "form": "ROSELIA",
+    "freq": 0.778,
+    "items": [
+     "RAZOR_FANG",
+     "SOUL_DEW",
+     "HEAVY_DUTY_BOOTS",
+     "POKEMONOMICON"
+    ],
+    "carry": 1.57
+   },
+   {
+    "family": "GOSSIFLEUR",
+    "form": "GOSSIFLEUR",
+    "freq": 0.667,
+    "items": [
+     "LEAF_STONE",
+     "ROCKY_HELMET",
+     "SHINY_CHARM"
+    ],
+    "carry": 0.67
+   },
+   {
+    "family": "CHESPIN",
+    "form": "QUILLADIN",
+    "freq": 0.556,
+    "items": [
+     "ROCKY_HELMET",
+     "ASSAULT_VEST",
+     "POKE_DOLL",
+     "STAR_DUST"
+    ],
+    "carry": 2.8
+   },
+   {
+    "family": "LOTAD",
+    "form": "LOMBRE",
+    "freq": 0.444,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "CHERUBI",
+    "form": "CHERRIM_SUNLIGHT",
+    "freq": 0.333,
+    "items": [
+     "DEEP_SEA_TOOTH"
+    ],
+    "carry": 0.33
+   },
+   {
+    "family": "MARACTUS",
+    "form": "MARACTUS",
+    "freq": 0.333,
+    "items": [
+     "ROCKY_HELMET",
+     "HEAVY_DUTY_BOOTS",
+     "MUSCLE_BAND",
+     "WONDER_BOX"
+    ],
+    "carry": 1.67
+   },
+   {
+    "family": "SPRIGATITO",
+    "form": "SPRIGATITO",
+    "freq": 0.333,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "SHAYMIN",
+    "form": "SHAYMIN",
+    "freq": 0.333,
+    "items": [
+     "SAFETY_GOGGLES",
+     "FLAME_ORB",
+     "RAZOR_CLAW",
+     "REAPER_CLOTH"
+    ],
+    "carry": 2.33
+   }
+  ]
+ },
+ {
+  "size": 9,
+  "traits": [
+   "NORMAL",
+   "SOUND"
+  ],
+  "units": [
+   {
+    "family": "IGGLYBUFF",
+    "form": "JIGGLYPUFF",
+    "freq": 0.667,
+    "items": [
+     "EFFICIENT_BANDANNA",
+     "GRACIDEA_FLOWER",
+     "SPELL_TAG",
+     "PROTECTIVE_PADS"
+    ],
+    "carry": 0.83
+   },
+   {
+    "family": "GROOKEY",
+    "form": "THWACKEY",
+    "freq": 0.667,
+    "items": [
+     "SOUL_DEW",
+     "CHOICE_SPECS",
+     "DAWN_STONE",
+     "EFFICIENT_BANDANNA"
+    ],
+    "carry": 2.14
+   },
+   {
+    "family": "SOBBLE",
+    "form": "DRIZZILE",
+    "freq": 0.444,
+    "items": [
+     "DAWN_STONE",
+     "AQUA_EGG",
+     "XRAY_VISION",
+     "PROTECTIVE_PADS"
+    ],
+    "carry": 2.0
+   },
+   {
+    "family": "MELOETTA",
+    "form": "MELOETTA",
+    "freq": 0.444,
+    "items": [
+     "EFFICIENT_BANDANNA",
+     "SOUL_DEW",
+     "CHOICE_SPECS",
+     "AQUA_EGG"
+    ],
+    "carry": 1.75
+   },
+   {
+    "family": "WHISMUR",
+    "form": "WHISMUR",
+    "freq": 0.444,
+    "items": [
+     "LOADED_DICE",
+     "BLACK_GLASSES"
+    ],
+    "carry": 0.4
+   },
+   {
+    "family": "CLEFFA",
+    "form": "CLEFAIRY",
+    "freq": 0.333,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "TOGEPI",
+    "form": "TOGETIC",
+    "freq": 0.333,
+    "items": [
+     "SHINY_CHARM",
+     "COVER_BAND",
+     "EFFICIENT_BANDANNA",
+     "MAGNET"
+    ],
+    "carry": 2.33
+   },
+   {
+    "family": "FUECOCO",
+    "form": "CROCALOR",
+    "freq": 0.333,
+    "items": [
+     "AQUA_EGG",
+     "WATER_STONE",
+     "SAFETY_GOGGLES"
+    ],
+    "carry": 1.0
+   }
+  ]
+ },
+ {
+  "size": 9,
+  "traits": [
+   "WATER",
+   "DRAGON"
+  ],
+  "units": [
+   {
+    "family": "HORSEA",
+    "form": "SEADRA",
+    "freq": 0.889,
+    "items": [
+     "RED_ORB",
+     "LOADED_DICE",
+     "XRAY_VISION",
+     "PUNCHING_GLOVE"
+    ],
+    "carry": 0.62
+   },
+   {
+    "family": "SOBBLE",
+    "form": "DRIZZILE",
+    "freq": 0.778,
+    "items": [
+     "CHOICE_SPECS",
+     "AQUA_EGG",
+     "PROTECTIVE_PADS",
+     "REAPER_CLOTH"
+    ],
+    "carry": 2.14
+   },
+   {
+    "family": "MAGIKARP",
+    "form": "GYARADOS",
+    "freq": 0.667,
+    "items": [
+     "ROCKY_HELMET",
+     "ASSAULT_VEST",
+     "MAX_REVIVE",
+     "KINGS_ROCK"
+    ],
+    "carry": 2.67
+   },
+   {
+    "family": "VOLCANION",
+    "form": "VOLCANION",
+    "freq": 0.444,
+    "items": [
+     "CHOICE_SPECS",
+     "SOUL_DEW",
+     "PROTECTIVE_PADS",
+     "RAZOR_FANG"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "TOTODILE",
+    "form": "FERALIGATR",
+    "freq": 0.333,
+    "items": [
+     "HEAVY_DUTY_BOOTS",
+     "ROCKY_HELMET"
+    ],
+    "carry": 0.67
+   },
+   {
+    "family": "GOOMY",
+    "form": "SLIGOO",
+    "freq": 0.333,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "DRACOVISH",
+    "form": "DRACOVISH",
+    "freq": 0.333,
+    "items": [
+     "ROCKY_HELMET",
+     "MAX_REVIVE",
+     "SHINY_CHARM",
+     "SHELL_BELL"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "OMANYTE",
+    "form": "OMASTAR",
+    "freq": 0.333,
+    "items": [],
+    "carry": 0.0
+   }
+  ]
+ },
+ {
+  "size": 8,
+  "traits": [
+   "AMORPHOUS",
+   "ELECTRIC"
+  ],
+  "units": [
+   {
+    "family": "GOOMY",
+    "form": "GOOMY",
+    "freq": 0.75,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "TYNAMO",
+    "form": "EELEKTRIK",
+    "freq": 0.75,
+    "items": [
+     "SMOKE_BALL",
+     "ROCKY_HELMET",
+     "MAX_REVIVE"
+    ],
+    "carry": 0.5
+   },
+   {
+    "family": "GASTLY",
+    "form": "GASTLY",
+    "freq": 0.625,
+    "items": [
+     "THUNDER_STONE",
+     "UPGRADE",
+     "LOADED_DICE",
+     "SAFETY_GOGGLES"
+    ],
+    "carry": 2.2
+   },
+   {
+    "family": "ELEKID",
+    "form": "ELECTABUZZ",
+    "freq": 0.625,
+    "items": [
+     "TERRAIN_EXTENDER",
+     "MAX_REVIVE",
+     "WATER_STONE",
+     "LEAF_STONE"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "HONEDGE",
+    "form": "DOUBLADE",
+    "freq": 0.5,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "KOFFING",
+    "form": "WEEZING",
+    "freq": 0.5,
+    "items": [
+     "DRAGON_SCALE",
+     "SPELL_TAG",
+     "ICE_STONE"
+    ],
+    "carry": 0.75
+   },
+   {
+    "family": "REGIELEKI",
+    "form": "REGIELEKI",
+    "freq": 0.5,
+    "items": [
+     "UPGRADE",
+     "BLUE_ORB",
+     "POKEMONOMICON",
+     "PUNCHING_GLOVE"
+    ],
+    "carry": 2.5
+   },
+   {
+    "family": "CATERPIE",
+    "form": "METAPOD",
+    "freq": 0.375,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "CASTFORM",
+    "form": "CASTFORM_SUN",
+    "freq": 0.375,
+    "items": [
+     "CHOICE_SPECS",
+     "HEAVY_DUTY_BOOTS",
+     "PUNCHING_GLOVE",
+     "XRAY_VISION"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "MIMIKYU",
+    "form": "MIMIKYU",
+    "freq": 0.25,
+    "items": [
+     "ROCKY_HELMET",
+     "KINGS_ROCK",
+     "MAX_REVIVE",
+     "SHINY_CHARM"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "SHELLOS_EAST_SEA",
+    "form": "SHELLOS_EAST_SEA",
+    "freq": 0.25,
+    "items": [
+     "MAX_REVIVE"
+    ],
+    "carry": 0.5
+   },
+   {
+    "family": "SHELLOS_WEST_SEA",
+    "form": "GASTRODON_WEST_SEA",
+    "freq": 0.25,
+    "items": [
+     "ICE_STONE",
+     "SMOKE_BALL",
+     "FLAME_ORB"
+    ],
+    "carry": 1.5
+   },
+   {
+    "family": "VANILLITE",
+    "form": "VANILLISH",
+    "freq": 0.25,
+    "items": [
+     "SOUL_DEW",
+     "BLUE_ORB",
+     "XRAY_VISION",
+     "RED_ORB"
+    ],
+    "carry": 2.5
+   }
+  ]
+ },
+ {
+  "size": 5,
+  "traits": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "units": [
+   {
+    "family": "PAWNIARD",
+    "form": "BISHARP",
+    "freq": 1.0,
+    "items": [
+     "FLAME_ORB",
+     "BIG_EATER_BELT",
+     "BLACK_BELT",
+     "PROTECTIVE_PADS"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "HONEDGE",
+    "form": "DOUBLADE",
+    "freq": 1.0,
+    "items": [
+     "SHINY_CHARM",
+     "POKE_DOLL",
+     "ABILITY_SHIELD",
+     "DUSK_STONE"
+    ],
+    "carry": 0.8
+   },
+   {
+    "family": "SMOLIV",
+    "form": "SMOLIV",
+    "freq": 1.0,
+    "items": [
+     "ABILITY_SHIELD",
+     "GRACIDEA_FLOWER"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "BOUNSWEET",
+    "form": "BOUNSWEET",
+    "freq": 1.0,
+    "items": [
+     "CHEF_HAT",
+     "DUSK_STONE"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "PORYGON",
+    "form": "PORYGON",
+    "freq": 0.8,
+    "items": [
+     "DUSK_STONE",
+     "FLAME_ORB",
+     "METAL_COAT",
+     "MAGMARIZER"
+    ],
+    "carry": 2.5
+   },
+   {
+    "family": "HAPPINY",
+    "form": "CHANSEY",
+    "freq": 0.6,
+    "items": [
+     "WONDER_BOX",
+     "AQUA_EGG",
+     "ROCKY_HELMET",
+     "METAL_COAT"
+    ],
+    "carry": 2.0
+   },
+   {
+    "family": "BELDUM",
+    "form": "BELDUM",
+    "freq": 0.6,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "TYPE_NULL",
+    "form": "SILVALLY_DARK",
+    "freq": 0.6,
+    "items": [
+     "STEEL_MEMORY",
+     "DARK_MEMORY",
+     "FOSSIL_MEMORY",
+     "GHOST_MEMORY"
+    ],
+    "carry": 3.0
+   }
+  ]
+ },
+ {
+  "size": 5,
+  "traits": [
+   "GROUND",
+   "DRAGON"
+  ],
+  "units": [
+   {
+    "family": "TRAPINCH",
+    "form": "VIBRAVA",
+    "freq": 1.0,
+    "items": [
+     "ICE_STONE"
+    ],
+    "carry": 0.2
+   },
+   {
+    "family": "ONIX",
+    "form": "STEELIX",
+    "freq": 1.0,
+    "items": [
+     "WONDER_BOX",
+     "GREEN_ORB",
+     "STAR_DUST",
+     "POWER_LENS"
+    ],
+    "carry": 2.0
+   },
+   {
+    "family": "GIBLE",
+    "form": "GABITE",
+    "freq": 1.0,
+    "items": [
+     "METAL_COAT",
+     "CHARCOAL"
+    ],
+    "carry": 0.4
+   },
+   {
+    "family": "GEODUDE",
+    "form": "GRAVELER",
+    "freq": 0.8,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "TURTWIG",
+    "form": "GROTLE",
+    "freq": 0.6,
+    "items": [
+     "WONDER_BOX",
+     "KINGS_ROCK",
+     "SMOKE_BALL",
+     "SOUL_DEW"
+    ],
+    "carry": 1.67
+   },
+   {
+    "family": "ZYGARDE_10",
+    "form": "ZYGARDE_50",
+    "freq": 0.6,
+    "items": [
+     "RED_ORB",
+     "DEEP_SEA_TOOTH",
+     "ELECTIRIZER",
+     "SOUL_DEW"
+    ],
+    "carry": 2.67
+   },
+   {
+    "family": "GROUDON",
+    "form": "PRIMAL_GROUDON",
+    "freq": 0.4,
+    "items": [
+     "RED_ORB",
+     "XRAY_VISION",
+     "SAFETY_GOGGLES",
+     "DUSK_STONE"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "TORKOAL",
+    "form": "TORKOAL",
+    "freq": 0.4,
+    "items": [
+     "MUSCLE_BAND",
+     "SOUL_DEW",
+     "SHELL_BELL"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "SWINUB",
+    "form": "PILOSWINE",
+    "freq": 0.4,
+    "items": [
+     "KINGS_ROCK"
+    ],
+    "carry": 0.5
+   },
+   {
+    "family": "RHYHORN",
+    "form": "RHYDON",
+    "freq": 0.4,
+    "items": [
+     "SHELL_BELL",
+     "XRAY_VISION",
+     "LOADED_DICE",
+     "SOUL_DEW"
+    ],
+    "carry": 3.0
+   }
+  ]
+ },
+ {
+  "size": 4,
+  "traits": [
+   "AMORPHOUS",
+   "GOURMET"
+  ],
+  "units": [
+   {
+    "family": "GASTLY",
+    "form": "HAUNTER",
+    "freq": 1.0,
+    "items": [
+     "FIRE_STONE",
+     "MOON_STONE",
+     "ICE_STONE",
+     "AIR_BALLOON"
+    ],
+    "carry": 1.5
+   },
+   {
+    "family": "VANILLITE",
+    "form": "VANILLISH",
+    "freq": 0.75,
+    "items": [
+     "FIRE_STONE",
+     "TWISTED_SPOON",
+     "BLUE_ORB",
+     "MAGNET"
+    ],
+    "carry": 2.33
+   },
+   {
+    "family": "GOOMY",
+    "form": "SLIGOO",
+    "freq": 0.75,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "MIMIKYU",
+    "form": "MIMIKYU",
+    "freq": 0.5,
+    "items": [
+     "KINGS_ROCK",
+     "GOLD_MASK",
+     "MAX_REVIVE",
+     "WONDER_BOX"
+    ],
+    "carry": 2.5
+   },
+   {
+    "family": "MANAPHY",
+    "form": "MANAPHY",
+    "freq": 0.5,
+    "items": [
+     "RED_ORB",
+     "RAZOR_CLAW",
+     "RAZOR_FANG",
+     "UPGRADE"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "SANDYGAST",
+    "form": "PALOSSAND",
+    "freq": 0.5,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "TEPIG",
+    "form": "EMBOAR",
+    "freq": 0.5,
+    "items": [
+     "ASSAULT_VEST",
+     "WONDER_BOX",
+     "ROCKY_HELMET"
+    ],
+    "carry": 2.0
+   },
+   {
+    "family": "CLOBBOPUS",
+    "form": "GRAPPLOCT",
+    "freq": 0.5,
+    "items": [
+     "ICE_STONE",
+     "METAL_COAT"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "GULPIN",
+    "form": "GULPIN",
+    "freq": 0.25,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "RHYHORN",
+    "form": "RHYDON",
+    "freq": 0.25,
+    "items": [
+     "LOADED_DICE"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "GRIMER",
+    "form": "MUK",
+    "freq": 0.25,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "BOUNSWEET",
+    "form": "STEENEE",
+    "freq": 0.25,
+    "items": [
+     "CHEF_HAT"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "REGIELEKI",
+    "form": "REGIELEKI",
+    "freq": 0.25,
+    "items": [
+     "UPGRADE",
+     "FLAME_ORB",
+     "XRAY_VISION"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "SCORBUNNY",
+    "form": "CINDERACE",
+    "freq": 0.25,
+    "items": [
+     "RED_ORB",
+     "XRAY_VISION",
+     "SOUL_DEW"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "SCATTERBUG",
+    "form": "VIVILLON_TUNDRA",
+    "freq": 0.25,
+    "items": [
+     "PUNCHING_GLOVE"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "CASTFORM",
+    "form": "CASTFORM_RAIN",
+    "freq": 0.25,
+    "items": [
+     "ABILITY_SHIELD"
+    ],
+    "carry": 1.0
+   },
+   {
+    "family": "DEWPIDER",
+    "form": "ARAQUANID",
+    "freq": 0.25,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "HONEDGE",
+    "form": "DOUBLADE",
+    "freq": 0.25,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "TYNAMO",
+    "form": "EELEKTRIK",
+    "freq": 0.25,
+    "items": [],
+    "carry": 0.0
+   },
+   {
+    "family": "GROOKEY",
+    "form": "THWACKEY",
+    "freq": 0.25,
+    "items": [
+     "SOUL_DEW",
+     "CHOICE_SPECS"
+    ],
+    "carry": 2.0
+   },
+   {
+    "family": "DRACOZOLT",
+    "form": "DRACOZOLT",
+    "freq": 0.25,
+    "items": [
+     "WONDER_BOX",
+     "MUSCLE_BAND"
+    ],
+    "carry": 2.0
+   },
+   {
+    "family": "DARKRAI",
+    "form": "DARKRAI",
+    "freq": 0.25,
+    "items": [
+     "PROTECTIVE_PADS",
+     "RED_ORB",
+     "DEEP_SEA_TOOTH"
+    ],
+    "carry": 3.0
+   },
+   {
+    "family": "TYMPOLE",
+    "form": "SEISMITOAD",
+    "freq": 0.25,
+    "items": [
+     "MYSTIC_WATER",
+     "PUNCHING_GLOVE"
+    ],
+    "carry": 2.0
+   },
+   {
+    "family": "TYRUNT",
+    "form": "TYRANTRUM",
+    "freq": 0.25,
+    "items": [],
+    "carry": 0.0
+   }
+  ]
+ }
+]

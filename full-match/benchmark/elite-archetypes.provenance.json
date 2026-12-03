@@ -1,0 +1,11 @@
+{
+ "purpose": "Archetype prior for PAC_ARCHETYPE. Aggregates only; no boards.",
+ "sources": [
+  "public-elite-boards.json",
+  "elite-coach-lineups.json"
+ ],
+ "filter": "place<=4, 5-10 units, boards matching recorded-ranked-winners-256 or holdout-public-elite-2026-11-23 by content removed",
+ "method": "k-medoids (k=24, seed 0) on unit-family Jaccard distance; clusters with <3 boards dropped; core = families in >=25% of cluster boards; items = cluster-modal items per family",
+ "boards": 327,
+ "archetypes": 23
+}
