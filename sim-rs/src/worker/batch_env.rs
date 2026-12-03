@@ -3067,6 +3067,7 @@ pub fn eval_holdout_boards(
                                         decision_no += 1;
                                         stage_searches.1 += 1;
                                         let mut stats = Vec::with_capacity(cands.len());
+                                        let mut per_rollout: Vec<Vec<Option<f64>>> = Vec::with_capacity(cands.len());
                                         'cand: for &(c, _) in &cands {
                                             let mut vals = Vec::with_capacity(cfg.n);
                                             for j in 0..cfg.n {
@@ -3081,10 +3082,16 @@ pub fn eval_holdout_boards(
                                                         }
                                                         break 'cand;
                                                     }
-                                                    Fork::Parent(Some(v)) => vals.push(v),
+                                                    Fork::Parent(Some(v)) => vals.push((j, v)),
                                                     Fork::Parent(None) => {}
                                                 }
                                             }
+                                            let mut row = vec![None; cfg.n];
+                                            for &(j, v) in &vals {
+                                                row[j] = Some(v.0);
+                                            }
+                                            per_rollout.push(row);
+                                            let vals: Vec<(f64, f64, f64)> = vals.into_iter().map(|(_, v)| v).collect();
                                             let n = vals.len().max(1) as f64;
                                             stats.push((
                                                 if vals.is_empty() { f64::NEG_INFINITY } else { vals.iter().map(|v| v.0).sum::<f64>() / n },
@@ -3095,9 +3102,9 @@ pub fn eval_holdout_boards(
                                         }
                                         if child_fd.is_none() {
                                             let sampled = a;
-                                            let base = cands.iter().position(|c| c.0 == sampled).map_or(f64::NEG_INFINITY, |i| stats[i].0);
-                                            let (bi, best) = stats.iter().enumerate().fold((0, f64::NEG_INFINITY), |acc, (i, s)| if s.0 > acc.1 { (i, s.0) } else { acc });
-                                            if best > base + cfg.margin {
+                                            let si = cands.iter().position(|c| c.0 == sampled).unwrap_or(0);
+                                            let (bi, _) = stats.iter().enumerate().fold((si, f64::NEG_INFINITY), |acc, (i, s)| if s.0 > acc.1 { (i, s.0) } else { acc });
+                                            if bi != si && cfg.accepts(&per_rollout[si], &per_rollout[bi]) {
                                                 a = cands[bi].0;
                                             }
                                             cfg.log_decision(decision_row(seed, out.stage, decision_no, &out.action_kind[..n_act], &cands, &stats, sampled, a));

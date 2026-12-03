@@ -24,6 +24,7 @@ pub struct SearchCfg {
     pub bouts: usize,
     pub board_weight: f64,
     pub margin: f64,
+    pub z: f64,
     pub timeout: u32,
     pub per_stage: usize,
     pub max_decisions: usize,
@@ -77,6 +78,7 @@ impl SearchCfg {
             bouts: env("PAC_DSEARCH_BOUTS", 4),
             board_weight: env("PAC_DSEARCH_W", 1.0),
             margin: env("PAC_DSEARCH_MARGIN", 0.0),
+            z: env("PAC_DSEARCH_Z", if oracle { 0.0 } else { 1.0 }),
             timeout: env("PAC_DSEARCH_TIMEOUT", 300),
             per_stage: env("PAC_DSEARCH_PER_STAGE", usize::MAX),
             max_decisions: env("PAC_DSEARCH_MAX", usize::MAX),
@@ -140,6 +142,19 @@ impl SearchCfg {
         }
         let wr = if bouts > 0.0 { wins / bouts } else { 0.0 };
         ((4.5 - place as f64) / 3.5 + self.board_weight * wr, wr)
+    }
+
+    /// Switch away from the sampled action only when the best candidate's rollouts beat it, paired by rollout
+    /// (candidates share each rollout's future RNG), by more than `margin` and `z` standard errors.
+    pub fn accepts(&self, sampled: &[Option<f64>], best: &[Option<f64>]) -> bool {
+        let d: Vec<f64> = sampled.iter().zip(best).filter_map(|(a, b)| Some((*b)? - (*a)?)).collect();
+        if d.is_empty() {
+            return false;
+        }
+        let n = d.len() as f64;
+        let mean = d.iter().sum::<f64>() / n;
+        let se = if d.len() > 1 { (d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0) / n).sqrt() } else { 0.0 };
+        mean > self.margin && mean > self.z * se
     }
 
     pub fn log_decision(&self, row: serde_json::Value) {
