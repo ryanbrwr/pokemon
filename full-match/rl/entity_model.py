@@ -366,6 +366,27 @@ def export_pacnet(model: EntityPolicy, out_path: str | "os.PathLike[str]") -> No
     tmp.replace(path)
 
 
+def import_pacnet(path: str | "os.PathLike[str]") -> EntityPolicy:
+    """Load an EntityPolicy from a `.pacnet` written by `export_pacnet`."""
+    import json
+    import struct
+
+    import numpy as np
+
+    raw = open(path, "rb").read()
+    assert raw[:8] == b"PACNET01", "not a .pacnet file"
+    (hlen,) = struct.unpack("<I", raw[8:12])
+    header = json.loads(raw[12 : 12 + hlen])
+    data = np.frombuffer(raw, dtype="<f4", offset=12 + hlen)
+    model = EntityPolicy(ModelConfig(**header["config"]))
+    state = model.state_dict()
+    for t in header["tensors"]:
+        arr = data[t["offset"] : t["offset"] + t["len"]].reshape(t["shape"])
+        state[t["name"]] = torch.from_numpy(arr.copy()).to(state[t["name"]].dtype)
+    model.load_state_dict(state)
+    return model
+
+
 
 class _ActorExport(nn.Module):
     """Inference-only actor signature for the Rust GPU batcher: dense padded tensors in, tuple out."""
