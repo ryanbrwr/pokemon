@@ -583,6 +583,40 @@ pub fn plan_items(g: &mut Game, seat: Seat, pol: &Policy) {
     }
 }
 
+pub fn item_picker_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("PAC_ITEM_PICKER").as_deref() == Ok("1"))
+}
+
+/// How well picking `item` serves the current board under the elite recipe prior. A completed item scores its
+/// best fit on a fielded unit with a free slot. A component scores the best recipe it completes with a component
+/// a fielded unit holds or one in the bag, and otherwise 60% of the best recipe it could start on that unit.
+/// Each fit adds a carry term so strong units are preferred.
+pub fn item_pick_value(g: &Game, seat: Seat, item: Item) -> f64 {
+    let prior = crate::worker::human_meta::recipe_prior();
+    let bag: Vec<Item> = g.world.players[seat].items.iter().copied().filter(|i| ITEM_COMPONENTS.contains(i)).collect();
+    let mut best = 0.0f64;
+    for uid in active(g, seat) {
+        let u = &g.world[uid];
+        if u.items.len() >= 3 || !data::data().units.get(&u.name).is_some_and(|d| d.can_hold_items) {
+            continue;
+        }
+        let held = u.items.values();
+        let carry = (power(g, uid, &Policy::default()) / 40.0).clamp(0.0, 2.0) * 0.5;
+        let fit = |it: Item| prior.fit(u.name.as_str(), it.as_str()) as f64;
+        let value = if !ITEM_COMPONENTS.contains(&item) {
+            if held.contains(&item) { 0.0 } else { fit(item) }
+        } else {
+            let partners = held.iter().copied().filter(|i| ITEM_COMPONENTS.contains(i)).chain(bag.iter().copied());
+            let now = partners.filter_map(|p| recipe(p, item)).map(fit).fold(0.0, f64::max);
+            let later = RECIPES.iter().filter(|(_, a, b)| *a == item || *b == item).map(|r| fit(r.0)).fold(0.0, f64::max) * 0.6;
+            now.max(later)
+        };
+        best = best.max(value + carry * value.min(1.0));
+    }
+    best
+}
+
 pub fn assemble_meta_items(g: &mut Game, seat: Seat, pol: &Policy) {
     if item_planner_enabled() {
         plan_items(g, seat, pol);

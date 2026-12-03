@@ -176,6 +176,8 @@ pub struct DojoTraining {
 /// The game-only half of upstream `Player` (see the module doc for what lives in the core half).
 #[derive(Clone, Debug, Default)]
 pub struct GamePlayer {
+    /// `PAC_ITEM_PICKER` hero seat: carousel and item choices follow the elite recipe prior.
+    pub item_picker: bool,
     pub policy_vertical_goal: Option<Synergy>,
     pub policy_measured_items: bool,
     pub policy_horizon_market: bool,
