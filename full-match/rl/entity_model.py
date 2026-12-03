@@ -35,7 +35,7 @@ NUM_HEXES = 32  # 8 columns x 4 rows (row 0 = bench, rows 1..3 = board)
 class ModelConfig:
     global_dim: int = 372
     entity_dim: int = 91
-    action_feat_dim: int = 40
+    action_feat_dim: int = 52
     num_action_kinds: int = 16
     d_model: int = 128
     n_heads: int = 4
@@ -177,7 +177,8 @@ class EntityPolicy(nn.Module):
         action_entity_idx: torch.Tensor, # [B, A] int64 (-1 for none)
         action_target_hex: torch.Tensor, # [B, A] int64 (-1 for none)
         action_mask: torch.Tensor,       # [B, A] bool
-        hidden: Optional[torch.Tensor] = None,  # [B, D]
+        hidden: Optional[torch.Tensor] = None,  # [B, D] (or [B_seq, D] when seq_len > 1)
+        seq_len: int = 1,
     ) -> Dict[str, torch.Tensor]:
         b, e, _ = entities.shape
         _, a, _ = action_feats.shape
@@ -206,9 +207,19 @@ class EntityPolicy(nn.Module):
 
         # 3. Recurrent core
         core_in = self.core_in(torch.cat([g_emb, ent_mean, ent_max], dim=-1))
-        if hidden is None:
-            hidden = self.init_hidden(b, global_obs.device)
-        next_hidden = self.gru(core_in, hidden)
+        if seq_len > 1:
+            n_seq = b // seq_len
+            core_seq = core_in.view(n_seq, seq_len, d)
+            h_cur = self.init_hidden(n_seq, global_obs.device).to(core_in.dtype) if hidden is None else hidden.to(core_in.dtype)
+            hs = []
+            for t in range(seq_len):
+                h_cur = self.gru(core_seq[:, t], h_cur)
+                hs.append(h_cur)
+            next_hidden = torch.stack(hs, dim=1).reshape(b, d)
+        else:
+            if hidden is None:
+                hidden = self.init_hidden(b, global_obs.device)
+            next_hidden = self.gru(core_in, hidden)
         h = self.core_norm(next_hidden)  # [B, D]
 
         # 4a. Action Kind logits (masked to legal kinds)
@@ -317,3 +328,115 @@ class EntityPolicy(nn.Module):
 
 def count_parameters(model: nn.Module) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+
+def export_pacnet(model: EntityPolicy, out_path: str | "os.PathLike[str]") -> None:
+    """Export EntityPolicy weights to a flat little-endian `.pacnet` binary for pure-Rust inference."""
+    import json
+    import struct
+    from pathlib import Path
+
+    path = Path(out_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = model.state_dict()
+    tensors_meta = []
+    chunks = []
+    offset = 0
+    for name, tensor in state.items():
+        arr = tensor.detach().cpu().contiguous().to(torch.float32).numpy()
+        raw = arr.tobytes()
+        tensors_meta.append(
+            {
+                "name": name,
+                "shape": list(arr.shape),
+                "offset": offset,
+                "len": int(arr.size),
+            }
+        )
+        chunks.append(raw)
+        offset += int(arr.size)
+    header = json.dumps({"config": model.cfg.to_dict(), "tensors": tensors_meta}).encode("utf-8")
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "wb") as f:
+        f.write(b"PACNET01")
+        f.write(struct.pack("<I", len(header)))
+        f.write(header)
+        for c in chunks:
+            f.write(c)
+    tmp.replace(path)
+
+
+
+class _ActorExport(nn.Module):
+    """Inference-only actor signature for the Rust GPU batcher: dense padded tensors in, tuple out."""
+
+    def __init__(self, model: EntityPolicy):
+        super().__init__()
+        self.model = model
+
+    def forward(
+        self,
+        global_obs: torch.Tensor,
+        entities: torch.Tensor,
+        entity_group: torch.Tensor,
+        entity_mask: torch.Tensor,
+        action_feats: torch.Tensor,
+        action_kind: torch.Tensor,
+        action_entity_idx: torch.Tensor,
+        action_target_hex: torch.Tensor,
+        action_mask: torch.Tensor,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        out = self.model(
+            global_obs=global_obs,
+            entities=entities,
+            entity_group=entity_group,
+            entity_mask=entity_mask,
+            action_feats=action_feats,
+            action_kind=action_kind,
+            action_entity_idx=action_entity_idx,
+            action_target_hex=action_target_hex,
+            action_mask=action_mask,
+            hidden=None,
+        )
+        probs = F.softmax(out["placement_logits"].float(), dim=-1)
+        rewards = torch.linspace(1.0, -1.0, 8, device=probs.device, dtype=probs.dtype)
+        value = (probs * rewards).sum(dim=-1)
+        return out["joint_log_probs"].float(), out["steer_mean"].float(), value
+
+
+def _actor_example_inputs(cfg: ModelConfig, b: int, e: int, a: int, device: torch.device):
+    g = torch.Generator().manual_seed(b * 1000 + e * 10 + a)
+    ec = torch.randint(1, e + 1, (b,), generator=g)
+    ac = torch.randint(1, a + 1, (b,), generator=g)
+    entity_mask = torch.arange(e)[None, :] < ec[:, None]
+    action_mask = torch.arange(a)[None, :] < ac[:, None]
+    akind = torch.randint(0, cfg.num_action_kinds, (b, a), generator=g).masked_fill(~action_mask, -1)
+    return [
+        t.to(device)
+        for t in (
+            torch.randn(b, cfg.global_dim, generator=g),
+            torch.randn(b, e, cfg.entity_dim, generator=g) * entity_mask[..., None],
+            torch.randint(0, NUM_ENTITY_GROUPS, (b, e), generator=g).masked_fill(~entity_mask, -1),
+            entity_mask,
+            torch.randn(b, a, cfg.action_feat_dim, generator=g) * action_mask[..., None],
+            akind,
+            torch.randint(-1, e, (b, a), generator=g).masked_fill(~action_mask, -1),
+            torch.randint(-1, NUM_HEXES, (b, a), generator=g).masked_fill(~action_mask, -1),
+            action_mask,
+        )
+    ]
+
+
+def export_actor_torchscript(model: EntityPolicy, out_path: str | "os.PathLike[str]") -> None:
+    """Trace a CPU fp32 copy of the actor to TorchScript for the Rust (`tch`) GPU inference batcher."""
+    import copy
+    from pathlib import Path
+
+    path = Path(out_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    actor = _ActorExport(copy.deepcopy(model).float().cpu().eval())
+    with torch.no_grad():
+        traced = torch.jit.trace(actor, tuple(_actor_example_inputs(model.cfg, 3, 17, 29, torch.device("cpu"))))
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    traced.save(str(tmp))
+    tmp.replace(path)

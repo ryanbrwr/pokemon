@@ -223,6 +223,7 @@ pub struct PacBatchBuffers {
     pub round_result: *mut i32,
     pub teacher_action: *mut i32,
     pub teacher_steer: *mut f32,
+    pub all_placements: *mut i32,
 }
 
 unsafe fn buffers_from_raw<'a>(
@@ -253,6 +254,7 @@ unsafe fn buffers_from_raw<'a>(
         || p.round_result.is_null()
         || p.teacher_action.is_null()
         || p.teacher_steer.is_null()
+        || p.all_placements.is_null()
     {
         return Err("one or more buffer pointers in PacBatchBuffers are null".into());
     }
@@ -281,6 +283,7 @@ unsafe fn buffers_from_raw<'a>(
             round_result: std::slice::from_raw_parts_mut(p.round_result, b),
             teacher_action: std::slice::from_raw_parts_mut(p.teacher_action, b),
             teacher_steer: std::slice::from_raw_parts_mut(p.teacher_steer, b * 2),
+            all_placements: std::slice::from_raw_parts_mut(p.all_placements, b * 8),
         }
     })
 }
@@ -308,6 +311,7 @@ pub unsafe extern "C" fn pac_batch_new(
     opponent_policy_json: *const c_char,
     auto_reset: u32,
     record_teacher: u32,
+    all_seats: u32,
 ) -> *mut c_char {
     output((|| {
         let policy = if opponent_policy_json.is_null() {
@@ -328,6 +332,7 @@ pub unsafe extern "C" fn pac_batch_new(
             policy,
             auto_reset != 0,
             record_teacher != 0,
+            all_seats != 0,
         )?;
         let id = NEXT_BATCH.fetch_add(1, Ordering::Relaxed);
         BATCH_ENVS

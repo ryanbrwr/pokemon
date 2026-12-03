@@ -73,7 +73,7 @@ mod prep;
 pub use prep::{choose_roster_action, play_prep};
 mod forecast;
 pub use forecast::{OpponentForecast, forecast_opponents};
-mod tactics;
+pub(crate) mod tactics;
 pub use tactics::{
     capture_side, freeze_lineup_scouts, improve_formation, prepare_neutral_encounter,
 };

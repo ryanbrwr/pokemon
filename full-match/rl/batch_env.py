@@ -46,6 +46,7 @@ class _PacBatchBuffers(ctypes.Structure):
         ("round_result", ctypes.POINTER(ctypes.c_int32)),
         ("teacher_action", ctypes.POINTER(ctypes.c_int32)),
         ("teacher_steer", ctypes.POINTER(ctypes.c_float)),
+        ("all_placements", ctypes.POINTER(ctypes.c_int32)),
     ]
 
 
@@ -68,6 +69,7 @@ def _load_lib() -> ctypes.CDLL:
         ctypes.c_uint32,
         ctypes.c_uint32,
         ctypes.c_char_p,
+        ctypes.c_uint32,
         ctypes.c_uint32,
         ctypes.c_uint32,
     ]
@@ -132,6 +134,7 @@ class BatchObs:
     round_result: np.ndarray      # [B] int32 (-1, 0, +1)
     teacher_action: np.ndarray    # [B] int32 (-1 if not recording, else 0..action_count)
     teacher_steer: np.ndarray     # [B, 2] float32
+    all_placements: np.ndarray    # [B, 8] int32 (1..8 for all seats when done==1)
 
     def action_mask(self) -> np.ndarray:
         """Boolean legal-action mask of shape [B, MAX_ACTIONS]."""
@@ -154,6 +157,7 @@ class BatchEnv:
         opponent_policy: Optional[str | Path | dict] = None,
         auto_reset: bool = True,
         record_teacher: bool = False,
+        all_seats: bool = False,
     ):
         self._lib = _load_lib()
         self.schema = _decode_json(self._lib, self._lib.pac_batch_schema())
@@ -177,6 +181,7 @@ class BatchEnv:
                 policy_bytes,
                 1 if auto_reset else 0,
                 1 if record_teacher else 0,
+                1 if all_seats else 0,
             ),
         )
         self._handle: int = int(res["handle"])
@@ -209,6 +214,7 @@ class BatchEnv:
             round_result=np.zeros(b, dtype=np.int32),
             teacher_action=np.full(b, -1, dtype=np.int32),
             teacher_steer=np.zeros((b, 2), dtype=np.float32),
+            all_placements=np.zeros((b, 8), dtype=np.int32),
         )
         self._c_bufs = _PacBatchBuffers(
             global_=self.obs.global_obs.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
@@ -231,6 +237,7 @@ class BatchEnv:
             round_result=self.obs.round_result.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
             teacher_action=self.obs.teacher_action.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
             teacher_steer=self.obs.teacher_steer.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            all_placements=self.obs.all_placements.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
         )
         self._zero_steer = np.zeros((b, 2), dtype=np.float32)
 
