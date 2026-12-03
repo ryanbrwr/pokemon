@@ -544,7 +544,15 @@ def cmd_train(args: argparse.Namespace) -> None:
     model = EntityPolicy(cfg).to(device)
     if args.init_checkpoint:
         init_ckpt = torch.load(args.init_checkpoint, map_location=device, weights_only=False)
-        model.load_state_dict(init_ckpt["model_state"])
+        src_sd = init_ckpt["model_state"]
+        dst_sd = model.state_dict()
+        for k, v in list(src_sd.items()):
+            if k in dst_sd and v.ndim == 2 and dst_sd[k].ndim == 2 and v.shape[0] == dst_sd[k].shape[0] and v.shape[1] < dst_sd[k].shape[1]:
+                padded = torch.zeros_like(dst_sd[k])
+                padded[:, :v.shape[1]] = v
+                src_sd[k] = padded
+                print(f"  Zero-padded {k}: {tuple(v.shape)} -> {tuple(padded.shape)}")
+        model.load_state_dict(src_sd)
         print(f"Initialized weights from {args.init_checkpoint}")
 
     # Enable bf16 autocast on CUDA by default (MPS runs faster in fp32 for masked logsumexp).
