@@ -178,6 +178,9 @@ pub struct DojoTraining {
 pub struct GamePlayer {
     /// `PAC_ITEM_PICKER` hero seat: carousel and item choices follow the elite recipe prior.
     pub item_picker: bool,
+    /// `PAC_ARCHETYPE` hero seat, and the archetype it committed to.
+    pub archetype_commit: bool,
+    pub archetype: Option<usize>,
     pub policy_vertical_goal: Option<Synergy>,
     pub policy_measured_items: bool,
     pub policy_horizon_market: bool,

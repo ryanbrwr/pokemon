@@ -90,6 +90,7 @@ mod spending;
 pub use prep::{play_prep_with_spending,play_prep_with_choice};
 pub use spending::{SpendingBook, SpendingIntent, SpendingState, spend_down, spending_state};
 mod archetype;
+pub mod archetype_commit;
 mod late_combat;
 mod market;
 mod progression;

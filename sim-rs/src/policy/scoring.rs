@@ -511,6 +511,7 @@ pub fn plan_items(g: &mut Game, seat: Seat, pol: &Policy) {
         let var = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
         (var("PAC_PLANNER_CARRY", 0.15), var("PAC_PLANNER_PARK_STAGE", 20.0))
     });
+    let arch = g.state.players[seat].archetype;
     for _ in 0..12 {
         let inv = g.world.players[seat].items.clone();
         let comps: Vec<Item> = inv.iter().copied().filter(|i| ITEM_COMPONENTS.contains(i)).collect();
@@ -522,7 +523,11 @@ pub fn plan_items(g: &mut Game, seat: Seat, pol: &Policy) {
             }
             let held = u.items.values();
             let carry = (power(g, uid, pol) / 40.0).clamp(0.0, 2.0) * carry_weight + held.len() as f64 * 0.05;
-            let fit = |it: Item| prior.fit(u.name.as_str(), it.as_str()) as f64 + carry;
+            let fit = |it: Item| {
+                arch.and_then(|a| super::archetype_commit::item_fit(a, u.name, it))
+                    .unwrap_or(prior.fit(u.name.as_str(), it.as_str()) as f64)
+                    + carry
+            };
             let mut options: Vec<(Item, Vec<Item>)> = Vec::new();
             if let Some(&c) = held.iter().find(|i| ITEM_COMPONENTS.contains(i)) {
                 for &d in &comps {
@@ -595,6 +600,7 @@ pub fn item_picker_enabled() -> bool {
 pub fn item_pick_value(g: &Game, seat: Seat, item: Item) -> f64 {
     let prior = crate::worker::human_meta::recipe_prior();
     let bag: Vec<Item> = g.world.players[seat].items.iter().copied().filter(|i| ITEM_COMPONENTS.contains(i)).collect();
+    let arch = g.state.players[seat].archetype;
     let mut best = 0.0f64;
     for uid in active(g, seat) {
         let u = &g.world[uid];
@@ -603,7 +609,10 @@ pub fn item_pick_value(g: &Game, seat: Seat, item: Item) -> f64 {
         }
         let held = u.items.values();
         let carry = (power(g, uid, &Policy::default()) / 40.0).clamp(0.0, 2.0) * 0.5;
-        let fit = |it: Item| prior.fit(u.name.as_str(), it.as_str()) as f64;
+        let fit = |it: Item| {
+            arch.and_then(|a| super::archetype_commit::item_fit(a, u.name, it))
+                .unwrap_or(prior.fit(u.name.as_str(), it.as_str()) as f64)
+        };
         let value = if !ITEM_COMPONENTS.contains(&item) {
             if held.contains(&item) { 0.0 } else { fit(item) }
         } else {
