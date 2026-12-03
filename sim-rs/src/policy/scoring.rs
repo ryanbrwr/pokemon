@@ -6,7 +6,12 @@ use crate::{
     models::pokemon::Pid,
 };
 use serde_json::Value;
-use std::{collections::HashSet, sync::LazyLock};
+use std::{collections::HashSet, sync::{LazyLock, OnceLock}};
+
+pub fn meta_deploy_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("PAC_META_DEPLOY").as_deref() == Ok("1"))
+}
 
 static UNIT_VALUES: LazyLock<[Value; 3]> = LazyLock::new(|| {
     [
@@ -97,10 +102,16 @@ pub(super) fn power(g: &Game, id: Pid, pol: &Policy) -> f64 {
         + u.stars * 4.
         + u.speed / 32.
         + (u.def + u.spe_def) / 5.
-        + u.items
-            .values()
-            .iter()
-            .fold(0., |s, i| s + item_value(*i) * 0.8)
+        + u.items.values().iter().fold(0., |s, i| {
+            let base = item_value(*i) * 0.8;
+            if meta_deploy_enabled() {
+                let bis = crate::worker::human_meta::human_meta_prior()
+                    .bis_item_score(u.name.as_str(), i.as_str()) as f64;
+                s + base + 2.2 * bis
+            } else {
+                s + base
+            }
+        })
         + match u.rarity {
             Rarity::LEGENDARY => 3.,
             Rarity::UNIQUE => 1.5,
@@ -164,6 +175,33 @@ pub(super) fn score(g: &Game, team: &[Pid], plan: &Plan, pol: &Policy) -> f64 {
                         } else {
                             0.
                         });
+            }
+        }
+    }
+    if meta_deploy_enabled() {
+        let meta = crate::worker::human_meta::human_meta_prior();
+        for &id in team {
+            let u = &g.world[id];
+            value += 2.4 * (meta.unit_score(u.name.as_str()) as f64 - 0.35);
+        }
+        let n = team.len();
+        if n >= 2 {
+            let mut pair_sum = 0.0f64;
+            for i in 0..n {
+                let na = g.world[team[i]].name.as_str();
+                for j in (i + 1)..n {
+                    let nb = g.world[team[j]].name.as_str();
+                    pair_sum += meta.pair_synergy(na, nb) as f64;
+                }
+            }
+            value += 1.6 * (pair_sum / (n as f64).max(1.0));
+        }
+        for t in counts.keys() {
+            let count = counts.get(t).unwrap();
+            let limits = data::synergy_thresholds(t);
+            let tier = limits.iter().filter(|v| **v <= count).count() as f64;
+            if tier >= 3.0 {
+                value += 4.5 * (tier - 2.0);
             }
         }
     }
@@ -340,21 +378,40 @@ pub fn deploy_lineup(g: &mut Game, seat: Seat, team: &[Pid], columns: &[i32], ra
             move_unit(g, seat, id, x, y)
         }
     }
+    let meta_pos = meta_deploy_enabled();
+    let carry_cols = [0, 7, 1, 6, 2, 5, 3, 4];
+    let tank_cols = [3, 4, 2, 5, 1, 6, 0, 7];
     for &id in team {
         if g.world[id].position_y == 0 {
             continue;
         }
-        let pos = squares(if g.world[id].range <= 1. {
-            3
+        let u = &g.world[id];
+        let is_melee = u.range <= 1.;
+        let pref_row = if is_melee { 3 } else { ranged_row };
+        let pos = if meta_pos {
+            let cols = if is_melee { &tank_cols } else { &carry_cols };
+            let mut rows = vec![];
+            for y in [pref_row, 2, 3, 1] {
+                if !rows.contains(&y) {
+                    rows.push(y);
+                }
+            }
+            rows.into_iter()
+                .flat_map(|y| cols.iter().copied().map(move |x| (x, y)))
+                .find(|(x, y)| {
+                    !held.contains(&(*x, *y))
+                        && crate::models::player::get_pokemon_at(&g.world, seat, *x, *y)
+                            .is_none_or(|target| team.contains(&target))
+                })
         } else {
-            ranged_row
-        })
-        .into_iter()
-        .find(|(x, y)| {
-            !held.contains(&(*x, *y))
-                && crate::models::player::get_pokemon_at(&g.world, seat, *x, *y)
-                    .is_none_or(|target| team.contains(&target))
-        });
+            squares(pref_row)
+                .into_iter()
+                .find(|(x, y)| {
+                    !held.contains(&(*x, *y))
+                        && crate::models::player::get_pokemon_at(&g.world, seat, *x, *y)
+                            .is_none_or(|target| team.contains(&target))
+                })
+        };
         if let Some((x, y)) = pos {
             if (g.world[id].position_x, g.world[id].position_y) != (x, y) {
                 move_unit(g, seat, id, x, y)
@@ -362,6 +419,7 @@ pub fn deploy_lineup(g: &mut Game, seat: Seat, team: &[Pid], columns: &[i32], ra
             held.push((g.world[id].position_x, g.world[id].position_y))
         }
     }
+
 }
 pub(super) fn deploy(g: &mut Game, seat: Seat, plan: &Plan, pol: &Policy) -> Vec<Pid> {
     let slots = cap(g, seat);
@@ -431,6 +489,84 @@ pub(super) fn deploy(g: &mut Game, seat: Seat, plan: &Plan, pol: &Policy) -> Vec
 }
 pub fn deploy_craft_lineup(g: &mut Game, seat: Seat, plan: &Plan, policy: &Policy) {
     deploy(g, seat, plan, policy);
+}
+
+pub fn assemble_meta_items(g: &mut Game, seat: Seat, pol: &Policy) {
+    if !meta_deploy_enabled() {
+        return;
+    }
+    let meta = crate::worker::human_meta::human_meta_prior();
+    // 1. Combine component pairs in bag onto the highest BiS active carry with <3 items
+    for _ in 0..4 {
+        let inv = g.world.players[seat].items.clone();
+        let mut best_combo: Option<(f64, Item, Item, Pid)> = None;
+        let units: Vec<Pid> = active(g, seat)
+            .into_iter()
+            .filter(|&id| g.world[id].items.len() < 3)
+            .collect();
+        if units.is_empty() {
+            break;
+        }
+        for &(res, a, b) in RECIPES.iter() {
+            let has_pair = if a == b {
+                inv.iter().filter(|&&x| x == a).count() >= 2
+            } else {
+                inv.contains(&a) && inv.contains(&b)
+            };
+            if !has_pair {
+                continue;
+            }
+            for &uid in &units {
+                let u = &g.world[uid];
+                let bis = meta.bis_item_score(u.name.as_str(), res.as_str()) as f64;
+                let carry_w = (power(g, uid, pol) / 40.0).clamp(0.0, 2.0)
+                    + (u.items.len() as f64) * 0.25;
+                let sc = bis * 2.5 + item_value(res) * 0.15 + carry_w * 0.45;
+                if best_combo.as_ref().is_none_or(|b0| sc > b0.0) {
+                    best_combo = Some((sc, a, b, uid));
+                }
+            }
+        }
+        if let Some((_, a, b, uid)) = best_combo {
+            equip(g, seat, a, uid);
+            if g.world[uid].items.len() < 3 && g.world.players[seat].items.contains(&b) {
+                equip(g, seat, b, uid);
+            }
+        } else {
+            break;
+        }
+    }
+    // 2. Equip remaining completed items (and at stage >=20 leftover components) onto best BiS carry
+    let stage = g.state.stage_level;
+    let inv = g.world.players[seat].items.clone();
+    for item in inv {
+        if UNHOLDABLE_ITEMS.contains(&item) {
+            continue;
+        }
+        if ITEM_COMPONENTS.contains(&item) && stage < 20.0 {
+            continue;
+        }
+        let units: Vec<Pid> = active(g, seat)
+            .into_iter()
+            .filter(|&id| g.world[id].items.len() < 3)
+            .collect();
+        let best_u = units.into_iter().max_by(|&a, &b| {
+            let ua = &g.world[a];
+            let ub = &g.world[b];
+            let sa = (meta.bis_item_score(ua.name.as_str(), item.as_str()) as f64) * 2.5
+                + (power(g, a, pol) / 40.0).clamp(0.0, 2.0) * 0.45
+                + (ua.items.len() as f64) * 0.25;
+            let sb = (meta.bis_item_score(ub.name.as_str(), item.as_str()) as f64) * 2.5
+                + (power(g, b, pol) / 40.0).clamp(0.0, 2.0) * 0.45
+                + (ub.items.len() as f64) * 0.25;
+            sa.total_cmp(&sb)
+        });
+        if let Some(uid) = best_u {
+            if g.world.players[seat].items.contains(&item) {
+                equip(g, seat, item, uid);
+            }
+        }
+    }
 }
 
 /// Extra pull toward a trait: the measured weights scaled by `traitTable`, plus one trait named by `favorTrait`.

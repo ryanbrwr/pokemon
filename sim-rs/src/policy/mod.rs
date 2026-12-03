@@ -64,7 +64,7 @@ macro_rules! define_policy {
 include!(concat!(env!("OUT_DIR"), "/policy_registry.rs"));
 mod scoring;
 pub mod trait_choice;
-pub use scoring::{deploy_craft_lineup, deploy_lineup};
+pub use scoring::{assemble_meta_items, deploy_craft_lineup, deploy_lineup};
 mod craft;
 pub use craft::carousel_item_value;
 mod vertical;

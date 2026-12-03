@@ -170,3 +170,21 @@ impl HumanMetaPrior {
         0.35 * self.item_scores.get(&it).copied().unwrap_or(0.4)
     }
 }
+
+static ELITE_SAMPLES: OnceLock<Vec<crate::models::player::Side>> = OnceLock::new();
+
+pub fn public_elite_sample_boards() -> &'static [crate::models::player::Side] {
+    ELITE_SAMPLES.get_or_init(|| {
+        let Some(path) = find_bench_file("public-elite-boards.json") else {
+            return Vec::new();
+        };
+        let Ok(all) = crate::worker::batch_env::load_elite_boards(&path, 2) else {
+            return Vec::new();
+        };
+        if all.len() <= 16 {
+            return all;
+        }
+        let step = (all.len() / 16).max(1);
+        all.into_iter().step_by(step).take(16).collect()
+    })
+}

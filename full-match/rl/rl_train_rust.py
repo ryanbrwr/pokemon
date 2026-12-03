@@ -421,6 +421,8 @@ def ppo_update(
                     continue
                 use_c = compiled_model is not None and len(mb_idx) == target_bs
                 mb = gather_rl_csr_batch(shard, torch.from_numpy(mb_idx).to(device), bucket_shapes=use_c)
+                if mb["action_feats"].shape[-1] > model.cfg.action_feat_dim:
+                    mb["action_feats"] = mb["action_feats"][..., :model.cfg.action_feat_dim]
                 inputs = {k: mb[k] for k in (
                     "global_obs", "entities", "entity_group", "entity_mask", "action_feats",
                     "action_kind", "action_entity_idx", "action_target_hex", "action_mask",
@@ -671,6 +673,7 @@ def main() -> None:
             f"OPP_TEMP={args.opp_temperature}\n"
             f"ELITE_BONUS={args.elite_board_bonus}\n"
             f"MACRO_MODE={args.macro_mode}\n"
+            f"META_DEPLOY={os.environ.get('PAC_META_DEPLOY', '0')}\n"
             f"GAMMA={args.gamma}\n"
             f"LAM={args.gae_lambda}\n"
             f"SHAPE={shape_scale:.5f}\n"
