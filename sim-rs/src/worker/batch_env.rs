@@ -3104,7 +3104,9 @@ pub fn eval_holdout_boards(
                                             let sampled = a;
                                             let si = cands.iter().position(|c| c.0 == sampled).unwrap_or(0);
                                             let (bi, _) = stats.iter().enumerate().fold((si, f64::NEG_INFINITY), |acc, (i, s)| if s.0 > acc.1 { (i, s.0) } else { acc });
-                                            if bi != si && cfg.accepts(&per_rollout[si], &per_rollout[bi]) {
+                                            if cfg.vote {
+                                                a = cands[cfg.vote_winner(&per_rollout, si)].0;
+                                            } else if bi != si && cfg.accepts(&per_rollout[si], &per_rollout[bi]) {
                                                 a = cands[bi].0;
                                             }
                                             cfg.log_decision(decision_row(seed, out.stage, decision_no, &out.action_kind[..n_act], &cands, &stats, sampled, a));
