@@ -1,6 +1,6 @@
 use pac_sim::policy::Policy;
 use pac_sim::worker::batch_env::{
-    eval_entity_net, eval_entity_net_gpu, eval_holdout_boards, load_elite_boards,
+    eval_entity_net, eval_entity_net_gpu, eval_holdout_boards, load_training_boards,
     rollout_entity_net, rollout_entity_net_gpu,
 };
 use pac_sim::worker::entity_net::EntityNet;
@@ -45,6 +45,7 @@ fn main() {
     let mut opp_temperature: f32 = 0.5;
     let mut holdout_boards_path = PathBuf::from("full-match/benchmark/recorded-ranked-winners-256.json");
     let mut holdout_bouts: usize = 8;
+    let mut holdout_games_path: Option<PathBuf> = None;
     let mut elite_boards_path: Option<PathBuf> = None;
     let mut elite_board_bonus: f32 = 0.0;
     let mut out_dir = PathBuf::from(".full-build/rl-shard");
@@ -75,6 +76,7 @@ fn main() {
             "--opponent-pacnet" => { i += 1; opponent_pacnet_path = Some(PathBuf::from(&args[i])); }
             "--opp-temperature" => { i += 1; opp_temperature = args[i].parse().expect("invalid --opp-temperature"); }
             "--holdout-boards" => { i += 1; holdout_boards_path = PathBuf::from(&args[i]); }
+            "--holdout-games" => { i += 1; holdout_games_path = Some(PathBuf::from(&args[i])); }
             "--holdout-bouts" => { i += 1; holdout_bouts = args[i].parse().expect("invalid --holdout-bouts"); }
             "--elite-boards" => { i += 1; elite_boards_path = Some(PathBuf::from(&args[i])); }
             "--elite-board-bonus" => { i += 1; elite_board_bonus = args[i].parse().expect("invalid --elite-board-bonus"); }
@@ -155,7 +157,7 @@ fn main() {
                 }));
                 let elite_boards = if elite_board_bonus > 0.0 {
                     elite_boards_path.as_ref().map(|p| {
-                        Arc::new(load_elite_boards(p, 4).unwrap_or_else(|e| {
+                        Arc::new(load_training_boards(p, 4).unwrap_or_else(|e| {
                             eprintln!("failed to load --elite-boards {}: {e}", p.display());
                             std::process::exit(1);
                         }))
@@ -204,16 +206,27 @@ fn main() {
                 eprintln!("holdout failed: {e}");
                 std::process::exit(1);
             });
+            if let Some(path) = &holdout_games_path {
+                let lines: Vec<String> = s.per_game.iter().map(|g| serde_json::to_string(g).unwrap()).collect();
+                std::fs::write(path, lines.join("\n") + "\n").unwrap_or_else(|e| {
+                    eprintln!("failed to write --holdout-games {}: {e}", path.display());
+                    std::process::exit(1);
+                });
+            }
             println!(
-                "RUST_HOLDOUT games={} ref_boards={} bouts={} sec={:.2} holdout_wr={:.1}% mean_dmg={:.2} top2_games={} top2_wr={:.1}% top2_dmg={:.2} mean_place={:.2}",
+                "RUST_HOLDOUT games={} ref_boards={} bouts={} sec={:.2} holdout_wr={:.1}% holdout_ci={:.1}-{:.1}% mean_dmg={:.2} top2_games={} top2_wr={:.1}% top2_ci={:.1}-{:.1}% top2_dmg={:.2} mean_place={:.2}",
                 s.games,
                 s.ref_boards,
                 s.bouts,
                 s.elapsed_secs,
                 s.holdout_wr * 100.0,
+                s.holdout_ci.0 * 100.0,
+                s.holdout_ci.1 * 100.0,
                 s.mean_dmg,
                 s.top2_games,
                 s.top2_wr * 100.0,
+                s.top2_ci.0 * 100.0,
+                s.top2_ci.1 * 100.0,
                 s.top2_dmg,
                 s.mean_place,
             );

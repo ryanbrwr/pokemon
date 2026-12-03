@@ -58,7 +58,7 @@ pub fn run_case_opts(fc: &FightCase, record_frames: bool) -> TraceOut {
 }
 
 /// Port of engine.ts:simulateFight, used for historical placement-model observations.
-pub(crate) fn value_fight(fc: &FightCase, player_is_red: bool) -> TraceOut {
+pub fn value_fight(fc: &FightCase, player_is_red: bool) -> TraceOut {
     value_fight_with_life(fc,player_is_red,None)
 }
 

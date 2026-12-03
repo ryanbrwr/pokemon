@@ -2,7 +2,7 @@
 //! - full-match/benchmark/public-elite-boards.json
 //! - full-match/benchmark/ladder-meta.json
 //! - full-match/benchmark/elite-coach-lineups.json
-//! Strictly never reads recorded-ranked-winners-256.json or holdout-public-elite-2026-11-23.json.
+//! Elite boards go through holdout_guard, so a board that duplicates either holdout never enters the prior.
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::Path;
@@ -16,6 +16,79 @@ pub struct HumanMetaPrior {
 }
 
 static PRIOR: OnceLock<HumanMetaPrior> = OnceLock::new();
+
+/// How often elite players put each completed item on each evolution family, from [`prior_boards`].
+pub struct RecipePrior {
+    by_family: HashMap<String, HashMap<String, f32>>,
+    family_totals: HashMap<String, f32>,
+    global: HashMap<String, f32>,
+    global_total: f32,
+}
+
+fn family_of(name: &str) -> String {
+    crate::game::data::game_data()
+        .pokemons
+        .get(name)
+        .and_then(|d| d.family.clone())
+        .unwrap_or_else(|| name.to_string())
+}
+
+impl RecipePrior {
+    fn load() -> Self {
+        let components: Vec<&str> = crate::enums::ITEM_COMPONENTS.iter().map(|i| i.as_str()).collect();
+        let mut prior = RecipePrior { by_family: HashMap::new(), family_totals: HashMap::new(), global: HashMap::new(), global_total: 0.0 };
+        for b in prior_boards() {
+            for u in b["units"].as_array().into_iter().flatten() {
+                let Some(name) = u["name"].as_str() else { continue };
+                let fam = family_of(&name.to_ascii_uppercase());
+                for it in u["items"].as_array().into_iter().flatten().filter_map(|i| i.as_str()) {
+                    let it = it.to_ascii_uppercase();
+                    if components.contains(&it.as_str()) {
+                        continue;
+                    }
+                    *prior.by_family.entry(fam.clone()).or_default().entry(it.clone()).or_insert(0.0) += 1.0;
+                    *prior.family_totals.entry(fam.clone()).or_insert(0.0) += 1.0;
+                    *prior.global.entry(it).or_insert(0.0) += 1.0;
+                    prior.global_total += 1.0;
+                }
+            }
+        }
+        prior
+    }
+
+    /// Share of this family's elite items that are `item`, plus a small global-popularity term for families the
+    /// elite data rarely shows. Ranges roughly 0..1.
+    pub fn fit(&self, unit: &str, item: &str) -> f32 {
+        let fam = family_of(unit);
+        let total = self.family_totals.get(&fam).copied().unwrap_or(0.0);
+        let own = self.by_family.get(&fam).and_then(|m| m.get(item)).copied().unwrap_or(0.0);
+        let global = self.global.get(item).copied().unwrap_or(0.0) / self.global_total.max(1.0);
+        let shrink = total / (total + 8.0);
+        shrink * own / total.max(1.0) + (1.0 - shrink) * global * 4.0 + 0.25 * global
+    }
+}
+
+pub fn recipe_prior() -> &'static RecipePrior {
+    static RECIPES: OnceLock<RecipePrior> = OnceLock::new();
+    RECIPES.get_or_init(RecipePrior::load)
+}
+
+/// Non-holdout elite boards behind every human-meta prior, with holdout duplicates removed by content.
+pub fn prior_boards() -> &'static [Value] {
+    static BOARDS: OnceLock<Vec<Value>> = OnceLock::new();
+    BOARDS.get_or_init(|| {
+        let mut rows = Vec::new();
+        for fname in ["public-elite-boards.json", "elite-coach-lineups.json"] {
+            let Some(text) = find_bench_file(fname).and_then(|p| std::fs::read_to_string(p).ok()) else {
+                continue;
+            };
+            if let Ok(Value::Array(boards)) = serde_json::from_str::<Value>(&text) {
+                rows.extend(boards);
+            }
+        }
+        crate::worker::holdout_guard::strip_holdout(rows)
+    })
+}
 
 pub fn human_meta_prior() -> &'static HumanMetaPrior {
     PRIOR.get_or_init(HumanMetaPrior::load_default)
@@ -76,49 +149,38 @@ impl HumanMetaPrior {
             }
         }
 
-        // 2. Load public-elite-boards.json + elite-coach-lineups.json (non-holdout 1450-1530 Elo boards)
-        for fname in ["public-elite-boards.json", "elite-coach-lineups.json"] {
-            let Some(path) = find_bench_file(fname) else {
+        // 2. Elite boards from public-elite-boards.json + elite-coach-lineups.json, holdout duplicates removed
+        for b in prior_boards() {
+            let place = b.get("place").and_then(|v| v.as_f64()).unwrap_or(4.0) as f32;
+            let bw = if place <= 1.5 { 1.5 } else if place <= 2.5 { 1.2 } else { 0.8 };
+            let Some(units) = b.get("units").and_then(|v| v.as_array()) else {
                 continue;
             };
-            let Ok(text) = std::fs::read_to_string(&path) else {
-                continue;
-            };
-            let Ok(Value::Array(boards)) = serde_json::from_str::<Value>(&text) else {
-                continue;
-            };
-            for b in boards {
-                let place = b.get("place").and_then(|v| v.as_f64()).unwrap_or(4.0) as f32;
-                let bw = if place <= 1.5 { 1.5 } else if place <= 2.5 { 1.2 } else { 0.8 };
-                let Some(units) = b.get("units").and_then(|v| v.as_array()) else {
+            total_boards += bw;
+            let mut names: Vec<String> = Vec::with_capacity(units.len());
+            for u in units {
+                let Some(n) = u.get("name").and_then(|v| v.as_str()) else {
                     continue;
                 };
-                total_boards += bw;
-                let mut names: Vec<String> = Vec::with_capacity(units.len());
-                for u in units {
-                    let Some(n) = u.get("name").and_then(|v| v.as_str()) else {
-                        continue;
-                    };
-                    let uname = n.to_ascii_uppercase();
-                    *unit_elite_counts.entry(uname.clone()).or_insert(0.0) += bw;
-                    if let Some(items) = u.get("items").and_then(|v| v.as_array()) {
-                        for it_v in items {
-                            if let Some(it) = it_v.as_str() {
-                                let k = (uname.clone(), it.to_ascii_uppercase());
-                                let e = bis_scores.entry(k).or_insert(0.0);
-                                *e = (*e + 0.12 * bw).min(1.0);
-                            }
+                let uname = n.to_ascii_uppercase();
+                *unit_elite_counts.entry(uname.clone()).or_insert(0.0) += bw;
+                if let Some(items) = u.get("items").and_then(|v| v.as_array()) {
+                    for it_v in items {
+                        if let Some(it) = it_v.as_str() {
+                            let k = (uname.clone(), it.to_ascii_uppercase());
+                            let e = bis_scores.entry(k).or_insert(0.0);
+                            *e = (*e + 0.12 * bw).min(1.0);
                         }
                     }
-                    names.push(uname);
                 }
-                names.sort();
-                names.dedup();
-                for i in 0..names.len() {
-                    for j in (i + 1)..names.len() {
-                        let k = (names[i].clone(), names[j].clone());
-                        *pair_counts.entry(k).or_insert(0.0) += bw;
-                    }
+                names.push(uname);
+            }
+            names.sort();
+            names.dedup();
+            for i in 0..names.len() {
+                for j in (i + 1)..names.len() {
+                    let k = (names[i].clone(), names[j].clone());
+                    *pair_counts.entry(k).or_insert(0.0) += bw;
                 }
             }
         }
@@ -178,7 +240,7 @@ pub fn public_elite_sample_boards() -> &'static [crate::models::player::Side] {
         let Some(path) = find_bench_file("public-elite-boards.json") else {
             return Vec::new();
         };
-        let Ok(all) = crate::worker::batch_env::load_elite_boards(&path, 2) else {
+        let Ok(all) = crate::worker::batch_env::load_training_boards(&path, 2) else {
             return Vec::new();
         };
         if all.len() <= 16 {

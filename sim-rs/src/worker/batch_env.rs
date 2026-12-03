@@ -360,6 +360,7 @@ impl EnvSlot {
                     && self.g.state.players[self.seat].alive
                 {
                     if self.macro_only && !self.neural_lineup {
+                        crate::policy::spend_down(&mut self.g, self.seat);
                         let should_deploy = if self.macro_fielding {
                             let s = self.seat.min(7);
                             let cur_stage = self.g.state.stage_level as i32;
@@ -572,6 +573,13 @@ impl EnvSlot {
             } else {
                 actions.retain(|a| !matches!(a, Action::Move { .. } | Action::Switch { .. } | Action::Lock));
             }
+        }
+        if crate::policy::item_planner_enabled() && self.macro_only && !self.neural_lineup && self.g.state.phase == GamePhaseState::PICK {
+            actions.retain(|a| match a {
+                Action::Equip { item, .. } => !crate::enums::ITEM_COMPONENTS.contains(item),
+                Action::Combine { .. } => false,
+                _ => true,
+            });
         }
         if !self.record_teacher && self.g.state.phase == GamePhaseState::PICK {
             let s = self.seat.min(7);
@@ -2530,11 +2538,64 @@ pub struct HoldoutSummary {
     pub top2_dmg: f64,
     pub mean_place: f64,
     pub elapsed_secs: f64,
+    /// 95% bootstrap interval for `top2_wr`, resampling whole games (bouts against one board are not independent).
+    pub top2_ci: (f64, f64),
+    pub holdout_ci: (f64, f64),
+    pub per_game: Vec<HoldoutGame>,
 }
 
-pub fn load_elite_boards(path: &std::path::Path, max_place: u64) -> Result<Vec<crate::models::player::Side>, String> {
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct HoldoutGame {
+    pub seed: i64,
+    pub seat: usize,
+    pub place: i32,
+    pub stage: i32,
+    pub wins: f64,
+    pub dmg: f64,
+    pub bouts: usize,
+}
+
+/// Percentile bootstrap over games of sum(wins)/sum(bouts), restricted to games passing `keep`.
+pub fn clustered_ci(games: &[HoldoutGame], keep: impl Fn(&HoldoutGame) -> bool, draws: usize) -> (f64, f64) {
+    let sel: Vec<&HoldoutGame> = games.iter().filter(|g| keep(g)).collect();
+    if sel.is_empty() {
+        return (0.0, 0.0);
+    }
+    let mut rng = 0x9E37_79B9_7F4A_7C15u64;
+    let mut stats: Vec<f64> = (0..draws)
+        .map(|_| {
+            let (mut w, mut n) = (0.0, 0usize);
+            for _ in 0..sel.len() {
+                rng ^= rng << 13;
+                rng ^= rng >> 7;
+                rng ^= rng << 17;
+                let g = sel[(rng % sel.len() as u64) as usize];
+                w += g.wins;
+                n += g.bouts;
+            }
+            w / n.max(1) as f64
+        })
+        .collect();
+    stats.sort_by(|a, b| a.total_cmp(b));
+    (stats[draws * 25 / 1000], stats[draws * 975 / 1000])
+}
+
+fn read_board_rows(path: &std::path::Path) -> Result<Vec<serde_json::Value>, String> {
     let raw = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-    let rows: Vec<serde_json::Value> = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+    serde_json::from_slice(&raw).map_err(|e| e.to_string())
+}
+
+/// Reference boards for evaluation, loaded as-is. Never use this for training inputs or priors.
+pub fn load_elite_boards(path: &std::path::Path, max_place: u64) -> Result<Vec<crate::models::player::Side>, String> {
+    sides_from_rows(read_board_rows(path)?, path, max_place)
+}
+
+/// Boards for training inputs and priors, with every holdout board removed by content.
+pub fn load_training_boards(path: &std::path::Path, max_place: u64) -> Result<Vec<crate::models::player::Side>, String> {
+    sides_from_rows(crate::worker::holdout_guard::strip_holdout(read_board_rows(path)?), path, max_place)
+}
+
+fn sides_from_rows(rows: Vec<serde_json::Value>, path: &std::path::Path, max_place: u64) -> Result<Vec<crate::models::player::Side>, String> {
     let mut boards = Vec::new();
     for (i, row) in rows.iter().enumerate() {
         if max_place > 0 {
@@ -2890,12 +2951,12 @@ pub fn eval_holdout_boards(
         handles.push(
             thread::Builder::new()
                 .name(format!("pac-holdout-{tid}"))
-                .spawn(move || -> Result<(Vec<i32>, f64, f64, usize, usize, f64, f64, usize), String> {
+                .spawn(move || -> Result<(Vec<HoldoutGame>, f64, f64, usize, usize, f64, f64, usize), String> {
                     let record_teacher = net.is_none();
                     let mut slot = EnvSlot::new(opp, false, record_teacher, false);
                     let mut scratch = NetScratch::new(d_model);
                     let mut hidden = vec![0.0f32; d_model];
-                    let mut places = Vec::new();
+                    let mut places: Vec<HoldoutGame> = Vec::new();
                     let mut wr_sum = 0.0f64;
                     let mut dmg_sum = 0.0f64;
                     let mut bouts = 0usize;
@@ -2947,7 +3008,7 @@ pub fn eval_holdout_boards(
                             out = slot.step(act as i32, steer[0], steer[1])?;
                         }
                         let place = out.placement.clamp(1, 8);
-                        places.push(place);
+                        let mut game = HoldoutGame { seed, seat, place, stage: out.stage, wins: 0.0, dmg: 0.0, bouts: 0 };
                         let is_top2 = place <= 2;
                         if is_top2 {
                             top2_games += 1;
@@ -2969,6 +3030,23 @@ pub fn eval_holdout_boards(
                                 "AUDIT place={} stage={} level={:.0} units={} eq_items={} bag_items={} c3={} c2={} avg_stars={:.2} stars3={}",
                                 place, out.stage, lvl, n_u, eq_items, bag_items, c3, c2, avg_stars, s3
                             );
+                        }
+                        if let Ok(path) = std::env::var("PAC_DUMP_BOARDS") {
+                            use std::io::Write;
+                            let p = &slot.g.world.players[seat];
+                            let units: Vec<serde_json::Value> = hero_side.units.iter().map(|u| serde_json::json!({
+                                "id": u.id, "name": u.name, "items": u.items, "x": u.x, "y": u.y,
+                                "stars": u.stars, "types": u.types, "skill": u.skill, "passive": u.passive,
+                                "stats": u.stats, "values": u.values,
+                            })).collect();
+                            let row = serde_json::json!({
+                                "seed": seed, "seat": seat, "place": place, "stage": out.stage,
+                                "level": hero_side.level, "gold": p.money, "life": p.life,
+                                "bag": hero_side.items, "bonuses": hero_side.bonuses, "units": units,
+                            });
+                            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                                let _ = f.write_all(format!("{}\n", row).as_bytes());
+                            }
                         }
                         let stage = (out.stage.max(20) as f64).min(36.0);
                         for k in 0..n_bouts_each {
@@ -2998,6 +3076,9 @@ pub fn eval_holdout_boards(
                                 wr_sum += w;
                                 dmg_sum += d;
                                 bouts += 1;
+                                game.wins += w;
+                                game.dmg += d;
+                                game.bouts += 1;
                                 if is_top2 {
                                     top2_wr_sum += w;
                                     top2_dmg_sum += d;
@@ -3005,6 +3086,7 @@ pub fn eval_holdout_boards(
                                 }
                             }
                         }
+                        places.push(game);
                     }
                     Ok((places, wr_sum, dmg_sum, bouts, top2_games, top2_wr_sum, top2_dmg_sum, top2_bouts))
                 })
@@ -3034,6 +3116,7 @@ pub fn eval_holdout_boards(
     let nb = total_bouts.max(1) as f64;
     let nt2 = total_top2_bouts.max(1) as f64;
     let np = all_places.len().max(1) as f64;
+    all_places.sort_by_key(|g| g.seed);
     Ok(HoldoutSummary {
         games: all_places.len(),
         ref_boards: n_ref,
@@ -3043,8 +3126,11 @@ pub fn eval_holdout_boards(
         top2_games: total_top2_games,
         top2_wr: if total_top2_bouts > 0 { total_top2_wr / nt2 } else { 0.0 },
         top2_dmg: if total_top2_bouts > 0 { total_top2_dmg / nt2 } else { 0.0 },
-        mean_place: all_places.iter().map(|&p| p as f64).sum::<f64>() / np,
+        mean_place: all_places.iter().map(|g| g.place as f64).sum::<f64>() / np,
         elapsed_secs: t0.elapsed().as_secs_f64(),
+        top2_ci: clustered_ci(&all_places, |g| g.place <= 2, 2000),
+        holdout_ci: clustered_ci(&all_places, |_| true, 2000),
+        per_game: all_places,
     })
 }
 
