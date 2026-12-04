@@ -3,7 +3,9 @@
 //! At a searched decision the process forks once per (candidate, rollout). Each child plays the candidate, then
 //! continues the game with the same policy and reports `score place board_wr` through a pipe; the parent plays
 //! the candidate with the best mean score. `PAC_DSEARCH=expert` reseeds the world and sampler RNG in every child
-//! (fresh futures, common across candidates), so the search never sees the real seed's future. `PAC_DSEARCH=oracle`
+//! (fresh futures, common across candidates), so the search never sees the real seed's future.
+//! `PAC_DSEARCH_AGG=vote` (with `expert`) aggregates by PIMC vote: each fresh future is a hindsight oracle over the
+//! candidates and the most-picked candidate wins, instead of the paired z-test on mean scores. `PAC_DSEARCH=oracle`
 //! keeps the real RNG, so each child sees exactly the future the real game will have (hindsight, one rollout).
 //! Rollouts are scored against non-holdout elite boards only (`load_training_boards`). Forking needs a
 //! single-threaded process, so run with `--threads 1` and shard games with `PAC_HOLDOUT_OFFSET`.
@@ -25,6 +27,7 @@ pub struct SearchCfg {
     pub board_weight: f64,
     pub margin: f64,
     pub z: f64,
+    pub vote: bool,
     pub timeout: u32,
     pub per_stage: usize,
     pub max_decisions: usize,
@@ -78,6 +81,7 @@ impl SearchCfg {
             bouts: env("PAC_DSEARCH_BOUTS", 4),
             board_weight: env("PAC_DSEARCH_W", 1.0),
             margin: env("PAC_DSEARCH_MARGIN", 0.0),
+            vote: std::env::var("PAC_DSEARCH_AGG").as_deref() == Ok("vote"),
             z: env("PAC_DSEARCH_Z", if oracle { 0.0 } else { 1.0 }),
             timeout: env("PAC_DSEARCH_TIMEOUT", 300),
             per_stage: env("PAC_DSEARCH_PER_STAGE", usize::MAX),
@@ -155,6 +159,23 @@ impl SearchCfg {
         let mean = d.iter().sum::<f64>() / n;
         let se = if d.len() > 1 { (d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0) / n).sqrt() } else { 0.0 };
         mean > self.margin && mean > self.z * se
+    }
+
+    /// PIMC vote: each sampled future is a hindsight oracle that picks its best candidate (the sampled action on a
+    /// tie); the candidate picked by the most futures wins, and the sampled action keeps any tied plurality.
+    pub fn vote_winner(&self, per_rollout: &[Vec<Option<f64>>], sampled: usize) -> usize {
+        let mut votes = vec![0usize; per_rollout.len()];
+        for j in 0..self.n {
+            let vals: Vec<Option<f64>> = per_rollout.iter().map(|r| r.get(j).copied().flatten()).collect();
+            if vals.iter().any(Option::is_none) {
+                continue;
+            }
+            let best = vals.iter().flatten().cloned().fold(f64::NEG_INFINITY, f64::max);
+            let pick = if vals[sampled] == Some(best) { sampled } else { vals.iter().position(|v| *v == Some(best)).unwrap() };
+            votes[pick] += 1;
+        }
+        let top = votes.iter().copied().max().unwrap_or(0);
+        if votes[sampled] == top { sampled } else { votes.iter().position(|&v| v == top).unwrap() }
     }
 
     pub fn log_decision(&self, row: serde_json::Value) {
