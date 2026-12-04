@@ -91,6 +91,33 @@ impl SearchCfg {
         }))
     }
 
+    /// Rollout scoring for macro-plan search (`PAC_MPLAN=search`): fresh futures, the same score and paired test.
+    pub fn for_macro() -> Result<SearchCfg, String> {
+        let elite_path =
+            std::env::var("PAC_DSEARCH_ELITE").unwrap_or_else(|_| "full-match/benchmark/public-elite-boards.json".into());
+        let elite = super::batch_env::load_training_boards(std::path::Path::new(&elite_path), 4)?;
+        Ok(SearchCfg {
+            oracle: false,
+            lo: 0,
+            hi: 0,
+            k: 0,
+            n: env("PAC_MPLAN_N", 8),
+            pmax: 0.0,
+            pmin: 0.0,
+            kinds: vec![],
+            bouts: env("PAC_DSEARCH_BOUTS", 4),
+            board_weight: env("PAC_DSEARCH_W", 1.0),
+            margin: env("PAC_DSEARCH_MARGIN", 0.0),
+            vote: false,
+            z: env("PAC_MPLAN_Z", 1.0),
+            timeout: env("PAC_DSEARCH_TIMEOUT", 300),
+            per_stage: 0,
+            max_decisions: 0,
+            log: std::env::var("PAC_DSEARCH_LOG").ok(),
+            elite: Arc::new(elite),
+        })
+    }
+
     /// Top-K actions by policy probability (always including the sampled one) when the decision is worth searching.
     pub fn candidates(&self, stage: i32, logp: &[f32], kinds: &[i32], sampled: usize) -> Option<Vec<(usize, f32)>> {
         if stage < self.lo || stage > self.hi || logp.len() < 2 {

@@ -92,6 +92,7 @@ pub use spending::{SpendingBook, SpendingIntent, SpendingState, spend_down, spen
 mod archetype;
 pub mod archetype_commit;
 pub mod route;
+pub mod mplan;
 mod late_combat;
 mod market;
 mod progression;
