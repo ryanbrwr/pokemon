@@ -220,6 +220,7 @@ struct EnvSlot {
     macro_fielding: bool,
     neural_lineup: bool,
     user_fielded_stage: [i32; 8],
+    mplan: u8,
 }
 
 impl EnvSlot {
@@ -278,6 +279,7 @@ impl EnvSlot {
             macro_fielding: matches!(std::env::var("PAC_MACRO_ONLY").as_deref(), Ok("2") | Ok("3")),
             neural_lineup: std::env::var("PAC_MACRO_ONLY").as_deref() == Ok("3"),
             user_fielded_stage: [-1; 8],
+            mplan: 0,
         }
     }
 
@@ -319,6 +321,7 @@ impl EnvSlot {
             self.user_fielded_stage[s] = -1;
         }
         self.finished = false;
+        self.mplan = 0;
         self.last_placement = 0;
         self.all_placements = [0; 8];
         self.advance_to_decision()?;
@@ -365,6 +368,7 @@ impl EnvSlot {
                             crate::policy::archetype_commit::shop_toward(&mut self.g, self.seat, a);
                         }
                         crate::policy::spend_down(&mut self.g, self.seat);
+                        crate::policy::mplan::apply(&mut self.g, self.seat, self.mplan);
                         let should_deploy = if self.macro_fielding {
                             let s = self.seat.min(7);
                             let cur_stage = self.g.state.stage_level as i32;
@@ -2983,6 +2987,28 @@ pub fn eval_holdout_boards(
         return Err("PAC_DSEARCH forks rollouts and needs --threads 1; shard games with PAC_HOLDOUT_OFFSET".into());
     }
     let offset: usize = std::env::var("PAC_HOLDOUT_OFFSET").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let mplan_mode = std::env::var("PAC_MPLAN").ok().filter(|v| !v.is_empty());
+    let mplan_fixed: Option<u8> = match mplan_mode.as_deref() {
+        None | Some("search") => None,
+        Some(name) => Some(crate::policy::mplan::parse_set(name)?[0]),
+    };
+    let mplan_search = if mplan_mode.as_deref() == Some("search") {
+        if dsearch.is_some() || n_threads > 1 {
+            return Err("PAC_MPLAN=search forks rollouts: needs --threads 1 and no PAC_DSEARCH".into());
+        }
+        let at: Vec<i32> = std::env::var("PAC_MPLAN_AT")
+            .unwrap_or_else(|_| "5,11,17".into())
+            .split(',')
+            .map(|x| x.trim().parse().map_err(|_| format!("bad PAC_MPLAN_AT {x}")))
+            .collect::<Result<_, String>>()?;
+        let set = crate::policy::mplan::parse_set(
+            &std::env::var("PAC_MPLAN_SET").unwrap_or_else(|_| "default,econ50,fast8,reroll6,roll17,tempo".into()),
+        )?;
+        Some(Arc::new((crate::worker::decision_search::SearchCfg::for_macro()?, at, set)))
+    } else {
+        None
+    };
+    let mplan_from: i32 = std::env::var("PAC_MPLAN_FROM").ok().and_then(|v| v.parse().ok()).unwrap_or(5);
 
     let mut handles = Vec::with_capacity(n_threads);
     for tid in 0..n_threads {
@@ -2990,6 +3016,7 @@ pub fn eval_holdout_boards(
         let opp = opponent.clone();
         let opp_net = opp_net.clone();
         let dsearch = dsearch.clone();
+        let mplan_search = mplan_search.clone();
         let ref_boards = Arc::clone(&ref_boards);
         let next_game = Arc::clone(&next_game);
         handles.push(
@@ -3021,6 +3048,7 @@ pub fn eval_holdout_boards(
                         let g_idx = g_idx + offset;
                         let mut decision_no = 0usize;
                         let mut stage_searches = (0i32, 0usize);
+                        let mut commits_done = 0usize;
                         hidden.fill(0.0);
                         for h in &mut opp_hiddens {
                             h.fill(0.0);
@@ -3052,7 +3080,76 @@ pub fn eval_holdout_boards(
                                 let (a, _) = sample_action(&opp_scratch.joint_log_probs, n_act, greedy, opp_temperature, &mut rng);
                                 (a, net_out.steer)
                             } else if let Some(ref n) = net {
+                                if let (Some(id), true) = (mplan_fixed, out.stage >= mplan_from) {
+                                    slot.mplan = id;
+                                }
+                                if let (None, Some(ms)) = (child_fd, mplan_search.as_ref()) {
+                                    use crate::worker::decision_search::{Fork, fork, mix};
+                                    let (cfg, at, set) = &**ms;
+                                    if commits_done < at.len() && out.stage >= at[commits_done] {
+                                        while commits_done < at.len() && out.stage >= at[commits_done] {
+                                            commits_done += 1;
+                                        }
+                                        let mut per_plan: Vec<Vec<Option<f64>>> = Vec::with_capacity(set.len());
+                                        let mut stats = Vec::with_capacity(set.len());
+                                        'plan: for &pid in set.iter() {
+                                            let mut vals = Vec::with_capacity(cfg.n);
+                                            for j in 0..cfg.n {
+                                                match fork(cfg.timeout)? {
+                                                    Fork::Child(fd) => {
+                                                        child_fd = Some((fd, j));
+                                                        slot.mplan = pid;
+                                                        let fresh = mix(seed as u64, 1000 + commits_done as u64, j as u64);
+                                                        slot.g.world.rng.reseed((fresh & 0x7fff_ffff) as i32);
+                                                        rng = fresh | 1;
+                                                        break 'plan;
+                                                    }
+                                                    Fork::Parent(Some(v)) => vals.push((j, v)),
+                                                    Fork::Parent(None) => {}
+                                                }
+                                            }
+                                            let mut row = vec![None; cfg.n];
+                                            for &(j, v) in &vals {
+                                                row[j] = Some(v.0);
+                                            }
+                                            per_plan.push(row);
+                                            let k = vals.len().max(1) as f64;
+                                            stats.push((
+                                                if vals.is_empty() { f64::NEG_INFINITY } else { vals.iter().map(|v| v.1.0).sum::<f64>() / k },
+                                                vals.iter().map(|v| v.1.1).sum::<f64>() / k,
+                                                vals.iter().map(|v| v.1.2).sum::<f64>() / k,
+                                                vals.len(),
+                                            ));
+                                        }
+                                        if child_fd.is_none() {
+                                            let inc = set.iter().position(|&p| p == slot.mplan).unwrap_or(0);
+                                            let best = (0..set.len()).fold(inc, |b, i| if stats[i].0 > stats[b].0 { i } else { b });
+                                            let before = slot.mplan;
+                                            if best != inc && cfg.accepts(&per_plan[inc], &per_plan[best]) {
+                                                slot.mplan = set[best];
+                                            }
+                                            let name = |p: u8| crate::policy::mplan::PLANS[p as usize].name;
+                                            cfg.log_decision(serde_json::json!({
+                                                "seed": seed, "stage": out.stage, "commit": commits_done,
+                                                "incumbent": name(before), "chosen": name(slot.mplan),
+                                                "plans": set.iter().zip(&stats).map(|(&p, &(m, pl, wr, n))| serde_json::json!({
+                                                    "plan": name(p), "mean": m, "place": pl, "wr": wr, "n": n,
+                                                })).collect::<Vec<_>>(),
+                                            }));
+                                        }
+                                    }
+                                }
                                 let net_out = n.forward(&out, &mut hidden, stateless, mask_move, &mut scratch);
+                                if slot.mplan > 0 {
+                                    let blocked: Vec<bool> = (0..n_act)
+                                        .map(|i| crate::policy::mplan::blocks(&slot.g, seat, slot.mplan, out.action_kind[i]))
+                                        .collect();
+                                    if blocked.iter().any(|b| !b) {
+                                        for i in (0..n_act).filter(|&i| blocked[i]) {
+                                            scratch.joint_log_probs[i] = f32::NEG_INFINITY;
+                                        }
+                                    }
+                                }
                                 let (mut a, _) = sample_action(&scratch.joint_log_probs, n_act, greedy, temperature, &mut rng);
                                 if rerank_k > 1 {
                                     a = rerank_equip_switch_action(&slot, seat, &scratch.joint_log_probs, n_act, a, rerank_k);
@@ -3129,6 +3226,10 @@ pub fn eval_holdout_boards(
                             let (score, wr) = cfg.score(&capture_side(&slot.g, seat), place, out.stage, seed, j);
                             crate::worker::decision_search::report(fd, score, place, wr);
                         }
+                        if let (Some((fd, j)), Some(ms)) = (child_fd, mplan_search.as_ref()) {
+                            let (score, wr) = ms.0.score(&capture_side(&slot.g, seat), place, out.stage, seed, j);
+                            crate::worker::decision_search::report(fd, score, place, wr);
+                        }
                         let mut game = HoldoutGame { seed, seat, place, stage: out.stage, wins: 0.0, dmg: 0.0, bouts: 0 };
                         let is_top2 = place <= 2;
                         if is_top2 {
@@ -3165,6 +3266,7 @@ pub fn eval_holdout_boards(
                                 "level": hero_side.level, "gold": p.money, "life": p.life,
                                 "bag": hero_side.items, "bonuses": hero_side.bonuses, "units": units,
                                 "archetype": slot.g.state.players[seat].archetype,
+                                "mplan": crate::policy::mplan::PLANS[slot.mplan as usize].name,
                                 "coverage": slot.g.state.players[seat].archetype.map(|a| crate::policy::archetype_commit::coverage(&slot.g, seat, a)),
                             });
                             if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
