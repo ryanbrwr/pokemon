@@ -14,7 +14,6 @@ impl AbilityStrategy for DisarmingVoiceStrategy {
     // port of disarming-voice.ts:DisarmingVoiceStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
-        let Some(target) = target else { return };
         let radius = by_stars(&[1.0, 2.0, 3.0, 4.0], sim[pokemon].stars, 4.0);
         let cells = sim.board.get_cells_in_radius(sim[pokemon].position_x, sim[pokemon].position_y, radius, false);
         let charm_duration = by_stars(&[1000.0, 1000.0, 1000.0, 2000.0], sim[pokemon].stars, 2000.0);

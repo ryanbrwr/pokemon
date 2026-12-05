@@ -19,7 +19,7 @@ impl AbilityStrategy for GrassySurgeStrategy {
         for y in 0..sim.board.rows {
             for x in 0..sim.board.columns {
                 if let Some(ally) = sim.board.get_entity_on_cell(x, y) {
-                    if ally != pokemon && sim[pokemon].team == sim[ally].team && sim[ally].types.has(Synergy::GRASS) {
+                    if ally != pokemon && sim[pokemon].team == sim[ally].team && ally.has_synergy(sim, Synergy::GRASS) {
                         ally.add_attack(sim, buff, pokemon, 1.0, crit, false);
                     }
                 }

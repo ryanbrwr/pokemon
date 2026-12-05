@@ -24,18 +24,23 @@ impl AbilityStrategy for EggBombStrategy {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
         let damage = by_stars(&[25.0, 50.0, 100.0, 200.0], sim[pokemon].stars, 200.0);
-        let tteam = sim[target].team;
-        let list: Vec<Eid> = sim.board.get_adjacent_cells(sim[target].position_x, sim[target].position_y, true).into_iter().filter_map(|c| c.value).filter(|v| sim[*v].team == tteam).collect();
-        for v in list {
-            let kill = v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-            if kill.death && !pokemon.is_ghost_opponent(sim) && pokemon.player(sim).is_some() && sim.chance(0.25, Some(pokemon)) {
-                let player = pokemon.player(sim).unwrap();
-                if let Some(egg) = crate::models::player::give_random_egg(sim, player, false) {
-                    sim.pokemons[egg.0 as usize].stacks = crate::models::player::get_hatch_time(sim, player, egg) - 1.0;
+        sim.commands.push(SimulationCommand::delayed(
+            move |sim| {
+                let tteam = sim[target].team;
+                let list: Vec<Eid> = sim.board.get_adjacent_cells(sim[target].position_x, sim[target].position_y, true).into_iter().filter_map(|c| c.value).filter(|v| sim[*v].team == tteam).collect();
+                for v in list {
+                    let kill = v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+                    if kill.death && !pokemon.is_ghost_opponent(sim) && pokemon.player(sim).is_some() && sim.chance(0.25, Some(pokemon)) {
+                        let player = pokemon.player(sim).unwrap();
+                        if let Some(egg) = crate::models::player::give_random_egg(sim, player, false) {
+                            sim.pokemons[egg.0 as usize].stacks = crate::models::player::get_hatch_time(sim, player, egg) - 1.0;
+                        }
+                    }
+                    status::trigger_armor_reduction(sim, v, 4000.0);
                 }
-            }
-            status::trigger_armor_reduction(sim, v, 4000.0);
-        }
+            },
+            800.0,
+        ));
     }
 }
 

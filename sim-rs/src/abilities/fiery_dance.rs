@@ -20,7 +20,18 @@ impl AbilityStrategy for FieryDanceStrategy {
         let Some(target) = target else { return };
         let damage = by_stars(&[25.0, 50.0, 100.0, 200.0], sim[pokemon].stars, 200.0);
         pokemon.add_ability_power(sim, 30.0, pokemon, 0.0, false, false);
-        target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+        let cfg = &crate::data::data().config["abilities"]["AbilityConfigs"]["FIERY_DANCE"];
+        let charge_duration = cfg["chargeDuration"].as_f64().unwrap_or(f64::NAN);
+        let flight_duration = cfg["flightDuration"].as_f64().unwrap_or(f64::NAN);
+        sim.commands.push(SimulationCommand::delayed(
+            move |sim| {
+                if sim[target].hp <= 0.0 {
+                    return;
+                }
+                target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+            },
+            charge_duration + flight_duration,
+        ));
     }
 }
 
