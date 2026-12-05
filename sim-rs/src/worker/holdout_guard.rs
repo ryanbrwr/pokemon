@@ -1,6 +1,8 @@
 //! Keeps the frozen holdouts out of every training input and prior.
 //!
-//! `recorded-ranked-winners-256.json` and `holdout-public-elite-2026-11-23.json` are compiled into the binary, so
+//! `recorded-ranked-winners-256.json`, `holdout-public-elite-2026-11-23.json` and the leaderboard holdout
+//! `holdout-leaderboard-2026-11-26.json` (1,000 ranked boards, every placement, Elo ≥ 1200, played after every
+//! older fixture; built by full-match/build-leaderboard-datasets.py) are compiled into the binary, so
 //! the guard holds wherever the worker runs. Any board whose content (unit names plus item multiset) matches a
 //! holdout board is dropped before it reaches human_meta, elite search or the elite-board reward bonus. Public
 //! records carry no lobby id, so content is the only reliable identity.
@@ -8,9 +10,10 @@ use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-const HOLDOUTS: [&str; 2] = [
+const HOLDOUTS: [&str; 3] = [
     include_str!("../../../full-match/benchmark/recorded-ranked-winners-256.json"),
     include_str!("../../../full-match/benchmark/holdout-public-elite-2026-11-23.json"),
+    include_str!("../../../full-match/benchmark/holdout-leaderboard-2026-11-26.json"),
 ];
 
 pub type BoardKey = Vec<(String, Vec<String>)>;
@@ -63,7 +66,12 @@ mod tests {
 
     #[test]
     fn every_holdout_board_is_caught() {
-        for name in ["recorded-ranked-winners-256.json", "holdout-public-elite-2026-11-23.json"] {
+        for name in [
+            "recorded-ranked-winners-256.json",
+            "holdout-public-elite-2026-11-23.json",
+            "holdout-leaderboard-2026-11-26.json",
+            "holdout-leaderboard-2026-11-26-top4.json",
+        ] {
             let rows = bench(name);
             assert!(!rows.is_empty());
             assert!(strip_holdout(rows).is_empty(), "{name} leaked through the guard");
@@ -84,6 +92,22 @@ mod tests {
     }
 
     #[test]
+    fn leaderboard_holdout_is_fresh_and_disjoint() {
+        let rows = bench("holdout-leaderboard-2026-11-26.json");
+        assert_eq!(rows.len(), 1000);
+        let older: Vec<Value> = ["recorded-ranked-winners-256.json", "holdout-public-elite-2026-11-23.json", "public-elite-boards.json"]
+            .iter()
+            .flat_map(|n| bench(n))
+            .collect();
+        let newest = older.iter().filter_map(|r| r["timeUtc"].as_str()).max().unwrap().to_string();
+        let older_keys: HashSet<BoardKey> = older.iter().filter_map(board_key).collect();
+        for r in &rows {
+            assert!(r["timeUtc"].as_str().unwrap() > newest.as_str(), "holdout board predates an older fixture");
+            assert!(!older_keys.contains(&board_key(r).unwrap()), "holdout board duplicates an older fixture");
+        }
+    }
+
+    #[test]
     fn training_loaders_never_return_holdout_boards() {
         let dir = format!("{}/../full-match/benchmark", env!("CARGO_MANIFEST_DIR"));
         let path = std::path::PathBuf::from(format!("{dir}/recorded-ranked-winners-256.json"));
@@ -92,7 +116,7 @@ mod tests {
         let boards = crate::worker::batch_env::load_training_boards(&path, 0).unwrap();
         let reference = crate::worker::batch_env::load_elite_boards(&path, 0).unwrap();
         assert_eq!(reference.len() - boards.len(), 56);
-        for name in ["recorded-ranked-winners-256.json", "holdout-public-elite-2026-11-23.json"] {
+        for name in ["recorded-ranked-winners-256.json", "holdout-public-elite-2026-11-23.json", "holdout-leaderboard-2026-11-26.json"] {
             for row in bench(name) {
                 assert!(!crate::worker::human_meta::prior_boards().iter().any(|b| board_key(b) == board_key(&row)));
             }
