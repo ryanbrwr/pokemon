@@ -11570,6 +11570,132 @@ pub fn tm_per_ability(k: Ability) -> Option<Item> {
 
 pub const TM_PER_ABILITY_KEYS: [Ability; 12] = [Ability::RAGE, Ability::RETURN, Ability::COUNTER, Ability::DISABLE, Ability::BULK_UP, Ability::CHARGE, Ability::REFLECT, Ability::PAYDAY, Ability::FOCUS_PUNCH, Ability::HYPER_BEAM, Ability::SUBSTITUTE, Ability::SKILL_SWAP];
 
+/// upstream `TeraShardsBySynergy` (`Item`)
+pub fn tera_shards_by_synergy(k: Synergy) -> Option<Item> {
+    match k {
+        Synergy::NORMAL => Some(Item::NORMAL_SHARD),
+        Synergy::FIRE => Some(Item::FIRE_SHARD),
+        Synergy::WATER => Some(Item::WATER_SHARD),
+        Synergy::GRASS => Some(Item::GRASS_SHARD),
+        Synergy::ELECTRIC => Some(Item::ELECTRIC_SHARD),
+        Synergy::ICE => Some(Item::ICE_SHARD),
+        Synergy::FIGHTING => Some(Item::FIGHTING_SHARD),
+        Synergy::POISON => Some(Item::POISON_SHARD),
+        Synergy::GROUND => Some(Item::GROUND_SHARD),
+        Synergy::FLYING => Some(Item::FLYING_SHARD),
+        Synergy::PSYCHIC => Some(Item::PSYCHIC_SHARD),
+        Synergy::BUG => Some(Item::BUG_SHARD),
+        Synergy::ROCK => Some(Item::ROCK_SHARD),
+        Synergy::GHOST => Some(Item::GHOST_SHARD),
+        Synergy::DRAGON => Some(Item::DRAGON_SHARD),
+        Synergy::DARK => Some(Item::DARK_SHARD),
+        Synergy::STEEL => Some(Item::STEEL_SHARD),
+        Synergy::FAIRY => Some(Item::FAIRY_SHARD),
+        Synergy::FIELD => Some(Item::FIELD_SHARD),
+        Synergy::MONSTER => Some(Item::MONSTER_SHARD),
+        Synergy::HUMAN => Some(Item::HUMAN_SHARD),
+        Synergy::AQUATIC => Some(Item::AQUATIC_SHARD),
+        Synergy::FLORA => Some(Item::FLORA_SHARD),
+        Synergy::WILD => Some(Item::WILD_SHARD),
+        Synergy::AMORPHOUS => Some(Item::AMORPHOUS_SHARD),
+        Synergy::ARTIFICIAL => Some(Item::ARTIFICIAL_SHARD),
+        Synergy::LIGHT => Some(Item::LIGHT_SHARD),
+        Synergy::GOURMET => Some(Item::GOURMET_SHARD),
+        Synergy::BABY => Some(Item::BABY_SHARD),
+        Synergy::FOSSIL => Some(Item::FOSSIL_SHARD),
+        Synergy::SOUND => Some(Item::SOUND_SHARD),
+        Synergy::STELLAR => Some(Item::STELLAR_SHARD),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const TERA_SHARDS_BY_SYNERGY_KEYS: [Synergy; 32] = [Synergy::NORMAL, Synergy::FIRE, Synergy::WATER, Synergy::GRASS, Synergy::ELECTRIC, Synergy::ICE, Synergy::FIGHTING, Synergy::POISON, Synergy::GROUND, Synergy::FLYING, Synergy::PSYCHIC, Synergy::BUG, Synergy::ROCK, Synergy::GHOST, Synergy::DRAGON, Synergy::DARK, Synergy::STEEL, Synergy::FAIRY, Synergy::FIELD, Synergy::MONSTER, Synergy::HUMAN, Synergy::AQUATIC, Synergy::FLORA, Synergy::WILD, Synergy::AMORPHOUS, Synergy::ARTIFICIAL, Synergy::LIGHT, Synergy::GOURMET, Synergy::BABY, Synergy::FOSSIL, Synergy::SOUND, Synergy::STELLAR];
+
+/// upstream `ZCrystalsBySynergy` (`Item`)
+pub fn z_crystals_by_synergy(k: Synergy) -> Option<Item> {
+    match k {
+        Synergy::NORMAL => Some(Item::NORMALIUM_Z),
+        Synergy::GRASS => Some(Item::GRASSIUM_Z),
+        Synergy::FIRE => Some(Item::FIRIUM_Z),
+        Synergy::WATER => Some(Item::WATERIUM_Z),
+        Synergy::ELECTRIC => Some(Item::ELECTRIUM_Z),
+        Synergy::FIGHTING => Some(Item::FIGHTIUM_Z),
+        Synergy::PSYCHIC => Some(Item::PSYCHIUM_Z),
+        Synergy::DARK => Some(Item::DARKIUM_Z),
+        Synergy::STEEL => Some(Item::STEELIUM_Z),
+        Synergy::GROUND => Some(Item::GROUNDIUM_Z),
+        Synergy::POISON => Some(Item::POISONIUM_Z),
+        Synergy::DRAGON => Some(Item::DRAGONIUM_Z),
+        Synergy::FIELD => Some(Item::FIELDIUM_Z),
+        Synergy::MONSTER => Some(Item::COLOSSIUM_Z),
+        Synergy::HUMAN => Some(Item::ANTHROPIUM_Z),
+        Synergy::AQUATIC => Some(Item::AQUARIUM_Z),
+        Synergy::BUG => Some(Item::BUGINIUM_Z),
+        Synergy::FLYING => Some(Item::FLYNIUM_Z),
+        Synergy::FLORA => Some(Item::PETALIUM_Z),
+        Synergy::ROCK => Some(Item::ROCKIUM_Z),
+        Synergy::GHOST => Some(Item::GHOSTIUM_Z),
+        Synergy::FAIRY => Some(Item::FAIRIUM_Z),
+        Synergy::ICE => Some(Item::ICIUM_Z),
+        Synergy::FOSSIL => Some(Item::PETROLIUM_Z),
+        Synergy::SOUND => Some(Item::CONCERTIUM_Z),
+        Synergy::ARTIFICIAL => Some(Item::ALUMINIUM_Z),
+        Synergy::LIGHT => Some(Item::PHOTONIUM_Z),
+        Synergy::WILD => Some(Item::FERALIUM_Z),
+        Synergy::BABY => Some(Item::DIAPERIUM_Z),
+        Synergy::AMORPHOUS => Some(Item::SLIMIUM_Z),
+        Synergy::GOURMET => Some(Item::DELICIUM_Z),
+        Synergy::STELLAR => Some(Item::STELLARIUM_Z),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const Z_CRYSTALS_BY_SYNERGY_KEYS: [Synergy; 32] = [Synergy::NORMAL, Synergy::GRASS, Synergy::FIRE, Synergy::WATER, Synergy::ELECTRIC, Synergy::FIGHTING, Synergy::PSYCHIC, Synergy::DARK, Synergy::STEEL, Synergy::GROUND, Synergy::POISON, Synergy::DRAGON, Synergy::FIELD, Synergy::MONSTER, Synergy::HUMAN, Synergy::AQUATIC, Synergy::BUG, Synergy::FLYING, Synergy::FLORA, Synergy::ROCK, Synergy::GHOST, Synergy::FAIRY, Synergy::ICE, Synergy::FOSSIL, Synergy::SOUND, Synergy::ARTIFICIAL, Synergy::LIGHT, Synergy::WILD, Synergy::BABY, Synergy::AMORPHOUS, Synergy::GOURMET, Synergy::STELLAR];
+
+/// upstream `SynergyByTeraShards` (`Item`)
+pub fn synergy_by_tera_shards(k: Item) -> Option<Synergy> {
+    match k {
+        Item::NORMAL_SHARD => Some(Synergy::NORMAL),
+        Item::FIRE_SHARD => Some(Synergy::FIRE),
+        Item::WATER_SHARD => Some(Synergy::WATER),
+        Item::GRASS_SHARD => Some(Synergy::GRASS),
+        Item::ELECTRIC_SHARD => Some(Synergy::ELECTRIC),
+        Item::ICE_SHARD => Some(Synergy::ICE),
+        Item::FIGHTING_SHARD => Some(Synergy::FIGHTING),
+        Item::POISON_SHARD => Some(Synergy::POISON),
+        Item::GROUND_SHARD => Some(Synergy::GROUND),
+        Item::FLYING_SHARD => Some(Synergy::FLYING),
+        Item::PSYCHIC_SHARD => Some(Synergy::PSYCHIC),
+        Item::BUG_SHARD => Some(Synergy::BUG),
+        Item::ROCK_SHARD => Some(Synergy::ROCK),
+        Item::GHOST_SHARD => Some(Synergy::GHOST),
+        Item::DRAGON_SHARD => Some(Synergy::DRAGON),
+        Item::DARK_SHARD => Some(Synergy::DARK),
+        Item::STEEL_SHARD => Some(Synergy::STEEL),
+        Item::FAIRY_SHARD => Some(Synergy::FAIRY),
+        Item::FIELD_SHARD => Some(Synergy::FIELD),
+        Item::MONSTER_SHARD => Some(Synergy::MONSTER),
+        Item::HUMAN_SHARD => Some(Synergy::HUMAN),
+        Item::AQUATIC_SHARD => Some(Synergy::AQUATIC),
+        Item::FLORA_SHARD => Some(Synergy::FLORA),
+        Item::WILD_SHARD => Some(Synergy::WILD),
+        Item::AMORPHOUS_SHARD => Some(Synergy::AMORPHOUS),
+        Item::ARTIFICIAL_SHARD => Some(Synergy::ARTIFICIAL),
+        Item::LIGHT_SHARD => Some(Synergy::LIGHT),
+        Item::GOURMET_SHARD => Some(Synergy::GOURMET),
+        Item::BABY_SHARD => Some(Synergy::BABY),
+        Item::FOSSIL_SHARD => Some(Synergy::FOSSIL),
+        Item::SOUND_SHARD => Some(Synergy::SOUND),
+        Item::STELLAR_SHARD => Some(Synergy::STELLAR),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const SYNERGY_BY_TERA_SHARDS_KEYS: [Item; 32] = [Item::NORMAL_SHARD, Item::FIRE_SHARD, Item::WATER_SHARD, Item::GRASS_SHARD, Item::ELECTRIC_SHARD, Item::ICE_SHARD, Item::FIGHTING_SHARD, Item::POISON_SHARD, Item::GROUND_SHARD, Item::FLYING_SHARD, Item::PSYCHIC_SHARD, Item::BUG_SHARD, Item::ROCK_SHARD, Item::GHOST_SHARD, Item::DRAGON_SHARD, Item::DARK_SHARD, Item::STEEL_SHARD, Item::FAIRY_SHARD, Item::FIELD_SHARD, Item::MONSTER_SHARD, Item::HUMAN_SHARD, Item::AQUATIC_SHARD, Item::FLORA_SHARD, Item::WILD_SHARD, Item::AMORPHOUS_SHARD, Item::ARTIFICIAL_SHARD, Item::LIGHT_SHARD, Item::GOURMET_SHARD, Item::BABY_SHARD, Item::FOSSIL_SHARD, Item::SOUND_SHARD, Item::STELLAR_SHARD];
+
 /// upstream `PassivesAssociatedToWeather` in insertion order
 pub const PASSIVES_ASSOCIATED_TO_WEATHER: [(Weather, &[Passive]); 10] = [(Weather::RAIN, &[Passive::RAIN]), (Weather::DROUGHT, &[Passive::DROUGHT]), (Weather::ZENITH, &[Passive::ZENITH]), (Weather::SANDSTORM, &[Passive::SANDSTORM]), (Weather::MISTY, &[Passive::MISTY]), (Weather::SNOW, &[Passive::SNOW]), (Weather::STORM, &[Passive::STORM]), (Weather::NIGHT, &[Passive::NIGHT]), (Weather::WINDY, &[Passive::WINDY]), (Weather::NEUTRAL, &[Passive::AIRLOCK])];
 

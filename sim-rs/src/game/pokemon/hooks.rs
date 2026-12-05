@@ -252,13 +252,6 @@ pub fn after_sell(g: &mut Game, pid: Pid, player: Seat) {
     }
 }
 
-// port of pokemon.ts:PikachuSurfer.onItemRemoved
-pub fn on_item_removed(g: &mut Game, pid: Pid, item: Item, player: Seat) {
-    if g.world.pokemons[pid.0 as usize].name == Pkm::PIKACHU_SURFER && item == Item::SURFBOARD {
-        crate::game::pokemon::factory::transform_pokemon(g, player, pid, Pkm::PIKACHU);
-    }
-}
-
 // port of pokemon.ts:updateCastform
 pub fn update_castform(g: &mut Game, pid: Pid, player: Seat) {
     let name = match g.state.weather {

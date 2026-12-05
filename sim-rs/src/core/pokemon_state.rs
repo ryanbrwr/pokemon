@@ -941,10 +941,15 @@ pub fn get_nearest_allies(sim: &Simulation, pokemon: Eid) -> Vec<Eid> {
 
 // port of pokemon-state.ts:getMostSurroundedCoordinateAvailablePlace
 pub fn get_most_surrounded_coordinate_available_place(sim: &Simulation, team: Team) -> Option<(i32, i32)> {
+    get_most_surrounded_coordinate_available_place_any(sim, Some(team))
+}
+
+// port of pokemon-state.ts:getMostSurroundedCoordinateAvailablePlace (`team: Team | undefined`, undefined counts every unit)
+pub fn get_most_surrounded_coordinate_available_place_any(sim: &Simulation, team: Option<Team>) -> Option<(i32, i32)> {
     let mut empty: Vec<(i32, i32, i32)> = vec![];
     for c in sim.board.for_each_cell() {
         if c.value.is_none() {
-            let n = sim.board.get_adjacent_cells(c.x, c.y, false).iter().filter(|cell| cell.value.map(|v| sim[v].team == team).unwrap_or(false)).count() as i32;
+            let n = sim.board.get_adjacent_cells(c.x, c.y, false).iter().filter(|cell| cell.value.map(|v| team.map(|t| sim[v].team == t).unwrap_or(true)).unwrap_or(false)).count() as i32;
             empty.push((c.x, c.y, n));
         }
     }

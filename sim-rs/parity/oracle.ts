@@ -164,7 +164,8 @@ export function runCase(fc: FightCase, tickMs = fc.tickMs ?? TICK_MS, recordFram
     if (!fc.pve) room.state.players.set(red.id, red)
     const weather = getWeather(blue, fc.pve ? null : red, red.board, fc.ghost)
     const rngBeforeSetup = rngCalls
-    const sim = new Simulation("parity", room, blue, red, fc.stage, weather, fc.ghost)
+    // v7 initializeFightingPhase passes a PvE opponent as { id: "pve", board } instead of a Player.
+    const sim = new Simulation("parity", room, blue, fc.pve ? { id: "pve", board: red.board } : red, fc.stage, weather, fc.ghost)
     if (onSetup) onSetup(sim, rngCalls - rngBeforeSetup)
     sim.start()
     const snapshot = () => {

@@ -19,8 +19,8 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
         EffectDecl::Instance(sim.singleton("dish:CASTELIACONE/1", || {
             OnHitEffect::new(None, |sim, args| {
                 let (attacker, target) = (args.attacker, args.target);
-                if sim[attacker].effects.has(EffectEnum::CASTELIACONE) {
-                    status::trigger_freeze(sim, target, 5000.0, Some(attacker));
+                if sim[attacker].effects.has(EffectEnum::CASTELIACONE) || sim.chance(0.3, Some(attacker)) {
+                    status::trigger_freeze(sim, target, 2000.0, Some(attacker));
                     sim[attacker].effects.delete(EffectEnum::CASTELIACONE);
                 }
             })

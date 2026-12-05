@@ -15,7 +15,7 @@ import { BattleResult, GamePhaseState, Rarity } from "../.full-upstream/app/type
 import { Ability } from "../.full-upstream/app/types/enum/Ability"
 import { ItemComponents, SynergyGivenByItem } from "../.full-upstream/app/types/enum/Item"
 import { getSellPrice } from "../.full-upstream/app/models/shop"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { Pkm } from "../.full-upstream/app/types/enum/Pokemon"
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
 import { getMaxTeamSize } from "../.full-upstream/app/utils/board"
@@ -133,7 +133,7 @@ const keys = Object.keys(policyBounds) as (keyof Policy)[]
 const positionSensitivePokemon = new Set([Pkm.DITTO, Pkm.MELTAN, Pkm.MANTYKE, Pkm.REMORAID])
 
 function ordinaryReversibleMove(unit: Pokemon) {
-  return !positionSensitivePokemon.has(unit.name) && unit.evolutionRule.type !== EvolutionRuleType.PLACEMENT &&
+  return !positionSensitivePokemon.has(unit.name) && unit.evolutionRule.type !== EvolutionType.PLACEMENT &&
     !PassiveEffects[unit.passive]?.some(effect => effect instanceof OnChangePositionEffect || effect instanceof OnSpotlightChangeEffect) &&
     (unit.positionY > 0 || !unit.items.size && (!unit.tm || unit.tm === Ability.DEFAULT))
 }
@@ -640,7 +640,7 @@ async function worker() {
     pickChoice(playerId: string, choiceId: string, choiceIndex: number, bypassLackOfSpace = false) {
       if (this.cappedCraftChoice?.playerId === playerId) {
         if (this.cappedCraftChoice.accept({ type: "choice", id: choiceId, index: choiceIndex })) {
-          return super.pickChoice(playerId, choiceId, choiceIndex, bypassLackOfSpace)
+          return super.pickChoice(playerId, choiceId, choiceIndex)
         }
         return
       }
@@ -648,7 +648,7 @@ async function worker() {
       if (audit) {
         const finish = this.auditCraftAction(audit, { type: "choice", id: choiceId, index: choiceIndex })
         try {
-          return super.pickChoice(playerId, choiceId, choiceIndex, bypassLackOfSpace)
+          return super.pickChoice(playerId, choiceId, choiceIndex)
         } finally {
           finish?.()
         }
@@ -663,7 +663,7 @@ async function worker() {
           if (choices.length >= 2) {
             const action = this.choose(player, [{ type: "advance" }, ...choices])
             if (action.type === "choice") {
-              super.pickChoice(playerId, choiceId, action.index!, bypassLackOfSpace)
+              super.pickChoice(playerId, choiceId, action.index!)
               this.draftBranchFailed = player.choices.some(choice => choice.id === choiceId)
               return
             }
@@ -685,13 +685,13 @@ async function worker() {
             const selected = legal[this.actors.get(playerId)!(observation(this, player), options).index].index!
             this.recordDraft.get(playerId)?.(selected !== choiceIndex)
             if (selected !== choiceIndex) {
-              super.pickChoice(playerId, choiceId, selected, bypassLackOfSpace)
+              super.pickChoice(playerId, choiceId, selected)
               if (!player.choices.some(entry => entry.id === choiceId)) return
             }
           }
         }
       }
-      return super.pickChoice(playerId, choiceId, choiceIndex, bypassLackOfSpace)
+      return super.pickChoice(playerId, choiceId, choiceIndex)
     }
 
     craftParityModels = new Map<string, Learner>()

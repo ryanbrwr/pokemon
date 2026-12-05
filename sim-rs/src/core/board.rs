@@ -649,7 +649,6 @@ pub fn effect_in_orientation(sim: &mut Simulation, pokemon: Eid, target: Result<
             orientation(sim, px, py, tx, ty, pokemon, Some(t))
         }
     };
-    let mut targets_hit = 0;
     let mut apply = |sim: &mut Simulation, x: i32, y: i32| {
         // upstream reads pokemon.positionX/Y and team live on every call
         if let Some(m) = max_range {
@@ -658,11 +657,6 @@ pub fn effect_in_orientation(sim: &mut Simulation, pokemon: Eid, target: Result<
             }
         }
         let value = sim.board.get_entity_on_cell(x, y);
-        if let Some(v) = value {
-            if sim[v].team != sim[pokemon].team {
-                targets_hit += 1;
-            }
-        }
         effect(sim, Cell { x, y, value });
     };
     let (rows, cols) = (sim.board.rows, sim.board.columns);
@@ -725,13 +719,7 @@ pub fn effect_in_orientation(sim: &mut Simulation, pokemon: Eid, target: Result<
         }
     }
     drop(apply);
-    if let Ok(t) = target {
-        if targets_hit == 0 {
-            // should at least touch the original target
-            let (tx, ty) = (sim[t].position_x, sim[t].position_y);
-            effect(sim, Cell { x: tx, y: ty, value: Some(t) });
-        }
-    }
+    // upstream's "touch the original target" fallback never runs: `hasOwnProperty("positionX")` is false for schema entities
 }
 
 // port of board.ts:effectInLine (returns `{ finalX, finalY }`)

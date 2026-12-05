@@ -1,7 +1,7 @@
 //! port of core/effects/passives.ts:PassiveEffects[Passive.DARMANITAN] (DarmanitanZenTransformEffects)
 use crate::core::simulation::Simulation;
 use crate::effects::passives::{transform_to_darmanitan_zen, PassiveRegistry};
-use crate::effects::{EffectDecl, OnDamageReceivedEffect, OnResurrectionEffect, Origin};
+use crate::effects::{EffectDecl, OnDamageReceivedEffect, Origin};
 use crate::enums::*;
 
 pub fn register(r: &mut PassiveRegistry) {
@@ -19,13 +19,6 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                         pokemon.move_to(sim, d.x, d.y, false);
                     }
                     transform_to_darmanitan_zen(sim, pokemon);
-                }
-            })
-        })),
-        EffectDecl::Instance(sim.singleton("passive:DARMANITAN/1", || {
-            OnResurrectionEffect::new(Some(Origin::Passive(Passive::DARMANITAN)), |sim, args| {
-                if sim[args.pokemon].name == Pkm::DARMANITAN_ZEN {
-                    transform_to_darmanitan_zen(sim, args.pokemon);
                 }
             })
         })),

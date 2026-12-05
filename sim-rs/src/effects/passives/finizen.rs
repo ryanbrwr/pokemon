@@ -15,6 +15,7 @@ pub fn register(r: &mut PassiveRegistry) {
 fn transform_to_hero(sim: &mut Simulation, entity: Eid, transformed: &Cell<bool>, should_evolve_board_pokemon: bool) {
     transformed.set(true);
     set_name_and_index(sim, entity, Pkm::PALAFIN_HERO);
+    sim[entity].stars += 1.0;
     entity.add_attack(sim, 18.0, entity, 0.0, false, false);
     entity.add_speed(sim, 16.0, entity, 0.0, false, false);
     entity.add_defense(sim, 5.0, entity, 0.0, false, false);
@@ -38,14 +39,18 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                 return;
             }
             let nb_allies_ko = Rc::new(Cell::new(0.0));
+            let nb_non_spawn_allies_ko = Rc::new(Cell::new(0.0));
             let nb_allies = Rc::new(Cell::new(0.0));
             let transformed = Rc::new(Cell::new(false));
 
             let transform_to_hero_on_death_effect = {
-                let (ko, allies, tr) = (nb_allies_ko.clone(), nb_allies.clone(), transformed.clone());
-                OnDeathEffect::new(None, move |sim, _args| {
+                let (ko, ns_ko, allies, tr) = (nb_allies_ko.clone(), nb_non_spawn_allies_ko.clone(), nb_allies.clone(), transformed.clone());
+                OnDeathEffect::new(None, move |sim, args| {
                     ko.set(ko.get() + 1.0);
-                    if !tr.get() && (ko.get() >= 5.0 || ko.get() >= allies.get()) {
+                    if !sim[args.pokemon].is_spawn {
+                        ns_ko.set(ns_ko.get() + 1.0);
+                    }
+                    if !tr.get() && (sim[entity].hp > 0.0 || sim[entity].status.resurrecting) && (ns_ko.get() >= 5.0 || ko.get() >= allies.get()) {
                         transform_to_hero(sim, entity, &tr, true);
                     }
                 })
