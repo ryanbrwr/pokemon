@@ -499,9 +499,7 @@ pub fn update_rage(sim: &mut Simulation, dt: f64, pokemon: Eid) {
     let finished = sim.finished;
     let s = &sim[pokemon].status;
     if !s.enraged && s.enrage_delay - dt <= 0.0 && !finished {
-        sim[pokemon].status.enraged = true;
-        sim[pokemon].status.protect = false;
-        pokemon.add_speed(sim, 80.0, pokemon, 0.0, false, false);
+        trigger_rage(sim, pokemon, 0.0);
     } else if s.enraged && s.enrage_cooldown - dt <= 0.0 && s.enrage_delay - dt > 0.0 {
         sim[pokemon].status.enraged = false;
         pokemon.add_speed(sim, -1.0 * status_cfg("RAGE", "speedBonus"), pokemon, 0.0, false, false);
