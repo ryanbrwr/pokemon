@@ -35,10 +35,10 @@ impl AbilityStrategy for SpectralThiefStrategy {
             let boost_speed = at_least(0.0, t.speed - base.speed);
             let boost_def = at_least(0.0, t.def - t.base_def);
             let boost_spe_def = at_least(0.0, t.spe_def - t.base_spe_def);
-            let boost_ap = t.ap;
+            let boost_ap = at_least(0.0, t.ap);
             let boost_hp = at_least(0.0, t.max_hp - base.hp);
             let boost_crit_chance = at_least(0.0, t.crit_chance - base.crit_chance);
-            let boost_crit_power = at_least(0.0, t.crit_power - base.crit_power);
+            let boost_crit_power = at_least(0.0, t.crit_power - base.crit_power) * 100.0;
             let boost_luck = at_least(0.0, t.luck - base.luck);
             target.add_attack(sim, -boost_atk, pokemon, 0.0, false, false);
             target.add_speed(sim, -boost_speed, pokemon, 0.0, false, false);
@@ -58,6 +58,9 @@ impl AbilityStrategy for SpectralThiefStrategy {
             pokemon.add_crit_chance(sim, boost_crit_chance, pokemon, 0.0, false);
             pokemon.add_crit_power(sim, boost_crit_power, pokemon, 0.0, false);
             pokemon.add_luck(sim, boost_luck, pokemon, 0.0, false, false);
+            for item in sim[target].items.values() {
+                sim[target].item_stats_stolen.add(item);
+            }
         }
     }
 }

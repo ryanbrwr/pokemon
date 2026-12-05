@@ -36,7 +36,7 @@ fn propagate(sim: &mut Simulation, s: &Rc<SparkState>, current_target: Eid, nb_b
             move |sim| {
                 let reduced_damage = js::ceil(s2.damage / js::pow(2.0, nb_bounce));
                 new_target.handle_special_damage(sim, reduced_damage, AttackType::SPECIAL, Some(s2.pokemon), s2.crit, true);
-                if nb_bounce < 10.0 {
+                if nb_bounce < 4.0 {
                     // safety to avoid infinite loops
                     propagate(sim, &s2, new_target, nb_bounce + 1.0);
                 }

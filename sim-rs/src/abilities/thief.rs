@@ -22,8 +22,10 @@ impl AbilityStrategy for ThiefStrategy {
             let mut i = 0;
             while i < sim[target].items.slot_count() {
                 if let Some(item) = sim[target].items.slot(i) {
-                    target.remove_item(sim, item, false);
-                    pokemon.add_item(sim, item, false);
+                    let removed = target.remove_item(sim, item, false);
+                    if removed {
+                        pokemon.add_item(sim, item, false);
+                    }
                 }
                 i += 1;
             }

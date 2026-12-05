@@ -17,7 +17,7 @@ impl AbilityStrategy for PaydayStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        let flat_damage = by_stars(&[15.0, 30.0, 60.0, 120.0], sim[pokemon].stars, 120.0);
+        let flat_damage = by_stars(&[15.0, 30.0, 60.0, 120.0, 180.0], sim[pokemon].stars, 180.0);
         let damage_with_ap = js::floor(flat_damage * (2.0 + sim[pokemon].ap / 100.0));
         let r = target.handle_special_damage(sim, damage_with_ap, AttackType::SPECIAL, Some(pokemon), crit, false);
         if r.death {

@@ -22,7 +22,7 @@ impl AbilityStrategy for ThunderclapPressStrategy {
         board::effect_in_orientation(sim, pokemon, Ok(target), None, |_sim, cell| match cell.value {
             None => farthest_empty_cell = Some(cell),
             Some(v) => {
-                if !targets_hit.contains(&v) {
+                if _sim[v].team != _sim[pokemon].team && !targets_hit.contains(&v) {
                     targets_hit.push(v);
                 }
             }

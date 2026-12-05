@@ -17,7 +17,7 @@ impl AbilityStrategy for PsystrikeStrategy {
     // port of psystrike.ts:PsystrikeStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
-        let damage = by_stars(&[20.0, 40.0, 80.0, 160.0], sim[pokemon].stars, 160.0);
+        let damage = by_stars(&[20.0, 40.0, 80.0, 160.0, 320.0], sim[pokemon].stars, 320.0);
         let Some(furthest_target) = pokemon_state::get_farthest_target(sim, pokemon, None).or(target) else { return };
         let mut targets_hit: Vec<Eid> = vec![];
         let cells = sim.board.get_cells_between(sim[pokemon].position_x, sim[pokemon].position_y, sim[furthest_target].position_x, sim[furthest_target].position_y);

@@ -21,7 +21,8 @@ impl AbilityStrategy for PetalBlizzardStrategy {
         for cell in cells {
             if let Some(v) = cell.value {
                 if sim[v].team != sim[pokemon].team {
-                    v.handle_special_damage(sim, 30.0, AttackType::SPECIAL, Some(pokemon), crit, true);
+                    let d = by_stars(&[10.0, 20.0, 30.0, 50.0], sim[pokemon].stars, 50.0);
+                    v.handle_special_damage(sim, d, AttackType::SPECIAL, Some(pokemon), crit, true);
                 }
             }
         }
