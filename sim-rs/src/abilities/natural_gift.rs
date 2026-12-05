@@ -35,8 +35,8 @@ impl AbilityStrategy for NaturalGiftStrategy {
         let heal = by_stars(&[30.0, 60.0, 90.0, 150.0], sim[pokemon].stars, 150.0);
         if let Some(l) = lowest_health_ally {
             l.handle_heal(sim, heal, pokemon, 1.0, crit);
-            let rune_protect_duration = by_stars(&[1000.0, 2000.0, 3000.0, 6000.0], sim[pokemon].stars, 6000.0);
-            status::trigger_rune_protect(sim, l, rune_protect_duration, Some(pokemon));
+            let safeguard_duration = by_stars(&[1000.0, 2000.0, 3000.0, 6000.0], sim[pokemon].stars, 6000.0);
+            status::trigger_safeguard(sim, l, safeguard_duration, Some(pokemon));
         }
     }
 }

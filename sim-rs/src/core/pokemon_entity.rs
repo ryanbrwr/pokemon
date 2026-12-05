@@ -562,6 +562,7 @@ impl Eid {
 
     // port of pokemon-entity.ts:addMaxHP
     pub fn add_max_hp(self, sim: &mut Simulation, value: f64, caster: Eid, ap_boost: f64, crit: bool, permanent: bool) {
+        let previous_hp = sim[self].hp;
         let mut value = js::round(value * (1.0 + (ap_boost * sim[caster].ap) / 100.0) * if crit { sim[caster].crit_power } else { 1.0 });
         value = apply_big_eater_belt_stat_buff(sim, self, value, caster.into(), 0);
         value = apply_twist_band_buff(sim, self, value, caster.into());
@@ -582,23 +583,21 @@ impl Eid {
             let r = sim[self].ref_to_board_pokemon;
             sim.pokemons[r.0 as usize].add_max_hp(value);
         }
+        if sim[self].hp > previous_hp {
+            let heal_received = sim[self].hp - previous_hp;
+            let args = effects::OnHealReceivedArgs { pokemon: self, heal_received, origin: effects::HealOrigin::Entity(caster) };
+            for effect in self.get_effects(sim, HookKind::OnHealReceived) {
+                effect.on_heal_received(sim, &args);
+            }
+        }
     }
 
     // port of pokemon-entity.ts:addDodgeChance
     pub fn add_dodge_chance(self, sim: &mut Simulation, value: f64, caster: impl Into<Caster>, ap_boost: f64, crit: bool) {
-        // upstream types caster as IPokemonEntity but passes "environment" for weather; treat it as ap 0 / no crit
         let caster = caster.into();
         let mut value = value;
-        match caster {
-            Caster::Entity(c) => {
-                value = value * (1.0 + (ap_boost * sim[c].ap) / 100.0) * if crit { sim[c].crit_power } else { 1.0 };
-            }
-            Caster::Environment => {
-                // upstream does not guard "environment" here: `apBoost * "environment".ap` is
-                // `0 * undefined = NaN`, so weather dodge (SMOG) makes dodge NaN. Reproduced on purpose.
-                let _ = (ap_boost, crit);
-                value = f64::NAN;
-            }
+        if let Caster::Entity(c) = caster {
+            value = value * (1.0 + (ap_boost * sim[c].ap) / 100.0) * if crit { sim[c].crit_power } else { 1.0 };
         }
         value = apply_big_eater_belt_stat_buff(sim, self, value, caster, 3);
         value = apply_twist_band_buff(sim, self, value, caster);
@@ -716,13 +715,19 @@ impl Eid {
     // port of pokemon-entity.ts:addItem
     pub fn add_item(self, sim: &mut Simulation, item: Item, permanent: bool) {
         let ty = synergy_given_by_item(item);
+        if ABSORBED_ITEMS.contains(&item) {
+            if sim[self].items.values().iter().any(|i| ABSORBED_ITEMS.contains(i)) {
+                return; // can only absorb one item
+            }
+        } else if sim[self].items.size() >= 3 {
+            return; // cannot hold more than 3 items
+        }
+        if SYNERGY_STONES.contains(&item) && ty.map(|t| self.has_synergy(sim, t)).unwrap_or(false) {
+            return; // cannot hold a synergy stone of a type already obtained
+        }
         let r = sim[self].ref_to_board_pokemon;
-        let has_evolution = sim.pokemons[r.0 as usize].has_evolution();
-        if sim[self].items.size() >= 3
-            || (SYNERGY_STONES.contains(&item) && ty.map(|t| sim[self].types.has(t)).unwrap_or(false))
-            || (item == Item::RARE_CANDY && !has_evolution)
-        {
-            return;
+        if item == Item::RARE_CANDY && !sim.pokemons[r.0 as usize].has_evolution() {
+            return; // handle cases where rare candy cannot be given
         }
         if !sim[self].items.has(item) {
             sim[self].items.add(item);
@@ -735,7 +740,7 @@ impl Eid {
             }
         }
         if let Some(t) = ty {
-            if !sim[self].types.has(t) {
+            if !self.has_synergy(sim, t) {
                 if t == Synergy::DRAGON {
                     // dragon always go first synergy
                     let mut types = OrderedSet::new();
@@ -744,6 +749,14 @@ impl Eid {
                         types.add(x);
                     }
                     sim[self].types = types;
+                } else if t == Synergy::STELLAR {
+                    // remove native types
+                    sim[self].types.clear();
+                    for it in sim[self].items.values() {
+                        if let Some(g) = synergy_given_by_item(it) {
+                            sim[self].types.add(g);
+                        }
+                    }
                 } else {
                     sim[self].types.add(t);
                 }
@@ -752,14 +765,18 @@ impl Eid {
         }
     }
 
-    // port of pokemon-entity.ts:removeItem
-    pub fn remove_item(self, sim: &mut Simulation, item: Item, permanent: bool) {
+    // port of pokemon-entity.ts:removeItem (returns false for absorbed items, which cannot be removed)
+    pub fn remove_item(self, sim: &mut Simulation, item: Item, permanent: bool) -> bool {
+        if ABSORBED_ITEMS.contains(&item) {
+            return false;
+        }
         sim[self].items.delete(item);
         self.remove_item_effect(sim, item);
         if permanent && !self.is_ghost_opponent(sim) {
             let r = sim[self].ref_to_board_pokemon;
             sim.pokemons[r.0 as usize].items.delete(item);
         }
+        true
     }
 
     // port of pokemon-entity.ts:applyItemEffect
@@ -772,8 +789,8 @@ impl Eid {
             match effect.kind() {
                 // OnItemGainedEffect from ItemEffects are applied immediately and not added to effectsSet
                 HookKind::OnItemGained => effect.on_item_gained(sim, self, item),
-                // OnItemRemovedEffect from ItemEffects are handled separately in removeItemEffect
-                HookKind::OnItemRemoved => {}
+                // OnItemLostInCombatEffect from ItemEffects are handled separately in removeItemEffect
+                HookKind::OnItemLostInCombat => {}
                 _ => sim[self].effects_set.add(effect),
             }
         }
@@ -784,13 +801,19 @@ impl Eid {
 
     // port of pokemon-entity.ts:removeItemEffect
     pub fn remove_item_effect(self, sim: &mut Simulation, item: Item) {
+        let stolen = sim[self].item_stats_stolen.delete(item);
         for (stat, value) in data::item_stats(item) {
+            // Spectral Thief already took these stats from the unit
+            if stolen && STATS_STOLEN_BY_SPECTRAL_THIEF.contains(stat) {
+                continue;
+            }
             self.apply_stat(sim, *stat, -*value, false);
         }
         let ty = synergy_given_by_item(item);
-        let default_types = data::get_pokemon_data(sim[self].name).types;
+        let native_types = data::get_pokemon_data(sim[self].name).types;
         if let Some(t) = ty {
-            if !default_types.contains(&t) {
+            let held_elsewhere = sim[self].items.values().iter().any(|h| synergy_given_by_item(*h) == Some(t) && *h != item);
+            if !native_types.contains(&t) && !held_elsewhere {
                 sim[self].types.delete(t);
                 for effect_name in synergy_tiers(t) {
                     sim[self].effects.delete(*effect_name);
@@ -804,12 +827,22 @@ impl Eid {
                         i += 1;
                     }
                 }
+                if t == Synergy::STELLAR {
+                    let mut types = OrderedSet::new();
+                    for x in native_types.iter() {
+                        types.add(*x);
+                    }
+                    for x in sim[self].types.values() {
+                        types.add(x);
+                    }
+                    sim[self].types = types;
+                }
             }
         }
         for decl in effects::items::item_effects(sim, item) {
             match &decl {
                 EffectDecl::Instance(effect) => {
-                    if effect.kind() == HookKind::OnItemRemoved {
+                    if effect.kind() == HookKind::OnItemLostInCombat {
                         effect.on_item_removed(sim, self, item);
                     } else {
                         sim[self].effects_set.delete(effect);
@@ -817,7 +850,7 @@ impl Eid {
                 }
                 EffectDecl::Factory(_) => {
                     let effect = decl.instantiate(sim);
-                    if effect.kind() == HookKind::OnItemRemoved {
+                    if effect.kind() == HookKind::OnItemLostInCombat {
                         effect.on_item_removed(sim, self, item);
                     } else {
                         // delete all effects of the same class
@@ -827,7 +860,7 @@ impl Eid {
             }
         }
         // apply the other OnItemRemovedEffects that could be present from other sources (passives, synergies, ...)
-        for effect in self.get_effects(sim, HookKind::OnItemRemoved) {
+        for effect in self.get_effects(sim, HookKind::OnItemLostInCombat) {
             effect.on_item_removed(sim, self, item);
         }
     }
@@ -902,7 +935,7 @@ impl Eid {
                 i += 1;
             }
         }
-        if sim[target].passive == Passive::PSYDUCK && sim.chance(0.1, Some(self)) {
+        if sim[target].passive == Passive::PSYDUCK && sim.chance(0.1, Some(target)) {
             status::trigger_confusion(sim, target, 3000.0, Some(target), false);
         }
         if sim[self].name == Pkm::MINIOR {
@@ -922,43 +955,55 @@ impl Eid {
             effect.on_hit(sim, &hit_args);
         }
 
-        if self.has_synergy_effect(sim, Synergy::ICE) && sim[self].types.has(Synergy::ICE) {
+        if self.has_synergy_effect(sim, Synergy::ICE) && self.has_synergy(sim, Synergy::ICE) {
+            let freeze_chance = data::synergy_cfg_value("ICE", &["freezeChance", "value"]);
+            let freeze_duration_seconds = data::synergy_cfg("ICE", "freezeDurationSeconds");
             let nb_icy_rocks = if self.player(sim).is_some() && sim.weather == Weather::SNOW { self.player_item_count(sim, Item::ICY_ROCK) } else { 0.0 };
-            let freeze_chance = 0.2 + nb_icy_rocks * 0.05;
-            if sim.chance(freeze_chance, Some(self)) {
-                status::trigger_freeze(sim, target, 2000.0, Some(self));
+            let chance_to_freeze = freeze_chance / 100.0 + nb_icy_rocks * 0.05;
+            if sim.chance(chance_to_freeze, Some(self)) {
+                status::trigger_freeze(sim, target, freeze_duration_seconds * 1000.0, Some(self));
             }
         }
-        if self.has_synergy_effect(sim, Synergy::FIRE) && sim.chance(0.3, Some(self)) {
-            status::trigger_burn(sim, target, 3000.0, Some(self));
+        if self.has_synergy_effect(sim, Synergy::FIRE) {
+            let burn_chance = data::effect_cfg_value("FLAME_BODY", &["burnChance", "value"]);
+            let burn_duration_seconds = data::effect_cfg("FLAME_BODY", "burnDurationSeconds");
+            if sim.chance(burn_chance / 100.0, Some(self)) {
+                status::trigger_burn(sim, target, burn_duration_seconds * 1000.0, Some(self));
+            }
         }
-        if self.has_synergy_effect(sim, Synergy::MONSTER) && sim.chance(0.3, Some(self)) {
-            status::trigger_flinch(sim, target, 3000.0, Some(self));
-        }
-        if self.has_synergy_effect(sim, Synergy::GHOST) && sim.chance(0.15, Some(self)) {
-            status::trigger_silence(sim, target, 2000.0, Some(self));
+        if self.has_synergy_effect(sim, Synergy::GHOST) {
+            let effect_chance = data::synergy_cfg_value("GHOST", &["effectChance", "value"]);
+            let silence_duration_seconds = data::synergy_cfg("GHOST", "silenceDurationSeconds");
+            if sim.chance(effect_chance / 100.0, Some(self)) {
+                status::trigger_silence(sim, target, silence_duration_seconds * 1000.0, Some(self));
+            }
         }
         if self.has_synergy_effect(sim, Synergy::POISON) {
             let mut poison_chance = 0.0;
             if sim[self].effects.has(EffectEnum::POISONOUS) {
-                poison_chance = 0.3;
+                poison_chance = data::effect_cfg_value("POISONOUS", &["poisonChance", "value"]) / 100.0;
             }
             if sim[self].effects.has(EffectEnum::VENOMOUS) {
-                poison_chance = 0.6;
+                poison_chance = data::effect_cfg_value("VENOMOUS", &["poisonChance", "value"]) / 100.0;
             }
             if sim[self].effects.has(EffectEnum::TOXIC) {
-                poison_chance = 1.0;
+                poison_chance = data::effect_cfg_value("TOXIC", &["poisonChance", "value"]) / 100.0;
             }
-            if target.player(sim).is_some() {
+            if sim.weather == Weather::SMOG && target.player(sim).is_some() {
                 let nb_smelly_clays = target.player_item_count(sim, Item::SMELLY_CLAY);
                 poison_chance -= nb_smelly_clays * 0.15;
             }
             if poison_chance > 0.0 && sim.chance(poison_chance, Some(self)) {
-                status::trigger_poison(sim, target, 4000.0, Some(self));
+                let d = data::synergy_cfg("POISON", "poisonDurationSeconds");
+                status::trigger_poison(sim, target, d * 1000.0, Some(self));
             }
         }
-        if self.has_synergy_effect(sim, Synergy::WILD) && sim.chance(0.25, Some(self)) {
-            status::trigger_wound(sim, target, 3000.0, Some(self));
+        if self.has_synergy_effect(sim, Synergy::WILD) {
+            let wound_chance = data::synergy_cfg_value("WILD", &["woundChance", "value"]);
+            let wound_duration_seconds = data::synergy_cfg("WILD", "woundDurationSeconds");
+            if sim.chance(wound_chance / 100.0, Some(self)) {
+                status::trigger_wound(sim, target, wound_duration_seconds * 1000.0, Some(self));
+            }
         }
         if sim.weather == Weather::ZENITH && self.player(sim).is_some() {
             let nb_sun_stones = self.player_item_count(sim, Item::SUN_STONE);
@@ -973,8 +1018,8 @@ impl Eid {
             && distance_c(sim[self].position_x, sim[self].position_y, sim[target].position_x, sim[target].position_y) == 1
             && !sim[self].items.has(Item::PROTECTIVE_PADS)
         {
-            let crit = sim[target].effects.has(EffectEnum::ABILITY_CRIT) && sim.chance(sim[target].crit_chance / 100.0, Some(self));
-            let def_factor = js::by_stars(&[0.6, 0.8, 1.0], sim[target].stars, 1.0);
+            let crit = sim[target].effects.has(EffectEnum::ABILITY_CRIT) && sim.chance(sim[target].crit_chance / 100.0, Some(target));
+            let def_factor = js::by_stars(&[0.6, 0.8, 1.0, 2.0], sim[target].stars, 2.0);
             let damage = js::round(sim[target].def * def_factor * (1.0 + sim[target].ap / 100.0) * if crit { sim[target].crit_power } else { 1.0 });
             status::trigger_wound(sim, self, 2000.0, Some(target));
             self.handle_damage(sim, damage, AttackType::SPECIAL, Some(target), true, true);
@@ -982,7 +1027,7 @@ impl Eid {
 
         if sim[target].effects.has(EffectEnum::SHELL_TRAP) && physical_damage > 0.0 {
             let cells = sim.board.get_adjacent_cells(sim[target].position_x, sim[target].position_y, false);
-            let crit = sim[target].effects.has(EffectEnum::ABILITY_CRIT) && sim.chance(sim[target].crit_chance / 100.0, Some(self));
+            let crit = sim[target].effects.has(EffectEnum::ABILITY_CRIT) && sim.chance(sim[target].crit_chance / 100.0, Some(target));
             sim[target].effects.delete(EffectEnum::SHELL_TRAP);
             for cell in cells {
                 if let Some(v) = cell.value {
@@ -1020,11 +1065,11 @@ impl Eid {
         }
         // Reduce sleep duration
         if sim[self].status.sleep_cooldown > 0.0 {
-            sim[self].status.sleep_cooldown -= 300.0;
+            sim[self].status.sleep_cooldown -= data::status_cfg("SLEEP", "damageDurationReductionMs");
         }
         // Reduce charm duration
         if sim[self].status.charm_cooldown > 0.0 && attacker == sim[self].status.charm_origin {
-            sim[self].status.charm_cooldown -= 500.0;
+            sim[self].status.charm_cooldown -= data::status_cfg("CHARM", "damageDurationReductionMs");
         }
         let args = effects::OnDamageReceivedArgs { pokemon: self, attacker, damage, damage_before_reduction, attack_type: Some(attack_type), is_retaliation };
         for effect in self.get_effects(sim, HookKind::OnDamageReceived) {
@@ -1116,7 +1161,8 @@ impl Eid {
             }
         }
         if should_protect {
-            status::trigger_protect(sim, self, 2000.0);
+            let protect_duration_seconds = data::effect_cfg("FEATHER_DANCE", "protectDurationSeconds");
+            status::trigger_protect(sim, self, protect_duration_seconds * 1000.0);
         }
         match &fly_away_cell {
             Some(c) if should_skydive => {
@@ -1132,7 +1178,8 @@ impl Eid {
                         if sim[target].hp > 0.0 {
                             let crit = sim.chance(sim[this].crit_chance / 100.0, Some(this));
                             let atk = sim[this].atk;
-                            target.handle_special_damage(sim, 1.5 * atk, AttackType::PHYSICAL, Some(this), crit, false);
+                            let landing = data::effect_cfg("SKYDIVE", "landingDamagePercent") / 100.0;
+                            target.handle_special_damage(sim, landing * atk, AttackType::PHYSICAL, Some(this), crit, false);
                         }
                     },
                     1000.0,
@@ -1176,18 +1223,25 @@ impl Eid {
 
     // port of pokemon-entity.ts:resurrect
     pub fn resurrect(self, sim: &mut Simulation) {
+        sim[self].item_stats_stolen.clear();
         // Recalculate stats as it was at the start of the battle
         let r = sim[self].ref_to_board_pokemon;
         let (rx, ry) = (sim.pokemons[r.0 as usize].position_x, sim.pokemons[r.0 as usize].position_y);
         let team = sim[self].team;
-        let clone = Eid::new_entity(sim, r, rx, ry - 1, team);
+        let cy = if team == Team::BLUE_TEAM { ry - 1 } else { 5 - (ry - 1) };
+        let clone = Eid::new_entity(sim, r, rx, cy, team);
         sim.apply_synergy_effects(clone, None);
+        // Get the items from the actual Pokemon entity to avoid Wonder Box rerolls after resurrecting
+        // (`cloneReference.items = this.items` shares the set: mirror mutations back below)
+        sim[clone].items = sim[self].items.clone();
         sim.apply_items_effects(clone);
+        sim[self].items = sim[clone].items.clone();
         let player = self.player(sim);
         let is_spawn = sim[self].is_spawn;
         for effect in clone.get_effects(sim, HookKind::OnSpawn) {
             effect.on_spawn(sim, clone, player, is_spawn);
         }
+        sim[self].items = sim[clone].items.clone();
         {
             let c = &sim[clone];
             let (max_hp, atk, def, spe_def, ap, speed, crit_chance, crit_power, dodge, range, luck) =
@@ -1235,8 +1289,8 @@ impl Eid {
         let cs = sim[clone].status.clone();
         {
             let s = &mut sim[self].status;
-            s.rune_protect = cs.rune_protect; // from safety goggles
-            s.rune_protect_cooldown = cs.rune_protect_cooldown;
+            s.safeguard = cs.safeguard; // from safety goggles
+            s.safeguard_cooldown = cs.safeguard_cooldown;
             s.burn = cs.burn; // from flame orb
             s.burn_cooldown = cs.burn_cooldown;
         }
@@ -1311,7 +1365,7 @@ impl Eid {
             Item::LUM_BERRY => {
                 heal(sim, 50.0);
                 status::clear_negative_status(sim, self, Some(self));
-                status::trigger_rune_protect(sim, self, 5000.0, Some(self));
+                status::trigger_safeguard(sim, self, 5000.0, Some(self));
             }
             Item::ORAN_BERRY => {
                 heal(sim, 50.0);
@@ -1408,7 +1462,7 @@ impl Eid {
 
         if sim[self].passive == Passive::GLUTTON {
             self.apply_stat(sim, Stat::HP, 10.0, true);
-            if sim[sim[self].ref_to_board_pokemon].hp > 750.0 {
+            if !self.is_ghost_opponent(sim) && sim[sim[self].ref_to_board_pokemon].hp > 750.0 {
                 if let Some(player) = self.player(sim) {
                     crate::effects::passives::add_title(sim, player, "GLUTTON");
                 }
@@ -1418,7 +1472,7 @@ impl Eid {
             self.add_shield(sim, 100.0, self, 0.0, false);
         }
         if sim[self].effects.has(EffectEnum::OVERGROW) {
-            self.add_ability_power(sim, 50.0, self, 0.0, false, false);
+            self.add_ability_power(sim, data::effect_cfg("OVERGROW", "abilityPower"), self, 0.0, false, false);
         }
     }
 
@@ -1491,6 +1545,10 @@ impl Eid {
     }
 }
 
+// the stats Spectral Thief takes, see spectral-thief.ts
+pub const STATS_STOLEN_BY_SPECTRAL_THIEF: [Stat; 9] =
+    [Stat::ATK, Stat::SPEED, Stat::DEF, Stat::SPE_DEF, Stat::AP, Stat::HP, Stat::CRIT_CHANCE, Stat::CRIT_POWER, Stat::LUCK];
+
 // port of pokemon-entity.ts:applyBigEaterBeltStatBuff
 pub fn apply_big_eater_belt_stat_buff(sim: &Simulation, pokemon: Eid, value: f64, caster: Caster, nb_digits: i32) -> f64 {
     let is_buff_or_buff_lost = value > 0.0
@@ -1500,7 +1558,8 @@ pub fn apply_big_eater_belt_stat_buff(sim: &Simulation, pokemon: Eid, value: f64
                 Caster::Environment => false,
             });
     if is_buff_or_buff_lost && sim[pokemon].items.has(Item::BIG_EATER_BELT) {
-        return js::round_to_n_digits_mode(value * 1.25, nb_digits, RoundMode::Down);
+        // round the size of the change down, so a buff and its removal stay equal
+        return js::sign(value) * js::round_to_n_digits_mode(js::abs(value) * 1.25, nb_digits, RoundMode::Down);
     }
     value
 }

@@ -23,7 +23,7 @@ LISTS = {  # (module, export) -> element enum
     ("Item", "TMsBronze"): "Item", ("Item", "TMsSilver"): "Item", ("Item", "TMsGold"): "Item", ("Synergy", "SynergyArray"): "Synergy",
     ("FlowerPot", "FlowerPots"): "FlowerPot", ("Item", "SpecialItems"): "Item", ("Item", "UnholdableItems"): "Item",
     ("Item", "BuriedTrash"): "Item", ("Item", "FossilStones"): "Item", ("Item", "TeraShards"): "Item",
-    ("Item", "ZCrystals"): "Item", ("Item", "AtlasItems"): "Item",
+    ("Item", "ZCrystals"): "Item", ("Item", "AtlasItems"): "Item", ("Item", "AbsorbedItems"): "Item",
     ("Item", "DubiousGadgets"): "Item", ("Item", "Mushrooms"): "Item", ("Item", "SynergyItemsNoSpecial"): "Item",
     ("Item", "MissionOrders"): "Item", ("Item", "ItemComponentsNoScarf"): "Item", ("Item", "Gifts"): "Item",
     ("Item", "DishesGoingToInventory"): "Item", ("GiftShop", "GiftsTier1"): "Item", ("GiftShop", "GiftsTier2"): "Item",

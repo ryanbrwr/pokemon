@@ -2,7 +2,7 @@
 use crate::core::simulation::Simulation;
 use crate::data::synergy_thresholds;
 use crate::enums::*;
-use crate::js::{OrderedMap, OrderedSet};
+use crate::js::{self, OrderedMap, OrderedSet};
 use crate::models::pokemon::Pid;
 
 // port of synergies.ts:computeSynergies (FAMILY_OUTING rule not supported by the harness)
@@ -56,7 +56,7 @@ pub fn compute_synergies_rule(sim: &mut Simulation, board: &[Pid], bonus: &[(Syn
         let mut dragon: Vec<((Option<Pkm>, usize), OrderedSet<Synergy>)> = vec![];
         for (bi, pid) in board.iter().enumerate() {
             let p = &sim.pokemons[pid.0 as usize];
-            if p.position_y != 0 && p.types.has(Synergy::DRAGON) && p.types.size() > 1 {
+            if p.position_y != 0 && has_synergy(&p.types, Synergy::DRAGON) && p.types.size() > 1 {
                 let family = family_of(sim, bi, *pid);
                 let second = p.types.values()[1];
                 match dragon.iter_mut().find(|(f, _)| *f == family) {
@@ -87,8 +87,10 @@ pub fn compute_synergies_rule(sim: &mut Simulation, board: &[Pid], bonus: &[(Syn
             continue;
         }
         let nb = if passive == Passive::PROTEAN3 { 3 } else { 2 };
-        let mut sorted: Vec<Synergy> = synergies.keys();
-        sorted.sort_by(|a, b| synergies.get(*b).unwrap().partial_cmp(&synergies.get(*a).unwrap()).unwrap());
+        let mut sorted: Vec<Synergy> = sort_synergies(&synergies).into_iter().map(|(s, _)| s).collect();
+        if let Some(i) = sorted.iter().position(|s| *s == Synergy::STELLAR) {
+            sorted.remove(i);
+        }
         if sorted.iter().take(nb).any(|s| *s == Synergy::DRAGON) {
             let i = sorted.iter().position(|s| *s == Synergy::DRAGON).unwrap();
             if i > 0 {
@@ -99,7 +101,7 @@ pub fn compute_synergies_rule(sim: &mut Simulation, board: &[Pid], bonus: &[(Syn
         let mut again = false;
         for i in 0..nb {
             let Some(&t) = sorted.get(i) else { continue };
-            if !sim.pokemons[pid.0 as usize].types.has(t) && synergies.get(t).unwrap() > 0.0 {
+            if !has_synergy(&sim.pokemons[pid.0 as usize].types, t) && synergies.get(t).unwrap() > 0.0 {
                 sim.pokemons[pid.0 as usize].types.add(t);
                 synergies.set(t, synergies.get(t).unwrap_or(0.0) + 1.0);
                 if t == Synergy::DRAGON {
@@ -119,32 +121,86 @@ pub fn compute_synergies_rule(sim: &mut Simulation, board: &[Pid], bonus: &[(Syn
         let pokemon = &mut sim.pokemons[pid.0 as usize];
         if pokemon.name.as_str().starts_with("ARCEUS") {
             let Some(first) = pokemon.types.values().first().copied() else { continue };
-            let form = match first {
-                Synergy::BUG => Pkm::ARCEUS_BUG,
-                Synergy::DARK => Pkm::ARCEUS_DARK,
-                Synergy::DRAGON | Synergy::FOSSIL => Pkm::ARCEUS_DRAGON,
-                Synergy::ELECTRIC => Pkm::ARCEUS_ELECTRIC,
-                Synergy::FIGHTING | Synergy::WILD => Pkm::ARCEUS_FIGHTING,
-                Synergy::FIRE | Synergy::GOURMET => Pkm::ARCEUS_FIRE,
-                Synergy::FLYING => Pkm::ARCEUS_FLYING,
-                Synergy::GHOST => Pkm::ARCEUS_GHOST,
-                Synergy::GRASS | Synergy::FLORA => Pkm::ARCEUS_GRASS,
-                Synergy::GROUND | Synergy::FIELD => Pkm::ARCEUS_GROUND,
-                Synergy::ICE => Pkm::ARCEUS_ICE,
-                Synergy::POISON | Synergy::MONSTER => Pkm::ARCEUS_POISON,
-                Synergy::PSYCHIC | Synergy::SOUND => Pkm::ARCEUS_PSYCHIC,
-                Synergy::ROCK => Pkm::ARCEUS_ROCK,
-                Synergy::STEEL | Synergy::ARTIFICIAL => Pkm::ARCEUS_STEEL,
-                Synergy::WATER | Synergy::AQUATIC => Pkm::ARCEUS_WATER,
-                Synergy::FAIRY | Synergy::AMORPHOUS => Pkm::ARCEUS_FAIRY,
-                _ => continue,
-            };
+            let form = arceus_form_per_synergy(first);
             if let Some(index) = pkm_index(form) {
                 pokemon.index = index;
             }
         }
     }
+
+    // compute stellar
+    let stellar_level = synergies.get(Synergy::STELLAR).unwrap_or(0.0);
+    if stellar_level != 0.0 {
+        if stellar_level >= 3.0 {
+            // gives all synergies their max
+            for synergy in Synergy::ALL.into_iter().filter(|s| *s != Synergy::STELLAR) {
+                let max_threshold = synergy_thresholds(synergy).last().copied().unwrap_or(0.0);
+                synergies.set(synergy, js::max(synergies.get(synergy).unwrap_or(0.0), max_threshold));
+            }
+        } else {
+            for (synergy, level) in synergies.entries() {
+                if synergy != Synergy::STELLAR && level >= synergy_thresholds(synergy).first().copied().unwrap_or(0.0) {
+                    synergies.set(synergy, synergies.get(synergy).unwrap_or(0.0) + stellar_level);
+                }
+            }
+        }
+    }
+
     synergies
+}
+
+// port of core/synergies.ts:hasSynergy
+pub fn has_synergy(types: &OrderedSet<Synergy>, synergy: Synergy) -> bool {
+    types.has(synergy) || types.has(Synergy::STELLAR)
+}
+
+// port of config/game/pokemons.ts:ArceusFormPerSynergy
+pub fn arceus_form_per_synergy(synergy: Synergy) -> Pkm {
+    match synergy {
+        Synergy::BUG => Pkm::ARCEUS_BUG,
+        Synergy::DARK => Pkm::ARCEUS_DARK,
+        Synergy::DRAGON | Synergy::FOSSIL => Pkm::ARCEUS_DRAGON,
+        Synergy::ELECTRIC => Pkm::ARCEUS_ELECTRIC,
+        Synergy::FIGHTING | Synergy::WILD => Pkm::ARCEUS_FIGHTING,
+        Synergy::FIRE | Synergy::GOURMET => Pkm::ARCEUS_FIRE,
+        Synergy::FLYING => Pkm::ARCEUS_FLYING,
+        Synergy::GHOST => Pkm::ARCEUS_GHOST,
+        Synergy::GRASS | Synergy::FLORA => Pkm::ARCEUS_GRASS,
+        Synergy::GROUND | Synergy::FIELD => Pkm::ARCEUS_GROUND,
+        Synergy::ICE => Pkm::ARCEUS_ICE,
+        Synergy::POISON | Synergy::MONSTER => Pkm::ARCEUS_POISON,
+        Synergy::PSYCHIC | Synergy::SOUND => Pkm::ARCEUS_PSYCHIC,
+        Synergy::ROCK => Pkm::ARCEUS_ROCK,
+        Synergy::STEEL | Synergy::ARTIFICIAL => Pkm::ARCEUS_STEEL,
+        Synergy::WATER | Synergy::AQUATIC => Pkm::ARCEUS_WATER,
+        Synergy::FAIRY | Synergy::AMORPHOUS => Pkm::ARCEUS_FAIRY,
+        Synergy::HUMAN | Synergy::LIGHT | Synergy::STELLAR | Synergy::BABY | Synergy::NORMAL => Pkm::ARCEUS,
+    }
+}
+
+// port of synergies.ts:sortSynergies
+// sort by synergy level, then by number of synergy thresholds reached tier, then by order in the Synergies enum
+pub fn sort_synergies(synergies: &OrderedMap<Synergy, f64>) -> Vec<(Synergy, f64)> {
+    let enum_index = |s: Synergy| Synergy::ALL.iter().position(|x| *x == s).unwrap_or(0) as i64;
+    let tier = |s: Synergy, v: f64| synergy_thresholds(s).iter().filter(|n| **n <= v).count() as i64;
+    let mut entries = synergies.entries();
+    entries.sort_by(|(s1, v1), (s2, v2)| {
+        if v2 == v1 {
+            let tier1 = tier(*s1, *v1);
+            let tier2 = tier(*s2, *v2);
+            if tier2 == tier1 {
+                return (enum_index(*s2) - enum_index(*s1)).cmp(&0);
+            }
+            return (tier2 - tier1).cmp(&0);
+        }
+        (v2 - v1).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    entries
+}
+
+// port of synergies.ts:getDominantSynergy
+pub fn get_dominant_synergy(synergies: &OrderedMap<Synergy, f64>, choices: &[Synergy]) -> Option<Synergy> {
+    sort_synergies(synergies).into_iter().map(|(s, _)| s).find(|s| choices.contains(s))
 }
 
 // port of synergies.ts:addSynergiesGivenByItems
@@ -156,6 +212,17 @@ pub fn add_synergies_given_by_items(sim: &mut Simulation, pid: Pid) {
                 let mut t = OrderedSet::new();
                 t.add(s);
                 for x in p.types.values() {
+                    t.add(x);
+                }
+                p.types = t;
+            } else if item == Item::TERA_ORB {
+                // remove native types if stellar
+                let items = p.items.values();
+                let types = p.types.values();
+                let native_types: Vec<Synergy> = types.iter().copied().filter(|ty| !items.iter().any(|i| synergy_given_by_item(*i) == Some(*ty))).collect();
+                let mut t = OrderedSet::new();
+                t.add(s);
+                for x in types.into_iter().filter(|ty| !native_types.contains(ty)) {
                     t.add(x);
                 }
                 p.types = t;

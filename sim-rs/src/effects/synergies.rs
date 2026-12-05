@@ -6,9 +6,9 @@ use crate::core::pokemon_entity::{Eid, Team};
 use crate::core::pokemon_state::{self, DamageResult};
 use crate::core::simulation::Simulation;
 use crate::core::simulation_command::SimulationCommand;
-use crate::data::{config_at, data, synergy_tiers};
+use crate::data::{config_at, data, effect_cfg, effect_cfg_value, synergy_cfg, synergy_tiers};
 use crate::effects::{
-    Effect, HookKind, OnAttackArgs, OnAttackReceivedArgs, OnAttackReceivedEffect, OnAttackEffect, OnDamageReceivedArgs, OnDamageReceivedEffect, OnDeathArgs, OnDeathEffect,
+    BeforeTakingDamageArgs, BeforeTakingDamageReturn, Effect, HookKind, OnAttackArgs, OnAttackReceivedArgs, OnAttackReceivedEffect, OnAttackEffect, OnDamageReceivedArgs, OnDamageReceivedEffect, OnDeathArgs, OnDeathEffect,
     OnKillArgs, OnSimulationStartArgs, OnSimulationStartEffect, Origin,
 };
 use crate::enums::*;
@@ -103,16 +103,17 @@ impl Effect for FightingKnockbackEffect {
     // port of synergies.ts:FightingKnockbackEffect.apply
     fn on_damage_received(&self, sim: &mut Simulation, args: &OnDamageReceivedArgs) {
         let pokemon = args.pokemon;
+        let knockback_hit_count = synergy_cfg("FIGHTING", "knockbackHitCount");
         let block = sim[pokemon].count.fighting_block_count;
         // Fighting knockback for Pikachu Libre
-        if sim[pokemon].passive == Passive::PIKACHU_LIBRE && block > 0.0 && block % 10.0 == 0.0 {
+        if sim[pokemon].passive == Passive::PIKACHU_LIBRE && block > 0.0 && block % knockback_hit_count == 0.0 {
             status::trigger_rage(sim, pokemon, 2000.0);
         }
 
         // Fighting knockback
         let block = sim[pokemon].count.fighting_block_count;
         let (px, py, tx, ty) = (sim[pokemon].position_x, sim[pokemon].position_y, sim[pokemon].target_x, sim[pokemon].target_y);
-        if block > 0.0 && block % 10.0 == 0.0 && !args.is_retaliation && distance_c(px, py, tx, ty) == 1 {
+        if block > 0.0 && block % knockback_hit_count == 0.0 && !args.is_retaliation && distance_c(px, py, tx, ty) == 1 {
             let target_at_contact = sim.board.get_entity_on_cell(tx, ty);
             let Some(target_at_contact) = target_at_contact else { return };
             if sim[target_at_contact].range > 1.0 || distance_c(tx, ty, px, py) > 1 {
@@ -132,7 +133,7 @@ impl Effect for FightingKnockbackEffect {
     }
 }
 
-/// port of synergies.ts:FlyingProtectionEffect (OnDamageReceivedEffect, priority -1)
+/// port of synergies.ts:FlyingProtectionEffect (BeforeTakingDamageEffect, priority 1)
 pub struct FlyingProtectionEffect {
     pub origin: EffectEnum,
     pub flying_protection: Cell<f64>,
@@ -152,7 +153,7 @@ pub fn flying_protection_effect(_sim: &mut Simulation, tier: EffectEnum) -> Rc<d
 
 impl Effect for FlyingProtectionEffect {
     fn kind(&self) -> HookKind {
-        HookKind::OnDamageReceived
+        HookKind::BeforeTakingDamage
     }
     fn class_name(&self) -> &'static str {
         "FlyingProtectionEffect"
@@ -161,23 +162,41 @@ impl Effect for FlyingProtectionEffect {
         Some(Origin::Effect(self.origin))
     }
     fn priority(&self) -> f64 {
-        -1.0
+        1.0
     }
     fn as_any(&self) -> &dyn Any {
         self
     }
     // port of synergies.ts:FlyingProtectionEffect.apply
-    fn on_damage_received(&self, sim: &mut Simulation, args: &OnDamageReceivedArgs) {
+    fn before_taking_damage(&self, sim: &mut Simulation, args: &BeforeTakingDamageArgs) -> BeforeTakingDamageReturn {
         let pokemon = args.pokemon;
+        let residual_damage = args.residual_damage;
         let fp = self.flying_protection.get();
-        if fp > 0.0 && sim[pokemon].hp > 0.0 && pokemon.can_move(sim) && !sim[pokemon].status.paralysis {
-            let pc_hp = sim[pokemon].hp / sim[pokemon].max_hp;
+        // Flying protection
+        if fp > 0.0 && residual_damage > 0.0 && sim[pokemon].hp > 0.0 && pokemon.can_move(sim) && !sim[pokemon].status.paralysis {
+            let hp_ratio_after_damage = (sim[pokemon].hp - residual_damage) / sim[pokemon].max_hp;
             let should_proc_at_50 = sim[pokemon].effects.has(EffectEnum::MAX_AIRSTREAM) || sim[pokemon].effects.has(EffectEnum::SKYDIVE);
-            if (fp == 1.0 && pc_hp < 0.2) || (should_proc_at_50 && fp == 2.0 && pc_hp < 0.5) {
+            let last_hp_threshold = if should_proc_at_50 {
+                effect_cfg("MAX_AIRSTREAM", "secondHpThresholdPercent") / 100.0
+            } else {
+                effect_cfg("TAILWIND", "hpThresholdPercent") / 100.0
+            };
+            let first_hp_threshold = effect_cfg("MAX_AIRSTREAM", "firstHpThresholdPercent") / 100.0;
+            if (fp == 1.0 && hp_ratio_after_damage < last_hp_threshold) || (should_proc_at_50 && fp == 2.0 && hp_ratio_after_damage < first_hp_threshold) {
                 self.flying_protection.set(fp - 1.0);
                 pokemon.fly_away(sim, None, None);
+                let is_attack = args.attack_type == Some(AttackType::PHYSICAL) || args.attack_type == Some(AttackType::TRUE);
+                let cannot_miss = is_attack
+                    && (args.attacker.map(|a| sim[a].items.has(Item::XRAY_VISION) || sim[a].effects.has(EffectEnum::LOCK_ON)).unwrap_or(false)
+                        || sim[pokemon].effects.has(EffectEnum::VICTINI_PASSIVE));
+                if cannot_miss {
+                    return BeforeTakingDamageReturn::default(); // triggers the fly away but doesn't dodge the damage because of X-ray vision
+                }
+                sim[pokemon].count.dodge_count += 1.0;
+                return BeforeTakingDamageReturn { new_death: Some(false), new_taken_damage: Some(0.0), new_residual_damage: Some(0.0) };
             }
         }
+        BeforeTakingDamageReturn::default()
     }
 }
 
@@ -204,14 +223,15 @@ impl Effect for GroundHoleEffect {
     // port of synergies.ts:GroundHoleEffect (constructor callback)
     fn on_spawn(&self, sim: &mut Simulation, pokemon: Eid, player: Option<usize>, _is_spawn: bool) {
         let synergy_tier = self.synergy_tier;
-        let is_red = player.map(|p| sim.players[p].team == Team::RED_TEAM as i32 as f64).unwrap_or(false);
+        let is_red = sim[pokemon].team == Team::RED_TEAM;
         let y = if is_red { BOARD_HEIGHT - 1 - sim[pokemon].position_y } else { sim[pokemon].position_y };
         let index = y * BOARD_WIDTH + sim[pokemon].position_x;
         let hole_level = player
             .and_then(|p| if index >= 0 { sim.players[p].ground_holes.get(index as usize).copied() } else { None })
             .unwrap_or(0.0);
         let mut def_buff = hole_level * config_at_nan("synergies", "GROUND_DEF_BUFF_PER_SYNERGY_TIER", synergy_tier);
-        let mut atk_buff = if hole_level == 5.0 { config_at_nan("synergies", "GROUND_ATK_BUFF_PER_SYNERGY_TIER", synergy_tier) } else { 0.0 };
+        let max_depth = synergy_cfg("GROUND", "maxDepth");
+        let mut atk_buff = if hole_level == max_depth { config_at_nan("synergies", "GROUND_ATK_BUFF_PER_SYNERGY_TIER", synergy_tier) } else { 0.0 };
         if synergy_tier == 4.0 {
             let mut nb_fully_dug_rows = 0.0;
             for start_idx in [0usize, 8, 16] {
@@ -221,7 +241,7 @@ impl Effect for GroundHoleEffect {
                         let holes = &sim.players[p].ground_holes;
                         let end = (start_idx + 8).min(holes.len());
                         let start = start_idx.min(end);
-                        holes[start..end].iter().all(|h| *h == 5.0)
+                        holes[start..end].iter().all(|h| *h == max_depth)
                     }
                     None => true,
                 };
@@ -229,9 +249,9 @@ impl Effect for GroundHoleEffect {
                     nb_fully_dug_rows += 1.0;
                 }
             }
-            def_buff += nb_fully_dug_rows * 5.0;
+            def_buff += nb_fully_dug_rows * effect_cfg("DEEP_MINER", "defensePerFullRow");
             if nb_fully_dug_rows == 3.0 {
-                atk_buff += 8.0;
+                atk_buff += effect_cfg("DEEP_MINER", "attackAtFullBoard");
                 if let Some(p) = player {
                     let t = &mut sim.players[p].titles;
                     if !t.iter().any(|x| x == "MOLE") {
@@ -287,7 +307,35 @@ impl Effect for MonsterKillEffect {
         if sim[attacker].items.has(Item::BERSERK_GENE) {
             status::trigger_confusion(sim, attacker, 1000.0, Some(attacker), false);
         }
+        if !attacker.is_ghost_opponent(sim)
+            && self.origin == EffectEnum::MERCILESS
+            && sim.board.cells.iter().all(|c| match c {
+                None => true,
+                Some(p) => sim[*p].team == sim[attacker].team || (sim[*p].hp == 0.0 && !sim[*p].status.resurrecting),
+            })
+        {
+            attacker.add_attack(sim, 3.0, attacker, 0.0, false, true);
+            attacker.add_ability_power(sim, 10.0, attacker, 0.0, false, true);
+            attacker.add_max_hp(sim, 10.0, attacker, 0.0, false, true);
+            attacker.handle_heal(sim, 10.0, attacker, 0.0, false);
+        }
     }
+}
+
+// port of synergies.ts:monsterFlinchOnAttackEffect (one shared OnAttackEffect per origin)
+pub fn monster_flinch_on_attack_effect(sim: &mut Simulation, origin: EffectEnum) -> Rc<dyn Effect> {
+    let key = format!("synergies:monsterFlinchOnAttackEffect:{}", origin.as_str());
+    sim.singleton(&key, || {
+        OnAttackEffect::new(Some(Origin::Effect(origin)), |sim, args| {
+            let flinch_chance = effect_cfg_value("PURSUIT", &["flinchChance", "value"]) / 100.0;
+            let flinch_duration_seconds = synergy_cfg("MONSTER", "flinchDurationSeconds");
+            if let Some(target) = args.target {
+                if sim.chance(flinch_chance, Some(args.pokemon)) {
+                    status::trigger_flinch(sim, target, flinch_duration_seconds * 1000.0, Some(args.pokemon));
+                }
+            }
+        })
+    })
 }
 
 /// port of synergies.ts:OnFieldDeathEffect (OnDeathEffect, origin = tier)
@@ -322,7 +370,7 @@ impl Effect for OnFieldDeathEffect {
         sim.set_timeout(16.0, move |sim| {
             for cell in sim.board.for_each_cell() {
                 let Some(value) = cell.value else { continue };
-                if sim[value].team == sim[pokemon].team && sim[value].types.has(Synergy::FIELD) {
+                if sim[value].team == sim[pokemon].team && value.has_synergy(sim, Synergy::FIELD) {
                     sim[value].count.field_count += 1.0;
                     value.handle_heal(sim, heal, pokemon, 0.0, false);
                     value.add_speed(sim, speed_boost, value, 0.0, false, false);
@@ -365,7 +413,7 @@ impl Effect for SoundCryEffect {
         let attack_buff = config_at("synergies", "SOUND_ATK_BUFF_PER_SYNERGY_TIER", self.synergy_tier);
         let speed_buff = config_at("synergies", "SOUND_SPEED_BUFF_PER_SYNERGY_TIER", self.synergy_tier);
         let pp_gain = config_at("synergies", "SOUND_PP_GAIN_PER_SYNERGY_TIER", self.synergy_tier);
-        let chimecho = pokemon.adjacent_cells(sim).into_iter().filter_map(|c| c.value).find(|e| sim[*e].passive == Passive::CHIMECHO);
+        let chimecho = pokemon.adjacent_cells(sim).into_iter().filter_map(|c| c.value).find(|e| sim[*e].passive == Passive::CHIMECHO && sim[*e].team == sim[pokemon].team);
         if let Some(c) = chimecho {
             c.add_pp(sim, 3.0, pokemon, 0.0, false);
         }
@@ -400,11 +448,11 @@ pub fn electric_triple_attack_effect(sim: &mut Simulation) -> Rc<dyn Effect> {
             let mut is_supercharged = false;
             let attack_count = sim[pokemon].count.attack_count;
             if sim[pokemon].effects.has(EffectEnum::RISING_VOLTAGE) {
-                should_trigger_triple_attack = attack_count % 4.0 == 0.0;
+                should_trigger_triple_attack = attack_count % effect_cfg("RISING_VOLTAGE", "attackInterval") == 0.0;
             } else if sim[pokemon].effects.has(EffectEnum::POWER_SURGE) {
-                should_trigger_triple_attack = attack_count % 3.0 == 0.0;
+                should_trigger_triple_attack = attack_count % effect_cfg("POWER_SURGE", "attackInterval") == 0.0;
             } else if sim[pokemon].effects.has(EffectEnum::SUPERCHARGED) {
-                should_trigger_triple_attack = attack_count % 3.0 == 0.0;
+                should_trigger_triple_attack = attack_count % effect_cfg("POWER_SURGE", "attackInterval") == 0.0;
                 is_supercharged = true;
             }
             if should_trigger_triple_attack {
@@ -419,15 +467,27 @@ pub fn electric_triple_attack_effect(sim: &mut Simulation) -> Rc<dyn Effect> {
                         status::trigger_wound(sim, t, 4000.0, Some(pokemon));
                     }
                 }
-                pokemon_state::attack(sim, pokemon, target, true);
-                pokemon_state::attack(sim, pokemon, target, true);
+                if sim[pokemon].effects.has(EffectEnum::RAINBOW_BEAN_ELECTRIC) {
+                    pokemon.add_speed(sim, 5.0, pokemon, 0.0, false, false);
+                }
+                let team = sim[pokemon].team;
+                let has_drum_partner = sim.board.cells.iter().flatten().any(|e| {
+                    sim[*e].team == team && sim[*e].passive != Passive::DRUMMER && sim[*e].passive != Passive::INANIMATE
+                });
+                if sim[pokemon].passive == Passive::DRUMMER && has_drum_partner {
+                    crate::effects::passives::drum_beat(sim, pokemon);
+                    crate::effects::passives::drum_beat(sim, pokemon);
+                } else {
+                    pokemon_state::attack(sim, pokemon, target, true);
+                    pokemon_state::attack(sim, pokemon, target, true);
+                }
                 if is_supercharged {
                     if let Some(t) = target {
-                        t.add_pp(sim, -10.0, pokemon, 0.0, false);
+                        t.add_pp(sim, -effect_cfg("SUPERCHARGED", "ppBurn"), pokemon, 0.0, false);
                         sim[t].count.mana_burn_count += 1.0;
                         if pokemon.player(sim).is_some() && !pokemon.is_ghost_opponent(sim) {
                             let player = pokemon.player(sim).unwrap();
-                            crate::models::player::charge_cell_battery(sim, player, 5.0);
+                            crate::models::player::charge_cell_battery(sim, player, effect_cfg("SUPERCHARGED", "batteryChargePercent"));
                         }
                     }
                 }
@@ -448,15 +508,18 @@ pub fn human_heal_effect(sim: &mut Simulation) -> Rc<dyn Effect> {
             }
             let pokemon = args.pokemon;
             let e = &sim[pokemon].effects;
-            let lifesteal = if e.has(EffectEnum::MEDITATE) {
-                0.25
+            let mut lifesteal = if e.has(EffectEnum::MEDITATE) {
+                effect_cfg("MEDITATE", "lifestealPercent") / 100.0
             } else if e.has(EffectEnum::FOCUS_ENERGY) {
-                0.35
+                effect_cfg("FOCUS_ENERGY", "lifestealPercent") / 100.0
             } else if e.has(EffectEnum::CALM_MIND) {
-                0.5
+                effect_cfg("CALM_MIND", "lifestealPercent") / 100.0
             } else {
                 0.0
             };
+            if e.has(EffectEnum::RAINBOW_BEAN_HUMAN) {
+                lifesteal += 0.05;
+            }
             pokemon.handle_heal(sim, js::ceil(lifesteal * args.damage), pokemon, 0.0, false);
         })
     })
@@ -474,21 +537,23 @@ pub fn normal_shield_effect(sim: &mut Simulation) -> Rc<dyn Effect> {
             let entity = args.entity;
             let mut shield_bonus = 0.0;
             if sim[entity].effects.has(EffectEnum::STAMINA) {
-                shield_bonus = 15.0;
+                shield_bonus = effect_cfg("STAMINA", "shield");
             }
             if sim[entity].effects.has(EffectEnum::STRENGTH) {
-                shield_bonus += 20.0;
+                shield_bonus += effect_cfg("STRENGTH", "shield");
             }
             if sim[entity].effects.has(EffectEnum::ENDURE) {
-                shield_bonus += 25.0;
+                shield_bonus += effect_cfg("ENDURE", "shield");
             }
             if sim[entity].effects.has(EffectEnum::PURE_POWER) {
-                shield_bonus += 30.0;
+                shield_bonus += effect_cfg("PURE_POWER", "shield");
                 if sim[entity].items.values().iter().any(|i| SCARVES.contains(i)) {
                     // All Silk Scarf-made item holders gain 30% base Attack and 30 Ability Power.
-                    let v = js::round(0.3 * sim[entity].base_atk);
+                    let base_attack_bonus_percent = effect_cfg("PURE_POWER", "baseAttackBonusPercent");
+                    let ability_power = effect_cfg("PURE_POWER", "abilityPower");
+                    let v = js::round((base_attack_bonus_percent / 100.0) * sim[entity].base_atk);
                     entity.add_attack(sim, v, entity, 0.0, false, false);
-                    entity.add_ability_power(sim, 30.0, entity, 0.0, false, false);
+                    entity.add_ability_power(sim, ability_power, entity, 0.0, false, false);
                 }
             }
             if shield_bonus >= 0.0 {
@@ -629,22 +694,27 @@ pub fn wild_berserk_effect(sim: &mut Simulation) -> Rc<dyn Effect> {
     sim.singleton("synergies:wildBerserkEffect", || {
         OnDamageReceivedEffect::new(None, |sim, args: &OnDamageReceivedArgs| {
             let pokemon = args.pokemon;
-            if sim[pokemon].hp > 0.0 && sim[pokemon].hp < 0.3 * sim[pokemon].max_hp {
-                pokemon.add_speed(sim, 40.0, pokemon, 0.0, false, false);
-                let v = js::ceil(0.4 * sim[pokemon].base_atk);
+            let hp_threshold_percent = effect_cfg("BERSERK", "hpThresholdPercent");
+            let shield = effect_cfg("BERSERK", "shield");
+            let duration_seconds = effect_cfg("BERSERK", "durationSeconds");
+            let speed = effect_cfg("HUSTLE", "speed");
+            let base_attack_bonus_percent = effect_cfg("HUSTLE", "baseAttackBonusPercent");
+            if sim[pokemon].hp > 0.0 && sim[pokemon].hp < (hp_threshold_percent / 100.0) * sim[pokemon].max_hp {
+                pokemon.add_speed(sim, speed, pokemon, 0.0, false, false);
+                let v = js::ceil((base_attack_bonus_percent / 100.0) * sim[pokemon].base_atk);
                 pokemon.add_attack(sim, v, pokemon, 0.0, false, false);
-                pokemon.add_shield(sim, 30.0, pokemon, 0.0, false);
+                pokemon.add_shield(sim, shield, pokemon, 0.0, false);
                 // Remove the effect to avoid multiple triggers
                 let me = wild_berserk_effect(sim);
                 sim[pokemon].effects_set.delete(&me);
                 // Remove after 3 seconds
                 sim[pokemon].commands.push(SimulationCommand::delayed(
                     move |sim| {
-                        pokemon.add_speed(sim, -40.0, pokemon, 0.0, false, false);
-                        let v = -js::ceil(0.4 * sim[pokemon].base_atk);
+                        pokemon.add_speed(sim, -speed, pokemon, 0.0, false, false);
+                        let v = -js::ceil((base_attack_bonus_percent / 100.0) * sim[pokemon].base_atk);
                         pokemon.add_attack(sim, v, pokemon, 0.0, false, false);
                     },
-                    3000.0,
+                    duration_seconds * 1000.0,
                 ));
             }
         })
@@ -850,7 +920,7 @@ pub fn clone_bugs(sim: &mut Simulation, board_player: usize, team: Team, player:
     let effects = sim.team_effects(team).clone();
     let mut bug_team: Vec<Pid> = vec![];
     for pkm in sim.players[board_player].board.keys() {
-        if sim[pkm].types.has(Synergy::BUG) && sim[pkm].position_y != 0 {
+        if (crate::models::synergies::has_synergy(&sim[pkm].types, Synergy::BUG) || sim[pkm].dishes.has(Item::RAINBOW_BEAN)) && sim[pkm].position_y != 0 {
             bug_team.push(pkm);
         }
     }
@@ -868,16 +938,16 @@ pub fn clone_bugs(sim: &mut Simulation, board_player: usize, team: Team, player:
 
     let mut number_of_bugs_to_clone = 0usize;
     if effects.has(EffectEnum::COCOON) {
-        number_of_bugs_to_clone = 1;
+        number_of_bugs_to_clone = effect_cfg("COCOON", "copies") as usize;
     }
     if effects.has(EffectEnum::INFESTATION) {
-        number_of_bugs_to_clone = 2;
+        number_of_bugs_to_clone = effect_cfg("INFESTATION", "copies") as usize;
     }
     if effects.has(EffectEnum::HORDE) {
-        number_of_bugs_to_clone = 3;
+        number_of_bugs_to_clone = effect_cfg("HORDE", "copies") as usize;
     }
     if effects.has(EffectEnum::HEART_OF_THE_SWARM) {
-        number_of_bugs_to_clone = 4;
+        number_of_bugs_to_clone = effect_cfg("HEART_OF_THE_SWARM", "copies") as usize;
     }
     number_of_bugs_to_clone = number_of_bugs_to_clone.min(bug_team.len());
 
@@ -908,6 +978,75 @@ pub fn clone_bugs(sim: &mut Simulation, board_player: usize, team: Team, player:
                 }
             }
         }
+    }
+}
+
+/// port of synergies.ts:FossilPowerEffect (BeforeTakingDamageEffect, origin = tier)
+pub struct FossilPowerEffect {
+    pub origin: EffectEnum,
+    pub synergy_tier: f64,
+}
+
+// port of synergies.ts:FossilPowerEffect.constructor
+pub fn fossil_power_effect(_sim: &mut Simulation, tier: EffectEnum) -> Rc<dyn Effect> {
+    Rc::new(FossilPowerEffect { origin: tier, synergy_tier: synergy_tier_index(Synergy::FOSSIL, tier) })
+}
+
+impl Effect for FossilPowerEffect {
+    fn kind(&self) -> HookKind {
+        HookKind::BeforeTakingDamage
+    }
+    fn class_name(&self) -> &'static str {
+        "FossilPowerEffect"
+    }
+    fn origin(&self) -> Option<Origin> {
+        Some(Origin::Effect(self.origin))
+    }
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+    // port of synergies.ts:FossilPowerEffect.apply
+    fn before_taking_damage(&self, sim: &mut Simulation, args: &BeforeTakingDamageArgs) -> BeforeTakingDamageReturn {
+        let pokemon = args.pokemon;
+        let mut residual_damage = args.residual_damage;
+        let mut taken_damage = args.taken_damage;
+        if pokemon.has_synergy_effect(sim, Synergy::FOSSIL)
+            && sim[pokemon].hp - residual_damage <= (synergy_cfg("FOSSIL", "activationThresholdPercent") / 100.0) * sim[pokemon].max_hp
+        {
+            let e = &sim[pokemon].effects;
+            let (shield_percent, attack_percent) = if e.has(EffectEnum::FORGOTTEN_POWER) {
+                (effect_cfg("FORGOTTEN_POWER", "shieldPercent"), effect_cfg("FORGOTTEN_POWER", "attackPercent"))
+            } else if e.has(EffectEnum::ELDER_POWER) {
+                (effect_cfg("ELDER_POWER", "shieldPercent"), effect_cfg("ELDER_POWER", "attackPercent"))
+            } else {
+                (effect_cfg("ANCIENT_POWER", "shieldPercent"), effect_cfg("ANCIENT_POWER", "attackPercent"))
+            };
+            let shield = js::round(sim[pokemon].base_hp * (shield_percent / 100.0));
+            let attack_bonus = attack_percent / 100.0;
+            pokemon.add_shield(sim, shield, pokemon, 0.0, false);
+
+            //  When the Fossil Synergy effect is triggered, the received shield takes a maximum initial damage equal to 50% of the shield amount
+            let damage_on_shield = js::at_most(0.5 * shield, residual_damage);
+
+            sim[pokemon].shield_damage_taken += damage_on_shield;
+            taken_damage += damage_on_shield;
+            sim[pokemon].shield -= damage_on_shield;
+            residual_damage = 0.0;
+
+            let v = sim[pokemon].base_atk * attack_bonus;
+            pokemon.add_attack(sim, v, pokemon, 0.0, false, false);
+            pokemon.reset_cooldown(sim, 500.0, None);
+            for e in synergy_tiers(Synergy::FOSSIL) {
+                sim[pokemon].effects.delete(*e);
+            }
+            let me = sim[pokemon].effects_set.values().into_iter().find(|x| x.as_any().downcast_ref::<FossilPowerEffect>().map(|f| std::ptr::eq(f, self)).unwrap_or(false));
+            if let Some(me) = me {
+                sim[pokemon].effects_set.delete(&me);
+            }
+
+            return BeforeTakingDamageReturn { new_death: None, new_residual_damage: Some(residual_damage), new_taken_damage: Some(taken_damage) };
+        }
+        BeforeTakingDamageReturn::default()
     }
 }
 

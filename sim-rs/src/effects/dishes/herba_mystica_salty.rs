@@ -13,7 +13,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
     vec![EffectDecl::Instance(sim.singleton("dish:HERBA_MYSTICA_SALTY/0", || {
         OnSpawnEffect::new(None, |sim, entity, _player, _is_spawn| {
             // FIGHTING_PHASE_DURATION
-            status::trigger_rune_protect(sim, entity, 45000.0, Some(entity));
+            status::trigger_safeguard(sim, entity, 45000.0, Some(entity));
         })
     }))]
 }
