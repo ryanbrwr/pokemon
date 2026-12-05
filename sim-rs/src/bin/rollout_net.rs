@@ -277,6 +277,17 @@ fn main() {
                 s.mean_place,
             );
         }
+        "board-value" => {
+            let rows = pac_sim::worker::batch_env::read_board_rows(&holdout_boards_path).unwrap_or_else(|e| {
+                eprintln!("board-value: {e}");
+                std::process::exit(1);
+            });
+            for row in rows {
+                let v = pac_sim::worker::resources::row_value(&row);
+                println!("{}", serde_json::json!({"place": row["place"], "elo": row["elo"], "time": row["timeUtc"], "mode": row["gameMode"],
+                    "account": row["account"], "value": v, "units": row["units"].as_array().map(|a| a.len())}));
+            }
+        }
         other => {
             eprintln!("Unknown --mode {other} (expected eval, rollout, or holdout)");
             std::process::exit(2);

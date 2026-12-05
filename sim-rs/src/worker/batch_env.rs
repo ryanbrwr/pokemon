@@ -290,7 +290,18 @@ impl EnvSlot {
         self.seed = seed;
         self.seat = seat;
         self.config.seed = seed as i32;
+        let ghosts = crate::worker::ghost::config()
+            .and_then(|cfg| crate::worker::ghost::draw(cfg, seed, seat).map(|d| (cfg, d)));
+        for (i, sc) in self.config.seats.iter_mut().enumerate() {
+            sc.is_bot = ghosts.as_ref().is_some_and(|(_, d)| d.iter().any(|&(s, _)| s == i));
+        }
         self.g = new_game(&mut self.config);
+        if let Some((cfg, d)) = &ghosts {
+            for &(s, b) in d {
+                let steps = crate::worker::ghost::steps(&cfg.boards[b], &cfg.schedule);
+                crate::game::side::bots::initialize(&mut self.g, s, &steps);
+            }
+        }
         self.plans = deal(seed);
         self.policies = std::array::from_fn(|s| {
             if self.record_teacher && (self.all_seats || s == seat) {
@@ -368,8 +379,11 @@ impl EnvSlot {
                             crate::policy::archetype_commit::shop_toward(&mut self.g, self.seat, a);
                         }
                         crate::policy::spend_down(&mut self.g, self.seat);
+                        let l9_acted = crate::policy::l9roll::apply(&mut self.g, self.seat);
                         crate::policy::mplan::apply(&mut self.g, self.seat, self.mplan);
-                        let should_deploy = if self.macro_fielding {
+                        let should_deploy = if l9_acted {
+                            true
+                        } else if self.macro_fielding {
                             let s = self.seat.min(7);
                             let cur_stage = self.g.state.stage_level as i32;
                             if self.user_fielded_stage[s] != cur_stage {
@@ -404,6 +418,7 @@ impl EnvSlot {
                             crate::policy::archetype_commit::field_toward(&mut self.g, self.seat, a, &pol_copy);
                         }
                         crate::policy::route::field(&mut self.g, self.seat, &pol_copy);
+                        crate::policy::l9roll::field(&mut self.g, self.seat);
                         crate::policy::assemble_meta_items(&mut self.g, self.seat, &pol_copy);
                     }
                     let stage = self.g.state.stage_level;
@@ -607,6 +622,9 @@ impl EnvSlot {
                 _ => true,
             });
         }
+        if self.g.state.phase == GamePhaseState::PICK && crate::policy::l9roll::saving(&self.g, self.seat) {
+            actions.retain(|a| !matches!(a, Action::Reroll | Action::Xp));
+        }
         if crate::policy::item_planner_enabled() && self.macro_only && !self.neural_lineup && self.g.state.phase == GamePhaseState::PICK {
             actions.retain(|a| match a {
                 Action::Equip { item, .. } => !crate::enums::ITEM_COMPONENTS.contains(item),
@@ -704,7 +722,7 @@ impl EnvSlot {
                 Vec::new()
             } else {
                 (0..self.g.seats())
-                    .filter(|&s| s != self.seat && self.g.state.players[s].alive)
+                    .filter(|&s| s != self.seat && self.g.state.players[s].alive && !self.g.world.players[s].is_bot)
                     .collect()
             };
 
@@ -732,7 +750,7 @@ impl EnvSlot {
                 if self.all_seats {
                     self.seat_queue.clear();
                     for s in 0..self.g.seats() {
-                        if self.g.state.players[s].alive {
+                        if self.g.state.players[s].alive && !self.g.world.players[s].is_bot {
                             self.seat_queue.push_back((s, 32));
                         }
                     }
@@ -766,13 +784,13 @@ impl EnvSlot {
                         let pol_refs: Vec<&Policy> =
                             (0..self.g.seats()).map(|s| &self.policies[s]).collect();
                         let all_alive: Vec<Seat> = (0..self.g.seats())
-                            .filter(|&s| self.g.state.players[s].alive)
+                            .filter(|&s| self.g.state.players[s].alive && !self.g.world.players[s].is_bot)
                             .collect();
                         drive(&mut self.g, &all_alive, &self.plans, &pol_refs);
                     } else if self.all_seats {
                         self.seat_queue.clear();
                         for s in 0..self.g.seats() {
-                            if self.g.state.players[s].alive {
+                            if self.g.state.players[s].alive && !self.g.world.players[s].is_bot {
                                 self.seat_queue.push_back((s, 1));
                             }
                         }
@@ -2208,6 +2226,7 @@ struct RlShard {
     priv_flat: Vec<u16>,
     ep_bq: Vec<f32>,
     pending_bq: f32,
+    board_value: Vec<f32>,
 }
 
 /// Future stages whose opening shop and held items feed the privileged critic (`PAC_PRIV_STAGES`, 0 = off).
@@ -2291,7 +2310,10 @@ impl RlShard {
             // Round feedback arrives on the step AFTER combat; attribute shaping to step t.
             let next_hp = if t + 1 < n { self.round_hp_delta[t + 1] } else { 0.0 };
             let next_res = if t + 1 < n { self.round_result[t + 1] as f32 } else { 0.0 };
-            let shp = shape_scale * (0.003 * next_hp.clamp(-30.0, 30.0) + 0.01 * next_res);
+            let mut shp = shape_scale * (0.003 * next_hp.clamp(-30.0, 30.0) + 0.01 * next_res);
+            if self.board_value.len() == n && t + 1 < n {
+                shp += crate::worker::resources::value_shape() * (self.board_value[t + 1] - self.board_value[t]) / 100.0;
+            }
             let pen = if step_penalty > 0.0 {
                 match self.chosen_kind[t] {
                     4 | 5 => -step_penalty,
@@ -2525,6 +2547,9 @@ pub fn rollout_entity_net(
                                 let net_out = net.forward(&out, &mut hiddens[s], stateless, mask_move, &mut scratch);
                                 let (a, lp) = sample_action(&scratch.joint_log_probs, n_act, false, temperature, &mut rng);
                                 seat_bufs[s].append_step(&out, a as i16, lp, net_out.value, mask_move, &h_prev[..d_model]);
+                                if crate::worker::resources::value_shape() > 0.0 {
+                                    seat_bufs[s].board_value.push(crate::worker::resources::fielded_gold(&slot.g, s) as f32);
+                                }
                                 (a, net_out.steer)
                             } else {
                                 let on = opp_net.as_ref().unwrap();
@@ -2794,7 +2819,7 @@ pub fn clustered_ci(games: &[HoldoutGame], keep: impl Fn(&HoldoutGame) -> bool, 
     (stats[draws * 25 / 1000], stats[draws * 975 / 1000])
 }
 
-fn read_board_rows(path: &std::path::Path) -> Result<Vec<serde_json::Value>, String> {
+pub fn read_board_rows(path: &std::path::Path) -> Result<Vec<serde_json::Value>, String> {
     let raw = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
     serde_json::from_slice(&raw).map_err(|e| e.to_string())
 }
@@ -2809,7 +2834,7 @@ pub fn load_training_boards(path: &std::path::Path, max_place: u64) -> Result<Ve
     sides_from_rows(crate::worker::holdout_guard::strip_holdout(read_board_rows(path)?), path, max_place)
 }
 
-fn sides_from_rows(rows: Vec<serde_json::Value>, path: &std::path::Path, max_place: u64) -> Result<Vec<crate::models::player::Side>, String> {
+pub(crate) fn sides_from_rows(rows: Vec<serde_json::Value>, path: &std::path::Path, max_place: u64) -> Result<Vec<crate::models::player::Side>, String> {
     let mut boards = Vec::new();
     for (i, row) in rows.iter().enumerate() {
         if max_place > 0 {
@@ -3236,11 +3261,25 @@ pub fn eval_holdout_boards(
                         slot.g.state.players[seat].item_picker = crate::policy::item_picker_enabled();
                         slot.g.state.players[seat].archetype_commit = crate::policy::archetype_commit::archetype_enabled();
                         slot.g.state.players[seat].route = crate::policy::route::route_enabled();
+                        let calib = std::env::var("PAC_GHOST_CALIB").is_ok();
+                        let mut calib_rows: Vec<serde_json::Value> = Vec::new();
+                        let mut calib_counts = (0u32, 0u32);
+                        let mut matched_sides: Vec<(i32, crate::models::player::Side)> = Vec::new();
+                        let matched_k: usize = std::env::var("PAC_MATCHED_K").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
                         let mut last_stage = [out.stage; 8];
                         let mut move_budget = [0i32; 8];
                         while out.done == 0 {
                             let s = if has_opp_net { (out.seat as usize).min(7) } else { seat };
                             if out.stage != last_stage[s] {
+                                if calib && s == seat {
+                                    calib_rows.push(crate::worker::ghost::calib_row(&slot.g, seat, last_stage[s], seed, 6, calib_counts));
+                                    calib_counts = (0, 0);
+                                }
+                                if matched_k > 0 && s == seat {
+                                    let mut side = capture_side(&slot.g, seat);
+                                    side.units.retain(|u| u.y > 0.0);
+                                    matched_sides.push((last_stage[s], side));
+                                }
                                 move_budget[s] = 0;
                                 last_stage[s] = out.stage;
                             }
@@ -3392,6 +3431,13 @@ pub fn eval_holdout_boards(
                                 let a = if t >= 0 && (t as usize) < n_act { t as usize } else { 0 };
                                 (a, out.teacher_steer)
                             };
+                            if calib && s == seat {
+                                match out.action_kind[act] {
+                                    1 => calib_counts.0 += 1,
+                                    2 => calib_counts.1 += 1,
+                                    _ => {}
+                                }
+                            }
                             if max_moves_per_stage > 0 && out.action_kind[act] == 5 {
                                 move_budget[s] += 1;
                             }
@@ -3407,6 +3453,21 @@ pub fn eval_holdout_boards(
                             crate::worker::decision_search::report(fd, score, place, wr);
                         }
                         let mut game = HoldoutGame { seed, seat, place, stage: out.stage, wins: 0.0, dmg: 0.0, bouts: 0 };
+                        if matched_k > 0 {
+                            let mut final_side = capture_side(&slot.g, seat);
+                            final_side.units.retain(|u| u.y > 0.0);
+                            matched_sides.push((out.stage, final_side));
+                            crate::worker::resources::matched_eval(seed, g_idx, place, &matched_sides, matched_k);
+                        }
+                        if calib {
+                            if let Ok(path) = std::env::var("PAC_GHOST_CALIB") {
+                                use std::io::Write;
+                                let row = serde_json::json!({"seed": seed, "place": place, "stages": calib_rows});
+                                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                                    let _ = f.write_all(format!("{}\n", row).as_bytes());
+                                }
+                            }
+                        }
                         let is_top2 = place <= 2;
                         if is_top2 {
                             top2_games += 1;

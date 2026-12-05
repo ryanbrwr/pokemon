@@ -4,6 +4,8 @@ pub mod batch_env;
 pub mod entity_net;
 pub mod human_meta;
 pub mod holdout_guard;
+pub mod ghost;
+pub mod resources;
 pub mod gpu_client;
 pub mod observation;
 pub mod rich_observation;

@@ -500,10 +500,12 @@ def main() -> None:
     parser.add_argument("--pfsp", action="store_true", help="Dynamically reweight practice vs craft games via PFSP (1 - wr)^p.")
     parser.add_argument("--pfsp-power", type=float, default=2.0, help="PFSP exponent p on (1 - winrate)^p.")
     parser.add_argument("--snapshot-every", type=int, default=0, help="Save a frozen league snapshot every N updates (0=off).")
+    parser.add_argument("--ghost-games", type=int, default=0, help="Target episodes per update in ghost lobbies (Boat mode; workers need PAC_GHOST boards).")
     parser.add_argument("--league-games", type=int, default=0, help="Target episodes per update vs frozen .pacnet league opponents (Boat mode).")
     parser.add_argument("--league-seed-pacnets", type=str, default="", help="Comma-separated initial .pacnet paths to seed into the league pool.")
     parser.add_argument("--opp-temperature", type=float, default=0.5, help="Sampling temperature for frozen .pacnet league opponents.")
     parser.add_argument("--board-quality-bonus", type=float, default=0.0, help="Terminal reward weight * (2*wr - 1), wr = final-board combat win rate vs 8 deduped elite top-4 boards.")
+    parser.add_argument("--value-shape", type=float, default=0.0, help="Boat workers' PAC_VALUE_SHAPE: potential-based reward w * delta(fielded unit gold) / 100 per step.")
     parser.add_argument("--elite-board-bonus", type=float, default=0.0, help="Terminal reward bonus * combat WR vs public-elite-boards.json (top-4 human boards).")
     parser.add_argument("--macro-mode", type=int, default=2, help="PAC_MACRO_ONLY mode published to Boat workers (1=macro-only, 2=macro+fielding).")
     parser.add_argument("--threads", type=int, default=32)
@@ -650,7 +652,8 @@ def main() -> None:
         n_prac, n_craft = opponent_budget()
         lg_names = sorted(league_wr_ema.keys())
         n_lg = args.league_games if lg_names else 0
-        tot = max(1, args.selfplay_games + n_prac + n_craft + n_lg)
+        tot = max(1, args.selfplay_games + n_prac + n_craft + n_lg + args.ghost_games)
+        gh_f = args.ghost_games / tot
         sp_f = args.selfplay_games / tot
         pr_f = n_prac / tot
         cr_f = n_craft / tot
@@ -669,11 +672,13 @@ def main() -> None:
             f"PRAC_FRAC={pr_f:.4f}\n"
             f"CRAFT_FRAC={cr_f:.4f}\n"
             f"LEAGUE_FRAC={lg_f:.4f}\n"
+            f"GHOST_FRAC={gh_f:.4f}\n"
             f"LEAGUE_LIST=\"{lg_list}\"\n"
             f"LEAGUE_WEIGHTS=\"{lg_weights}\"\n"
             f"OPP_TEMP={args.opp_temperature}\n"
             f"ELITE_BONUS={args.elite_board_bonus}\n"
             f"BQ_BONUS={args.board_quality_bonus}\n"
+            f"VALUE_SHAPE={args.value_shape}\n"
             f"MACRO_MODE={args.macro_mode}\n"
             f"META_DEPLOY={os.environ.get('PAC_META_DEPLOY', '0')}\n"
             f"GAMMA={args.gamma}\n"
@@ -716,12 +721,12 @@ def main() -> None:
         t0 = time.perf_counter()
         n_prac, n_craft = opponent_budget()
         n_lg = args.league_games if league_wr_ema else 0
-        target_eps = max(1, args.selfplay_games + n_prac + n_craft + n_lg)
+        target_eps = max(1, args.selfplay_games + n_prac + n_craft + n_lg + args.ghost_games)
         min_ver = max(1, update - args.boat_max_lag)
         res: Dict[str, object] = {"dirs": []}
-        ep_counts = {"sp": 0, "prac": 0, "craft": 0, "league": 0}
-        wr_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0, "league": 0.0}
-        place_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0, "league": 0.0}
+        ep_counts = {"sp": 0, "prac": 0, "craft": 0, "league": 0, "ghost": 0}
+        wr_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0, "league": 0.0, "ghost": 0.0}
+        place_sums = {"sp": 0.0, "prac": 0.0, "craft": 0.0, "league": 0.0, "ghost": 0.0}
         collected = 0
         shard_i = 0
         bq_sum, bq_n = 0.0, 0
@@ -774,7 +779,7 @@ def main() -> None:
                 place_sums[k] += mp * eps
                 collected += eps
                 shard_i += 1
-        for k in ("sp", "prac", "craft", "league"):
+        for k in ("sp", "prac", "craft", "league", "ghost"):
             if ep_counts[k] > 0:
                 res[k] = {
                     "episodes": ep_counts[k],
@@ -861,7 +866,7 @@ def main() -> None:
             step_decisions = sum(int(s["action"].shape[0]) for s in shards)
             total_decisions += step_decisions
             sp_stats, pr_stats, cr_stats = roll.get("sp"), roll.get("prac"), roll.get("craft")
-            total_episodes += sum(int(st["episodes"]) for st in (sp_stats, pr_stats, cr_stats) if st)
+            total_episodes += sum(int(st["episodes"]) for st in (sp_stats, pr_stats, cr_stats, roll.get("league"), roll.get("ghost")) if st)
             if pr_stats:
                 pfsp_wr["prac"] = 0.7 * pfsp_wr["prac"] + 0.3 * float(pr_stats["winrate"])
             if cr_stats:
@@ -888,6 +893,8 @@ def main() -> None:
             bq_stats = roll.get("bq")
             bq_str = f" bq={bq_stats['score']*100.0:4.1f}%(n={bq_stats['boards']})" if bq_stats else ""
             lg_str = f" wr_lg={lg_stats['winrate']*100.0:4.1f}%(n={int(lg_stats['episodes'])})" if lg_stats else ""
+            gh_stats = roll.get("ghost")
+            lg_str += f" gh_place={gh_stats['mean_place']:.2f}(n={int(gh_stats['episodes'])})" if gh_stats else ""
             sp_place = sp_stats["mean_place"] if sp_stats else 0.0
             print(
                 f"Upd {update:03d}/{args.updates} | roll={roll['sec']:.1f}s lrn={t_learn:.1f}s wait={t_wait:.1f}s "
