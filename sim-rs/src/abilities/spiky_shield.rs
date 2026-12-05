@@ -5,7 +5,7 @@ use crate::core::board;
 use crate::core::pokemon_entity::Eid;
 use crate::core::simulation::Simulation;
 use crate::enums::{Ability, AttackType};
-use crate::js::{self, by_stars};
+use crate::js::by_stars;
 use crate::models::status;
 use crate::utils::orientation::ORIENTATION_ARRAY;
 

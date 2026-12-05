@@ -17,7 +17,7 @@ impl AbilityStrategy for SearingShotStrategy {
     // port of searing-shot.ts:SearingShotStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
-        let Some(target) = target else { return };
+        let Some(_target) = target else { return };
         let damage = by_stars(&[30.0, 40.0, 50.0, 100.0], sim[pokemon].stars, 100.0);
         let burn_duration = by_stars(&[3000.0, 3000.0, 3000.0, 6000.0], sim[pokemon].stars, 6000.0);
         let cells = sim.board.get_cells_in_radius(sim[pokemon].position_x, sim[pokemon].position_y, 2.0, false);
