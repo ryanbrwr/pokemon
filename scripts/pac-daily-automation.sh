@@ -3,8 +3,9 @@
 #
 #   PAC_STATE=~/.capy/drive/project-pokemon/pac-scrape scripts/pac-daily-automation.sh
 #
-# PAC_STATE holds scraped-latest.json.gz (merged boards, all modes, version-tagged) and accounts.json ([{id}]).
-# The run works in ~/.capy/work/pac-daily, then writes back: scraped-latest.json.gz, v7-boards.json.gz,
+# PAC_STATE holds scraped-latest.json.gz (merged RANKED boards, version-tagged) and accounts.json ([{id}]).
+# Only RANKED games are kept (crew rule): rows of any other mode in the previous state are dropped on the next run.
+# The run works in ~/.capy/work/pac-daily, then writes back: scraped-latest.json.gz, v7-ranked-boards.json.gz,
 # train-leaderboard.json(.gz) and train-leaderboard-top4.json(.gz) rebuilt against the fixed holdout
 # (full-match/benchmark/holdout-leaderboard-2026-11-26.json, never changed here), counts.json and last-run.json.
 set -euo pipefail
@@ -28,8 +29,9 @@ work, state, day = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 rows = json.loads((work / "scraped-latest.json").read_text())
 prev = json.loads((work / "scraped-prev.json").read_text())
 band = lambda e: "<1100" if e < 1100 else ("1300+" if e >= 1300 else f"{e // 100 * 100}-{e // 100 * 100 + 99}")
+assert all(r.get("gameMode") == "RANKED" for r in rows), "non-ranked board in the scrape"
 c = collections.Counter((r.get("version"), band(r["elo"])) for r in rows)
-counts = {"day": day, "boards": len(rows), "new": len(rows) - len(prev),
+counts = {"day": day, "boards": len(rows), "new": len(rows) - len({r["recordId"] for r in prev if r.get("gameMode") == "RANKED"}),
           "byVersion": dict(collections.Counter(r.get("version") for r in rows)),
           "byVersionEloBand": {f"{v} {b}": n for (v, b), n in sorted(c.items())},
           "train": json.loads((work / "data/datasets.summary.json").read_text())["train"]["boards"]}
@@ -37,11 +39,12 @@ def put(name, data):
     with gzip.open(state / name, "wt") as f:
         f.write(data)
 put("scraped-latest.json.gz", json.dumps(rows))
-put("v7-boards.json.gz", json.dumps([r for r in rows if r.get("version") == "v7"]))
+put("v7-ranked-boards.json.gz", json.dumps([r for r in rows if r.get("version") == "v7"]))
+(state / "v7-boards.json.gz").unlink(missing_ok=True)
 for name in ("train-leaderboard.json", "train-leaderboard-top4.json"):
     put(name + ".gz", (work / "data" / name).read_text())
 (state / "counts.json").write_text(json.dumps(counts, indent=1) + "\n")
 (state / "last-run.json").write_text(json.dumps({"day": day, "ok": True, "new": counts["new"]}) + "\n")
 v = counts["byVersion"]
-print(f"PAC daily {day}: +{counts['new']} boards, total {counts['boards']} (v6.11.2 {v.get('v6.11.2', 0)}, v7 {v.get('v7', 0)}), training {counts['train']}")
+print(f"PAC daily {day}: +{counts['new']} ranked boards, total {counts['boards']} (v6.11.2 {v.get('v6.11.2', 0)}, v7 ranked {v.get('v7', 0)}), training {counts['train']}")
 EOF

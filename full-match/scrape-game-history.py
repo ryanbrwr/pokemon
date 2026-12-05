@@ -97,7 +97,7 @@ def main():
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--salt", default="poke9")
     parser.add_argument("--game-mode", default="RANKED", help="RANKED, or ALL for every mode (QUICKPLAY, CUSTOM_LOBBY, ...)")
-    parser.add_argument("--incremental", type=Path, help="previous output: fetch live pages per account only back to its newest known game, then merge")
+    parser.add_argument("--incremental", type=Path, help="previous output: fetch live pages per account only back to its newest known game, then merge (rows of other modes are dropped unless --game-mode ALL)")
     args = parser.parse_args()
     pacer = Pacer(args.rate)
     now = datetime.now(timezone.utc)
@@ -124,7 +124,7 @@ def main():
     hdir = "history-all" if allmodes else "history"
     previous, newest = [], {}
     if args.incremental:
-        previous = json.loads(args.incremental.read_text())
+        previous = [r for r in json.loads(args.incremental.read_text()) if allmodes or r.get("gameMode", "RANKED") == args.game_mode]
         for r in previous:
             t = datetime.fromisoformat(r["timeUtc"]).timestamp() * 1000
             newest[r["account"]] = max(newest.get(r["account"], 0), t)
