@@ -4,34 +4,34 @@
 `coverage-probe.ts`; upstream is not modified) and writes `data/coverage-cases.jsonl`, a supplementary corpus
 of fights selected because a probe showed the targeted feature firing in them. Target: 5 cases per ability, 3 per other feature.
 
-Baseline: 4148 cases of cases.jsonl. Supplement: 856 cases (ability 200, item 193, playeritem 63, tier 52, rule 60, pve 33, generic 20, passive 28, dish 130, pstate 17, combo 60), chosen from 2870 candidates.
-Oracle: 856 traces in 8.5s, 0 errors, 0 outcome mismatches vs the probe run.
+Baseline: 2639 cases of cases.jsonl. Supplement: 1005 cases (ability 426, item 114, playeritem 87, tier 32, rule 60, pve 33, generic 19, passive 24, dish 100, pstate 50, combo 60), chosen from 2980 candidates.
+Oracle: 1005 traces in 19s, 0 errors, 0 outcome mismatches vs the probe run.
 
 | category | features | covered before | covered after | at target before | at target after |
 |---|---|---|---|---|---|
-| ability | 563 | 539 | 563 | 531 | 563 |
-| abilityRed | 563 | 536 | 563 | 519 | 563 |
-| tm | 12 | 1 | 12 | 1 | 12 |
-| item | 195 | 139 | 194 | 136 | 194 |
-| itemEffect | 45 | 45 | 45 | 45 | 45 |
-| itemEffectPart | 70 | 63 | 70 | 57 | 70 |
-| playerItem | 29 | 8 | 29 | 8 | 29 |
-| tier | 218 | 208 | 218 | 195 | 218 |
-| applyEffect | 117 | 114 | 117 | 112 | 117 |
-| effectClass | 20 | 20 | 20 | 20 | 20 |
-| effectInstance | 8 | 7 | 8 | 7 | 8 |
+| ability | 611 | 551 | 611 | 548 | 611 |
+| abilityRed | 611 | 551 | 611 | 539 | 611 |
+| tm | 12 | 0 | 12 | 0 | 12 |
+| item | 220 | 195 | 219 | 188 | 219 |
+| itemEffect | 50 | 50 | 50 | 49 | 50 |
+| itemEffectPart | 79 | 69 | 79 | 65 | 79 |
+| playerItem | 29 | 0 | 29 | 0 | 29 |
+| tier | 224 | 216 | 224 | 209 | 224 |
+| applyEffect | 117 | 117 | 117 | 116 | 117 |
+| effectClass | 22 | 22 | 22 | 21 | 22 |
+| effectInstance | 8 | 6 | 7 | 6 | 7 |
 | status | 24 | 24 | 24 | 24 | 24 |
-| passive | 198 | 194 | 198 | 194 | 198 |
-| passiveEffect | 70 | 70 | 70 | 66 | 70 |
-| passiveEffectPart | 80 | 76 | 80 | 72 | 80 |
-| dish | 45 | 2 | 45 | 1 | 45 |
-| dishEffect | 39 | 2 | 39 | 1 | 39 |
-| dishEffectPart | 42 | 2 | 42 | 1 | 42 |
+| passive | 204 | 200 | 204 | 200 | 204 |
+| passiveEffect | 73 | 73 | 73 | 71 | 73 |
+| passiveEffectPart | 83 | 79 | 83 | 77 | 83 |
+| dish | 47 | 0 | 47 | 0 | 47 |
+| dishEffect | 41 | 0 | 41 | 0 | 41 |
+| dishEffectPart | 45 | 0 | 45 | 0 | 45 |
 | weather | 13 | 13 | 13 | 13 | 13 |
 | rule | 20 | 0 | 20 | 0 | 20 |
-| pve | 11 | 9 | 11 | 9 | 11 |
-| mode | 4 | 4 | 4 | 4 | 4 |
-| playerState | 7 | 1 | 7 | 1 | 7 |
+| pve | 11 | 0 | 11 | 0 | 11 |
+| mode | 4 | 2 | 4 | 2 | 4 |
+| playerState | 17 | 0 | 17 | 0 | 17 |
 
 Feature keys: `ability` cast; `tm` TM ability cast by a Human holding the TM; `item` held by a unit alive at 3 s;
 `itemEffect`/`passiveEffect`/`dishEffect` an effect from that registry applied; `playerItem` in `side.items` during a fight >= 3 s;
@@ -43,6 +43,10 @@ Feature keys: `ability` cast; `tm` TM ability cast by a Human holding the TM; `i
 **item** (1)
 
 - `item:WONDER_BOX`: replaced by two random craftable items when the fight starts (applyItemsEffects), so it is never held during a fight; the swap itself runs in every WONDER_BOX case
+
+**effectInstance** (1)
+
+- `effectInstance:fightingTrainingEffect`: 0 targeted candidates did not trigger it
 
 ## Below target
 

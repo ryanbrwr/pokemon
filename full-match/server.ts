@@ -44,10 +44,12 @@ async function create(agents: boolean, headless: boolean) {
 
 const server = new Server({
   transport: new WebSocketTransport({
-    verifyClient: info => {
-      const host = info.req.headers.host ?? ""
-      const origin = info.origin
-      return allowedHosts.includes(host) && (!origin || allowedHosts.includes(origin.replace(/^http:\/\//, "")))
+    beforeUpgrade: request => {
+      const host = request.headers.get("host") ?? ""
+      const origin = request.headers.get("origin")
+      if (!allowedHosts.includes(host) || (origin && !allowedHosts.includes(origin.replace(/^http:\/\//, "")))) {
+        return new globalThis.Response(null, { status: 403 })
+      }
     }
   }),
   greet: false,

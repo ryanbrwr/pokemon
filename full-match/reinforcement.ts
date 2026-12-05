@@ -9,7 +9,7 @@ import { ItemEffects } from "../.full-upstream/app/core/effects/items"
 import { PassiveEffects } from "../.full-upstream/app/core/effects/passives"
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
 import type { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokemon"
-import { computeSynergies } from "../.full-upstream/app/models/colyseus-models/synergies"
+import { previewSynergies } from "./synergy-preview"
 import { ExpTable, ItemStats, SynergyTiersThresholds } from "../.full-upstream/app/config"
 import type { IPokemon } from "../.full-upstream/app/types"
 import { Ability } from "../.full-upstream/app/types/enum/Ability"
@@ -371,7 +371,7 @@ function lateBoardPreview(player: Player, units: Pokemon[], bySquare: Map<number
       change(unit, copy)
       return copy
     })
-    const after = computeSynergies(board, player.bonusSynergies, player.specialGameRule)
+    const after = previewSynergies(board, player.bonusSynergies, player.specialGameRule)
     const afterDepths = new Map([...after].map(([trait, count]) => [trait, depth(trait, count)]))
     // These thresholds can trigger additional native changes to the held items or the board.
     if (equipmentSynergies.some(trait => (beforeDepths.get(trait) ?? 0) !== (afterDepths.get(trait) ?? 0))) return

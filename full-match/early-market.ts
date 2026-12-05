@@ -54,7 +54,7 @@ function upgradeTier(copy: Pokemon) {
 }
 
 export function annotateEarlyMarket(room: TrainingRoom, p: Player, actions: readonly Action[], options: Option[]) {
-  if (!inEarlyMarketScope(room.state.stageLevel, room.state.phase)) return
+  if (!inEarlyMarketScope(room.state.stageLevel, room.state.phase!)) return
   if (actions.length !== options.length) throw new Error("The early market annotation changed legal action count.")
   const legalBuySlots = new Set(actions.filter(action => action.type === "buy").map(action => action.index))
   const ownedCopies = new Map<Pkm, Pokemon[]>()
