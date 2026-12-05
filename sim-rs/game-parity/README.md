@@ -203,6 +203,10 @@ The results and the corpus statistics are in `data/manifest.json` and in the rep
 
 ## Caveats
 
+* v7 (schema 5): collection subclasses whose class name does not end in `Schema` are snapshotted as arrays by
+  `instanceof` (`player.effects`, an `Effects extends SetSchema`, is now the list of active effects; before it came
+  out as `{"deletedItems": {}}`). A Rust snapshot must emit `effects` as that array.
+
 * The replayer depends on `full-match/room.ts` (`TrainingRoom.onCreate` and its module-level Astral Barrage patch)
   as well as upstream. Other lab files change often. A log is only valid for the lab and upstream revision that
   recorded it, so re-record after `room.ts` changes.
