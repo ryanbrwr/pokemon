@@ -121,7 +121,8 @@ on_update(dt): time -= dt; roundTime; if time < 0 → updatePhaseNeeded
                else FIGHT → lockstep::update_fights(dt) (+ DOUBLE_UP reinforcements), all finished → time = 3000
                else TOWN  → mini_game::update(dt)
                updatePhaseNeeded && time < 0 → [UpdatePhase]
-on_update_phase: TOWN → stopTownPhase, stage 0→1, initializePickingPhase
+on_update_phase: phase unset (null) → initializeTownPhase (v7: start_game dispatches this)
+                 TOWN → stopTownPhase, stage 0→1, initializePickingPhase
                  PICK → stopPickingPhase, checkForLazyTeam, initializeFightingPhase
                  FIGHT → stopFightingPhase, carousel stage ? initializeTownPhase : initializePickingPhase
 ```
@@ -224,6 +225,8 @@ side replays policy code:
 {"t":"cmd","cmd":"OnBuyPokemonCommand","player":"seat-0","payload":{"index":2}}   TS payload keys
 {"t":"choice","player":"seat-0","choiceId":"u00123","index":1}   room.pickChoice
 {"t":"vector","player":"seat-0","x":3,"y":-2}                    miniGame.applyVector (town steering)
+{"t":"atlas","player":"seat-0","node":"lapras"}                  Transfer.ATLAS_NODE / TrainingRoom.unlockAtlasNode
+                            (ignored unless !gameFinished && stageLevel >= 20; engine event ["A",player,node])
 {"t":"rng","n":3}           Math.random draws harness code takes from the lobby stream
 {"t":"snapshot","label":"stage 4 PICK"}
 ```
@@ -245,6 +248,9 @@ event at lookup completion to preserve the order of the bot's four wand draws an
 The initial board appears immediately. After each fight, registered bots advance their progress
 and load the next board when its `roundsRequired` is reached. If the lookup finds no scenario,
 the host sends no event and the bot keeps its existing board.
+
+v7 room start: `start_game` dispatches `OnUpdatePhaseCommand` with `phase` null (snapshot writes
+`"phase": null` until then), which runs `initializeTownPhase`, exactly like GameRoom.startGame.
 
 ### 4.2 Snapshot (`io/snapshot.rs`)
 

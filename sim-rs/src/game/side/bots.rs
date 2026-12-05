@@ -249,7 +249,26 @@ pub fn get_category(_g: &mut Game, pkm: Pkm) -> String {
         let stages = tables.pokemons.get(pkm.as_str()).and_then(|p| p.stages);
         category.push_str(if stages == Some(2.0) { " 2S" } else { " 3S" });
     }
-    category.push_str(&format!(" T{}", data.stars));
+    let stars = if matches!(
+        pkm,
+        Pkm::DUDUNSPARCE
+            | Pkm::OVERQWIL
+            | Pkm::WYRDEER
+            | Pkm::MEGA_SABLEYE
+            | Pkm::HYDRAPPLE
+            | Pkm::MAUSHOLD_FOUR
+            | Pkm::PRIMAL_KYOGRE
+            | Pkm::PRIMAL_GROUDON
+            | Pkm::MEGA_RAYQUAZA
+            | Pkm::SHAYMIN_SKY
+            | Pkm::ULTRA_NECROZMA
+            | Pkm::ZACIAN_CROWNED
+    ) {
+        3.0
+    } else {
+        data.stars
+    };
+    category.push_str(&format!(" T{}", stars));
     if tables
         .pkm_duos
         .values()

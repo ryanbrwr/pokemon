@@ -242,7 +242,7 @@ pub fn update_regional_pool_from(g: &mut Game, player: Seat, map_changed: bool, 
             });
             if has_foreign_cloak {
                 crate::game::evolution::manager::evolve(g, burmys[0], player, crate::game::evolution::manager::EvolveArgs {
-                    evolution_override: Some(Pkm::MOTHIM), ..Default::default()
+                    evolution_override: Some(Pkm::MOTHIM), ..crate::game::evolution::manager::EvolveArgs::of(crate::game::evolution::manager::EvolutionType::ONE_TIME_EFFECT)
                 });
             }
         }

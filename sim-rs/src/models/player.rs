@@ -1387,7 +1387,10 @@ pub fn create_random_egg(sim: &mut Simulation, player: usize, shiny: bool) -> Pi
 // port of eggs.ts:giveRandomEgg
 pub fn give_random_egg(sim: &mut Simulation, player: usize, shiny: bool) -> Option<Pid> {
     let egg = create_random_egg(sim, player, shiny);
-    let x = (0..8).find(|x| get_pokemon_at(sim, player, *x, 0).is_none())?;
+    let Some(x) = (0..8).find(|x| get_pokemon_at(sim, player, *x, 0).is_none()) else {
+        sim.players[player].pending_pokemons_to_give.push(egg);
+        return Some(egg);
+    };
     sim.pokemons[egg.0 as usize].position_x = x;
     sim.pokemons[egg.0 as usize].position_y = 0;
     sim.players[player].board.set(egg, ());
