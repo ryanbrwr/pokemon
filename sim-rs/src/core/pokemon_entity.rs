@@ -133,6 +133,8 @@ pub struct PokemonEntity {
     pub name: Pkm,
     pub effects: EntityEffects,
     pub items: OrderedSet<Item>,
+    /// held items whose stats Spectral Thief took
+    pub item_stats_stolen: OrderedSet<Item>,
     pub types: OrderedSet<Synergy>,
     pub stars: f64,
     pub skill: Ability,
@@ -211,6 +213,7 @@ impl Eid {
             name: p.name,
             effects: EntityEffects::default(),
             items,
+            item_stats_stolen: OrderedSet::new(),
             types: p.types.values().into_iter().collect(),
             stars: p.stars,
             skill: p.skill,
@@ -349,6 +352,11 @@ impl Eid {
         (r.position_x == pl.light_x && r.position_y == pl.light_y)
             || sim[self].items.has(Item::SHINY_STONE)
             || (sim[self].passive == Passive::CONVERSION && sim[self].types.has(Synergy::LIGHT) && !sim[self].items.has(Item::LIGHT_BALL))
+    }
+
+    // port of pokemon-entity.ts:hasSynergy (synergies.ts:hasSynergy)
+    pub fn has_synergy(self, sim: &Simulation, synergy: Synergy) -> bool {
+        sim[self].types.has(synergy) || sim[self].types.has(Synergy::STELLAR)
     }
 
     // port of pokemon-entity.ts:hasSynergyEffect
@@ -747,13 +755,17 @@ impl Eid {
     }
 
     // port of pokemon-entity.ts:removeItem
-    pub fn remove_item(self, sim: &mut Simulation, item: Item, permanent: bool) {
+    pub fn remove_item(self, sim: &mut Simulation, item: Item, permanent: bool) -> bool {
+        if crate::enums::ABSORBED_ITEMS.contains(&item) {
+            return false;
+        }
         sim[self].items.delete(item);
         self.remove_item_effect(sim, item);
         if permanent && !self.is_ghost_opponent(sim) {
             let r = sim[self].ref_to_board_pokemon;
             sim.pokemons[r.0 as usize].items.delete(item);
         }
+        true
     }
 
     // port of pokemon-entity.ts:applyItemEffect
@@ -778,7 +790,12 @@ impl Eid {
 
     // port of pokemon-entity.ts:removeItemEffect
     pub fn remove_item_effect(self, sim: &mut Simulation, item: Item) {
+        let stolen = sim[self].item_stats_stolen.delete(item);
         for (stat, value) in data::item_stats(item) {
+            // Spectral Thief already took these stats from the unit
+            if stolen && STATS_STOLEN_BY_SPECTRAL_THIEF.contains(stat) {
+                continue;
+            }
             self.apply_stat(sim, *stat, -*value, false);
         }
         let ty = synergy_given_by_item(item);
@@ -1170,6 +1187,7 @@ impl Eid {
 
     // port of pokemon-entity.ts:resurrect
     pub fn resurrect(self, sim: &mut Simulation) {
+        sim[self].item_stats_stolen.clear();
         // Recalculate stats as it was at the start of the battle
         let r = sim[self].ref_to_board_pokemon;
         let (rx, ry) = (sim.pokemons[r.0 as usize].position_x, sim.pokemons[r.0 as usize].position_y);
@@ -1542,3 +1560,7 @@ mod effect_membership_tests {
         assert!(EffectEnum::ALL.into_iter().all(|effect| !clone.has(effect)));
     }
 }
+
+// port of pokemon-entity.ts:StatsStolenBySpectralThief
+const STATS_STOLEN_BY_SPECTRAL_THIEF: [Stat; 9] =
+    [Stat::ATK, Stat::SPEED, Stat::DEF, Stat::SPE_DEF, Stat::AP, Stat::HP, Stat::CRIT_CHANCE, Stat::CRIT_POWER, Stat::LUCK];
