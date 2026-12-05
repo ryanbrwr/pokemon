@@ -58,7 +58,7 @@ impl AbilityStrategy for ContinentalCrushStrategy {
                 for enemy in enemies_knockback {
                     let mut farthest_empty_cell: Option<(i32, i32)> = None;
                     let mut blocked = false;
-                    effect_in_orientation_from(sim, bx, by, team, pokemon, enemy, |_sim, cell| {
+                    effect_in_orientation_from(sim, bx, by, enemy, |_sim, cell| {
                         if cell.value.map(|v| v != enemy).unwrap_or(false) {
                             blocked = true;
                         } else {
@@ -81,21 +81,12 @@ impl AbilityStrategy for ContinentalCrushStrategy {
 }
 
 // port of board.ts:effectInOrientation for a plain `{ positionX, positionY, team }` origin and an
-// entity target (no maxRange). `caster` only feeds board.orientation, whose confusion branch a
-// plain object never takes (and dx = dy = 0 cannot happen here).
-fn effect_in_orientation_from(sim: &mut Simulation, ox: i32, oy: i32, team: Team, caster: Eid, target: Eid, mut effect: impl FnMut(&mut Simulation, Cell)) {
+// entity target (no maxRange). The plain origin has no `status`, so orientation never draws. The
+// "touch the original target" fallback is dead upstream: `isEntity` tests
+// `hasOwnProperty("positionX")`, and schema fields are prototype accessors.
+fn effect_in_orientation_from(sim: &mut Simulation, ox: i32, oy: i32, target: Eid, mut effect: impl FnMut(&mut Simulation, Cell)) {
     let (tx, ty) = (sim[target].position_x, sim[target].position_y);
-    let o = board::orientation(sim, ox, oy, tx, ty, caster, None);
-    let mut targets_hit = 0;
-    let mut apply = |sim: &mut Simulation, x: i32, y: i32| {
-        let value = sim.board.get_entity_on_cell(x, y);
-        if let Some(v) = value {
-            if sim[v].team != team {
-                targets_hit += 1;
-            }
-        }
-        effect(sim, Cell { x, y, value });
-    };
+    let o = board::orientation_of(sim, ox, oy, tx, ty, None);
     let (rows, cols) = (sim.board.rows, sim.board.columns);
     let (dx, dy) = match o {
         Orientation::UP => (0, 1),
@@ -109,13 +100,10 @@ fn effect_in_orientation_from(sim: &mut Simulation, ox: i32, oy: i32, team: Team
     };
     let (mut x, mut y) = (ox + dx, oy + dy);
     while x >= 0 && x < cols && y >= 0 && y < rows {
-        apply(sim, x, y);
+        let value = sim.board.get_entity_on_cell(x, y);
+        effect(sim, Cell { x, y, value });
         x += dx;
         y += dy;
-    }
-    if targets_hit == 0 {
-        // should at least touch the original target
-        effect(sim, Cell { x: tx, y: ty, value: Some(target) });
     }
 }
 
