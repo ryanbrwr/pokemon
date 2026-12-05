@@ -114,12 +114,12 @@ pub fn on_acquired(g: &mut Game, pid: Pid, player: Seat) {
         Pkm::COSMOEM => {
             p.stacks = -1.0;
             p.hp -= 10.0;
-            p.hp -= 80.0;
+            p.hp -= 100.0;
             p.max_hp = p.hp;
             None
         }
         Pkm::SOLGALEO | Pkm::LUNALA => {
-            p.hp -= 80.0;
+            p.hp -= 100.0;
             p.max_hp = p.hp;
             Some("STARGAZER")
         }
@@ -175,15 +175,17 @@ pub fn on_acquired(g: &mut Game, pid: Pid, player: Seat) {
             None
         }
         Pkm::NINJASK => {
+            let shed = crate::game::pokemon::factory::create_pokemon_from_name(
+                g,
+                Pkm::SHEDINJA,
+                crate::game::pokemon::factory::Custom::Player(player),
+            );
             if let Some(x) = crate::game::utils::get_first_available_position_in_bench(g, player) {
-                let shed = crate::game::pokemon::factory::create_pokemon_from_name(
-                    g,
-                    Pkm::SHEDINJA,
-                    crate::game::pokemon::factory::Custom::Player(player),
-                );
                 g.world.pokemons[shed.0 as usize].position_x = x;
                 g.world.pokemons[shed.0 as usize].position_y = 0;
                 g.world.players[player].board.set(shed, ());
+            } else {
+                g.world.players[player].pending_pokemons_to_give.push(shed);
             }
             None
         }
@@ -270,18 +272,89 @@ pub fn update_castform(g: &mut Game, pid: Pid, player: Seat) {
     }
 }
 
-// port of pokemon.ts:evolutionRule.divergentEvolution
-pub fn divergent_evolution(g: &mut Game, pid: Pid, player: Seat) -> Option<Pkm> {
-    divergent_evolution_with_item(g, pid, player, None)
+// port of synergies.ts:sortSynergies comparator (negative = `a` sorts first)
+fn compare_synergies(g: &Game, seat: Seat, a: Synergy, b: Synergy) -> std::cmp::Ordering {
+    let pl = &g.world.players[seat];
+    let (v1, v2) = (pl.synergy(a), pl.synergy(b));
+    if v2 == v1 {
+        let tier = |s: Synergy, v: f64| crate::data::synergy_thresholds(s).iter().filter(|n| **n <= v).count();
+        let (t1, t2) = (tier(a, v1), tier(b, v2));
+        if t2 == t1 {
+            return (b as usize).cmp(&(a as usize));
+        }
+        return t2.cmp(&t1);
+    }
+    v2.partial_cmp(&v1).unwrap_or(std::cmp::Ordering::Equal)
 }
 
-// port of pokemon.ts:evolutionRule.divergentEvolution, including item-rule arguments
-pub fn divergent_evolution_with_item(
+// port of synergies.ts:getDominantSynergy(player.synergies.toMap(), choices): the first of the
+// sorted synergies (all synergies are in the map) that is one of `choices`
+pub fn get_dominant_synergy(g: &Game, seat: Seat, choices: &[Synergy]) -> Option<Synergy> {
+    let mut best: Option<Synergy> = None;
+    for &c in choices {
+        best = match best {
+            Some(b) if compare_synergies(g, seat, b, c) != std::cmp::Ordering::Greater => Some(b),
+            _ => Some(c),
+        };
+    }
+    best
+}
+
+// port of pokemon.ts:evolutionRule.divergentEvolution(pokemon, player, context)
+pub fn divergent_evolution(
     g: &mut Game,
     pid: Pid,
     seat: Seat,
-    item: Option<Item>,
+    context: &crate::game::evolution::manager::EvolveArgs,
 ) -> Option<Pkm> {
+    let item = context.item_given;
+    let dominant = |g: &Game, a: Synergy, b: Synergy| get_dominant_synergy(g, seat, &[a, b]);
+    match g.world.pokemons[pid.0 as usize].name {
+        Pkm::KIRLIA => {
+            return Some(if dominant(g, Synergy::FIGHTING, Synergy::FAIRY) == Some(Synergy::FIGHTING) { Pkm::GALLADE } else { Pkm::GARDEVOIR })
+        }
+        Pkm::SLOWPOKE => {
+            return Some(if dominant(g, Synergy::PSYCHIC, Synergy::WATER) == Some(Synergy::PSYCHIC) { Pkm::SLOWKING } else { Pkm::SLOWBRO })
+        }
+        Pkm::GALARIAN_SLOWPOKE => {
+            return Some(if dominant(g, Synergy::PSYCHIC, Synergy::POISON) == Some(Synergy::PSYCHIC) {
+                Pkm::GALARIAN_SLOWKING
+            } else {
+                Pkm::GALARIAN_SLOWBRO
+            })
+        }
+        Pkm::CLAMPERL => {
+            return Some(if dominant(g, Synergy::PSYCHIC, Synergy::DARK) == Some(Synergy::DARK) { Pkm::HUNTAIL } else { Pkm::GOREBYSS })
+        }
+        Pkm::ESPURR => {
+            return Some(if dominant(g, Synergy::PSYCHIC, Synergy::FIELD) == Some(Synergy::PSYCHIC) {
+                Pkm::MEOWSTIC_MALE
+            } else {
+                Pkm::MEOWSTIC_FEMALE
+            })
+        }
+        Pkm::CHARIZARD => {
+            return Some(if dominant(g, Synergy::FLYING, Synergy::FIRE) == Some(Synergy::FIRE) {
+                Pkm::MEGA_CHARIZARD_X
+            } else {
+                Pkm::MEGA_CHARIZARD_Y
+            })
+        }
+        Pkm::MEWTWO => {
+            return Some(if dominant(g, Synergy::PSYCHIC, Synergy::MONSTER) == Some(Synergy::MONSTER) {
+                Pkm::MEGA_MEWTWO_X
+            } else {
+                Pkm::MEGA_MEWTWO_Y
+            })
+        }
+        Pkm::GLALIE => {
+            return Some(if context.mega_stone_used { Pkm::MEGA_GLALIE } else { Pkm::FROSLASS })
+        }
+        Pkm::WURMPLE => {
+            return Some(if g.world.players[seat].has_synergy_active(Synergy::POISON) { Pkm::CASCOON } else { Pkm::SILCOON })
+        }
+        _ => {}
+    }
     let p = &g.world.pokemons[pid.0 as usize];
     let pl = &g.world.players[seat];
     let regional = |a, b| {
@@ -297,46 +370,10 @@ pub fn divergent_evolution_with_item(
         Pkm::GOOMY => regional(Pkm::HISUI_SLIGGOO, Pkm::SLIGOO),
         Pkm::PIKACHU => regional(Pkm::ALOLAN_RAICHU, Pkm::RAICHU),
         Pkm::QUILAVA => regional(Pkm::HISUIAN_TYPHLOSION, Pkm::TYPHLOSION),
-        Pkm::WURMPLE => regional(Pkm::CASCOON, Pkm::SILCOON),
         Pkm::KOFFING => regional(Pkm::GALARIAN_WEEZING, Pkm::WEEZING),
         Pkm::EXEGGCUTE => regional(Pkm::ALOLAN_EXEGGUTOR, Pkm::EXEGGUTOR),
         Pkm::PETILIL => regional(Pkm::HISUIAN_LILLIGANT, Pkm::LILIGANT),
         Pkm::BERGMITE => regional(Pkm::HISUI_AVALUGG, Pkm::AVALUGG),
-        Pkm::KIRLIA => {
-            if pl.synergy(Synergy::FIGHTING) >= pl.synergy(Synergy::FAIRY) {
-                Pkm::GALLADE
-            } else {
-                Pkm::GARDEVOIR
-            }
-        }
-        Pkm::SLOWPOKE => {
-            if pl.synergy(Synergy::PSYCHIC) >= pl.synergy(Synergy::WATER) {
-                Pkm::SLOWKING
-            } else {
-                Pkm::SLOWBRO
-            }
-        }
-        Pkm::GALARIAN_SLOWPOKE => {
-            if pl.synergy(Synergy::PSYCHIC) >= pl.synergy(Synergy::POISON) {
-                Pkm::GALARIAN_SLOWKING
-            } else {
-                Pkm::GALARIAN_SLOWBRO
-            }
-        }
-        Pkm::CLAMPERL => {
-            if pl.synergy(Synergy::DARK) >= pl.synergy(Synergy::PSYCHIC) {
-                Pkm::HUNTAIL
-            } else {
-                Pkm::GOREBYSS
-            }
-        }
-        Pkm::ESPURR => {
-            if pl.synergy(Synergy::PSYCHIC) >= pl.synergy(Synergy::FIELD) {
-                Pkm::MEOWSTIC_MALE
-            } else {
-                Pkm::MEOWSTIC_FEMALE
-            }
-        }
         Pkm::POLIWHIRL => {
             if pl
                 .board
