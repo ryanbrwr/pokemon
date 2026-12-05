@@ -309,7 +309,7 @@ fn hidden_power_e(sim: &mut Simulation, unown: Eid) {
 // port of hidden-power.ts:HiddenPowerOStrategy.process
 fn hidden_power_o(sim: &mut Simulation, pokemon: Eid) {
     let Some(player) = pokemon.player(sim) else { return };
-    let dishes: Vec<Item> = DISHES.iter().copied().filter(|d| *d != Item::HERBA_MYSTICA).collect();
+    let dishes: Vec<Item> = DISHES.iter().copied().filter(|d| *d != Item::HERBA_MYSTICA && *d != Item::BERRIES).collect();
     for p in sim.players[player].board.keys() {
         let can_eat = {
             let m = &sim[p];

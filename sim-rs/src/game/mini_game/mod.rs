@@ -116,6 +116,8 @@ pub fn initialize(g: &mut Game) {
                 0.0,
             )
         })
+        // disable stage 0 encounters in scribble to not overlap with special rules
+        .filter(|_| !(stage == 0.0 && g.state.special_game_rule.is_some()))
         .filter(|p| festival || !g.state.town_encounters.contains(p));
     if let Some(encounter) = g.state.town_encounter {
         if !g.state.town_encounters.contains(&encounter) {

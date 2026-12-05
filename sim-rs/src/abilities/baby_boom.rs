@@ -23,7 +23,7 @@ impl AbilityStrategy for BabyBoomStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, _prevent: bool) {
         default_process(sim, pokemon, target, crit, true);
         let nb_eggs_thrown = 3;
-        let nb_eggs_on_bench = 3;
+        let nb_eggs_on_bench = 2;
         let damage = 100.0;
         let golden_egg_chance = by_stars(&[0.1, 0.1, 0.1, 1.0], sim[pokemon].stars, 1.0);
         let team = sim[pokemon].team;

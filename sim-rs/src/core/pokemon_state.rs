@@ -81,7 +81,7 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
         dodge_chance += status_cfg("BLINDED", "accuracyReductionPercent") / 100.0;
     }
 
-    if sim.chance_cap(dodge_chance, Some(target), 0.9)
+    if (sim[target].status.flyaway_dodge || sim.chance_cap(dodge_chance, Some(target), 0.9))
         && !sim[pokemon].items.has(Item::XRAY_VISION)
         && !sim[pokemon].effects.has(EffectEnum::LOCK_ON)
         && !sim[target].status.paralysis
