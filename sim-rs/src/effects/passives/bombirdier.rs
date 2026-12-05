@@ -1,4 +1,5 @@
 //! port of core/effects/passives.ts:PassiveEffects[Passive.BOMBIRDIER]
+use crate::abilities::generated::rocky_payload::rocky_payload_effect;
 use crate::core::simulation::Simulation;
 use crate::effects::passives::PassiveRegistry;
 use crate::effects::{EffectDecl, OnMoveEffect};
@@ -20,9 +21,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                 } else {
                     false
                 };
-                let _ = crit;
-                // rockyPayloadEffect (core/abilities/rocky-payload.ts) belongs to the abilities port
-                sim.unsupported("passive:BOMBIRDIER:rockyPayloadEffect");
+                rocky_payload_effect(sim, pokemon, crit, (old_x, old_y), (new_x, new_y));
             }
         })
     }))]
