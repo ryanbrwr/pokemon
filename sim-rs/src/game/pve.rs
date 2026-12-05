@@ -112,7 +112,7 @@ pub fn get_rewards_propositions(g: &mut Game, stage: f64, player: Seat, shiny: b
 }
 
 // port of pokemon-factory.ts:PokemonFactory.makePveBoard
-pub fn make_pve_board(g: &mut Game, stage: &PveStage, shiny: bool, town_encounter: Option<Pkm>) -> Vec<Pid> {
+pub fn make_pve_board(g: &mut Game, stage: &PveStage, shiny: bool, marowak: bool) -> Vec<Pid> {
     let mut board = Vec::new();
     for (i, &(name, x, y)) in stage.board.iter().enumerate() {
         let pid = crate::models::pokemon_factory::create_pokemon_from_name_custom(&mut g.world, name, shiny, stage.emotion.as_deref().unwrap_or("Normal"));
@@ -122,7 +122,7 @@ pub fn make_pve_board(g: &mut Game, stage: &PveStage, shiny: bool, town_encounte
         for &(stat, value) in &stage.stat_boosts {
             crate::models::player::apply_stat_board(&mut g.world, pid, stat, value);
         }
-        if town_encounter == Some(Pkm::MAROWAK) {
+        if marowak {
             for &item in stage.marowak_items.get(i).into_iter().flatten() {
                 g.world.pokemons[pid.0 as usize].items.add(item);
             }
@@ -162,7 +162,7 @@ mod tests {
             assert_eq!(names(get_rewards_propositions(&mut g, stage, 0, shiny)), case["offers"]);
             assert_eq!(names(g.state.players[0].random_components_given.clone()), case["given"]);
             let definition = pve_stage(&mut g, stage).unwrap();
-            let board = make_pve_board(&mut g, &definition, shiny, (sample > 0).then_some(Pkm::MAROWAK));
+            let board = make_pve_board(&mut g, &definition, shiny, sample > 0);
             for (i, pid) in board.iter().enumerate() {
                 let p = &g.world.pokemons[pid.0 as usize];
                 let expected = &case["board"][i];

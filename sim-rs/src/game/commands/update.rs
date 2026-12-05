@@ -149,6 +149,7 @@ pub fn send_reinforcements(g: &mut Game, source: usize, target: usize) {
         after.status.resurrection = before.status.resurrection;
         after.status.rune_protect = before.status.rune_protect;
         after.status.rune_protect_cooldown = before.status.rune_protect_cooldown;
+        after.status.tree = before.status.tree;
         after.status.grass_field = before.status.grass_field;
         after.status.fairy_field = before.status.fairy_field;
         after.status.psychic_field = before.status.psychic_field;
@@ -231,7 +232,20 @@ pub fn check_end_game(g: &mut Game) -> bool {
     if g.state.game_mode == GameMode::DOUBLE_UP {
         return check_end_game_double_up(g);
     }
-    finish_if(g, room::get_number_of_players_alive(g) <= 1)
+    let alive = room::get_number_of_players_alive(g);
+    if finish_if(g, alive <= 1) {
+        return true;
+    }
+    if alive <= 2 {
+        for seat in 0..g.seats() {
+            if g.state.players[seat].alive
+                && g.world.players[seat].items.contains(&Item::MISSION_ORDER_BLACK)
+            {
+                model::complete_mission_order(g, seat, Item::MISSION_ORDER_BLACK);
+            }
+        }
+    }
+    false
 }
 
 // port of game-commands.ts:OnUpdatePhaseCommand.checkEndGameDoubleUp
@@ -266,18 +280,19 @@ pub fn compute_income(g: &mut Game, is_pve: bool, special_game_rule: Option<Spec
             .count() as f64;
         let coins = count(Item::GIMMIGHOUL_COIN);
         let amulets = count(Item::AMULET_COIN) + held;
-        let scales = count(Item::RED_SCALE);
         p.max_interest = 5.0 + coins - amulets;
         let mut income = 0.0;
         if special_game_rule != Some(SpecialGameRule::BLOOD_MONEY) {
             g.state.players[seat].interest = js::at_most(p.max_interest, (p.money / 10.0).floor());
             income += g.state.players[seat].interest;
+            if g.state.players[seat].interest > 0.0 {
+                p.total_interests_earned += g.state.players[seat].interest;
+            }
         }
         if !is_pve {
             income += js::at_most(5.0, p.streak);
         }
         income += 5.0;
-        income += scales * 5.0;
         model::add_money(g, seat, income, true);
         model::add_experience(g, seat, 2.0);
     }
@@ -342,16 +357,20 @@ pub fn initialize_picking_phase(g: &mut Game) {
             1 => g.room.additional_rare_pool.pop(),
             _ => g.room.additional_epic_pool.pop(),
         };
-        let components: Vec<_> = ITEM_COMPONENTS_NO_FOSSIL_OR_SCARF
-            .iter()
-            .copied()
-            .chain([Item::FOSSIL_STONE])
-            .collect();
         for seat in 0..g.seats() {
             if g.world.players[seat].is_bot {
                 continue;
             }
-            let items = pick_n_random_in(&mut g.world.rng, &components, 3);
+            let items: Vec<_> = pick_n_random_in(&mut g.world.rng, &ITEM_COMPONENTS_NO_SCARF, 3)
+                .into_iter()
+                .map(|item| {
+                    if item == Item::FOSSIL_STONE {
+                        g.world.pick_random_in(&FOSSIL_STONES).unwrap_or(item)
+                    } else {
+                        item
+                    }
+                })
+                .collect();
             let mut mons = vec![];
             let map = if g.world.players[seat].map == "town" {
                 "AmpPlains".to_owned()
@@ -406,8 +425,7 @@ pub fn initialize_picking_phase(g: &mut Game) {
     }
     spawn_wandering_pokemons(g);
     if let Some(stage) = pve::pve_stage(g, stage) {
-        g.state.shiny_encounter = g.state.town_encounter == Some(Pkm::CELEBI)
-            || (g.state.special_game_rule == Some(SpecialGameRule::SHINY_HUNTER)
+        g.state.shiny_encounter = (g.state.special_game_rule == Some(SpecialGameRule::SHINY_HUNTER)
                 && stage.shiny_chance.is_some())
             || g.world.chance(stage.shiny_chance.unwrap_or(0.0), None);
     }
@@ -415,6 +433,13 @@ pub fn initialize_picking_phase(g: &mut Game) {
 
 // port of game-commands.ts:OnUpdatePhaseCommand.updatePlayerBetweenStages
 pub fn update_player_between_stages(g: &mut Game, player: Seat) {
+    let stage = g.state.stage_level as usize;
+    let life = g.world.players[player].life;
+    let lives = &mut g.world.players[player].life_by_stage;
+    if lives.len() <= stage {
+        lives.resize(stage + 1, None);
+    }
+    lives[stage] = Some(life);
     let board = g.world.players[player].board.keys();
     if g.world.players[player].life <= 40.0
         && g.world.players[player].items.contains(&Item::TREASURE_BOX)
@@ -453,7 +478,7 @@ pub fn update_player_between_stages(g: &mut Game, player: Seat) {
     let returning: Vec<_> = g.state.players[player]
         .pokemons_training_in_dojo
         .iter()
-        .filter(|t| t.return_stage == g.state.stage_level)
+        .filter(|t| t.return_stage <= g.state.stage_level)
         .cloned()
         .collect();
     for entry in returning {
@@ -493,6 +518,9 @@ pub fn update_player_between_stages(g: &mut Game, player: Seat) {
             .position(|t| t.pokemon == original)
         {
             g.state.players[player].pokemons_training_in_dojo.remove(i);
+            if i < g.world.players[player].dojo_pokemons.len() {
+                g.world.players[player].dojo_pokemons.remove(i);
+            }
         }
     }
     for tier in models::synergies::get_active_synergy_tiers(g, player) {
@@ -500,15 +528,15 @@ pub fn update_player_between_stages(g: &mut Game, player: Seat) {
     }
     for pid in board {
         pokemon::effects::on_stage_start(g, player, pid);
-        if matches!(g.world[pid].evolution_rule.as_str(), "state" | "stack") {
+        if g.world[pid].evolution_rule == "stack" {
+            manager::try_evolve(g, pid, player, EvolveArgs::of(manager::EvolutionType::STACK));
+        }
+        if g.world[pid].evolution_rule == "state" {
             manager::try_evolve(
                 g,
                 pid,
                 player,
-                EvolveArgs {
-                    has_state: true,
-                    ..Default::default()
-                },
+                EvolveArgs { has_state: true, ..EvolveArgs::of(manager::EvolutionType::STATE) },
             );
         }
     }
@@ -540,7 +568,7 @@ pub fn check_for_lazy_team(g: &mut Game) {
                 .min_by_key(|pid| g.world[*pid].position_x);
             if let Some(pid) = benched {
                 let pk = &g.world[pid];
-                let range = if pk.types.has(Synergy::DARK) && pk.range == 1.0 {
+                let range = if pokemon::has_synergy(g, pid, Synergy::DARK) && g.world[pid].range == 1.0 {
                     3.0
                 } else {
                     pk.range
@@ -575,9 +603,13 @@ pub fn stop_picking_phase(g: &mut Game) {
             )
         }) {
             // choice.pokemons is always an ArraySchema, including the empty array on item choices.
-            let idx =
-                random_between(&mut g.world.rng, 0.0, choice.pokemons.len() as f64 - 1.0) as usize;
-            room::pick_choice(g, seat, &choice.id, idx, true);
+            let max = if !choice.pokemons.is_empty() {
+                choice.pokemons.len() as f64 - 1.0
+            } else {
+                choice.items.len() as f64 - 1.0
+            };
+            let idx = random_between(&mut g.world.rng, 0.0, max) as usize;
+            room::pick_choice(g, seat, &choice.id, idx, false);
         }
     }
 }
@@ -613,6 +645,15 @@ pub fn stop_fighting_phase(g: &mut Game) {
     g.world.room.stage_level = g.state.stage_level;
     compute_income(g, is_pve, g.state.special_game_rule);
     for seat in 0..g.seats() {
+        let catchables: Vec<_> = g.state.players[seat]
+            .wanderers
+            .iter()
+            .filter(|w| w.kind == WandererType::CATCHABLE)
+            .map(|w| w.pkm)
+            .collect();
+        for pkm in catchables {
+            shop::release_pokemon(g, pkm, seat);
+        }
         let gp = &mut g.state.players[seat];
         gp.wanderers.clear();
         if !gp.alive {
@@ -631,6 +672,17 @@ pub fn stop_fighting_phase(g: &mut Game) {
                 give_choice(g, seat, PlayerChoiceType::ITEM, items, vec![], vec![]);
             }
         }
+        let stage = g.state.stage_level;
+        let atlas = &mut g.world.players[seat].atlas;
+        if stage > crate::game::atlas::STAGE_ATLAS_UNLOCKED
+            && !is_pve
+            && !(g.state.town_encounter == Some(Pkm::DUSKNOIR) && stage <= 24.0)
+        {
+            atlas.emera += 1.0;
+        }
+        if atlas.has("grovyle") && atlas.grovyle_reward_stage == Some(stage) {
+            atlas.emera += 2.0;
+        }
         spawn_baby_eggs(g, seat, is_pve);
         let mut slot = 0;
         while slot < g.world.players[seat].board.slot_count() {
@@ -640,9 +692,14 @@ pub fn stop_fighting_phase(g: &mut Game) {
                 }
                 let pk = &mut g.world[pid];
                 if pk.action == "Training" {
-                    pk.add_attack(4.0);
-                    pk.add_max_hp((0.1 * crate::data::get_pokemon_data(pk.name).hp).ceil());
+                    let attack = crate::data::effect_cfg("COACHING", "trainingAttack");
+                    let percent = crate::data::effect_cfg("COACHING", "trainingMaxHpPercent");
+                    pk.add_attack(attack);
+                    pk.add_max_hp((percent / 100.0 * crate::data::get_pokemon_data(pk.name).hp).ceil());
                     pk.action = "Idle".into();
+                    if pk.atk >= crate::data::data().units.get(&pk.name).map_or(1.0, |u| u.atk) + 40.0 {
+                        model::insert_string(&mut g.world.players[seat].titles, "BODYBUILDER");
+                    }
                 }
             }
             slot += 1;
@@ -715,8 +772,11 @@ pub fn sync_team_life(g: &mut Game) {
 // port of game-commands.ts:OnUpdatePhaseCommand.stopTownPhase
 pub fn stop_town_phase(g: &mut Game) {
     mini_game::stop(g);
-    for p in &mut g.state.players {
-        p.wanderers.clear();
+    for seat in 0..g.seats() {
+        g.state.players[seat].wanderers.clear();
+        if g.state.stage_level == crate::game::atlas::STAGE_ATLAS_UNLOCKED {
+            g.world.players[seat].atlas.emera += 1.0;
+        }
     }
 }
 
@@ -805,8 +865,9 @@ pub fn initialize_fighting_phase(g: &mut Game) {
                 seat,
                 g.state.shiny_encounter,
             );
-            let board =
-                pve::make_pve_board(g, &stage, g.state.shiny_encounter, g.state.town_encounter);
+            let marowak = g.state.town_encounter == Some(Pkm::MAROWAK)
+                || g.world.players[seat].atlas.has("marowak");
+            let board = pve::make_pve_board(g, &stage, g.state.shiny_encounter, marowak);
             let opponent = fight::pve_pseudo_player(g, &board);
             let weather = crate::utils::weather::get_weather(&g.world, seat, None, opponent, false);
             let id = g.next_uuid();
@@ -855,45 +916,40 @@ pub fn spawn_baby_eggs(g: &mut Game, player: Seat, is_pve: bool) {
     let hatcher = p.effects.has(EffectEnum::HATCHER);
     let breeder = p.effects.has(EffectEnum::BREEDER);
     let golden = p.effects.has(EffectEnum::GOLDEN_EGGS);
-    let gold_on_bench = p
-        .board
-        .keys()
-        .iter()
-        .any(|id| g.world[*id].name == Pkm::EGG && g.world[*id].shiny);
     let lost = p.history.last().is_some_and(|h| h.result == "DEFEAT");
     let mut eggs = 0;
     let mut gold = false;
     if lost && (hatcher || breeder || golden) {
-        let gp = &mut g.state.players[player];
-        let stacked = gp.egg_chance;
-        let stacked_gold = gp.golden_egg_chance;
+        let egg_chance = crate::data::cfg("effects", "EffectConfigs", &["HATCHER", "eggChance", "value"]) / 100.0;
+        let golden_chance =
+            crate::data::cfg("effects", "EffectConfigs", &["GOLDEN_EGGS", "goldenEggChance", "value"]) / 100.0;
+        let stacked = g.state.players[player].egg_chance;
+        let stacked_gold = g.state.players[player].golden_egg_chance;
         let babies: Vec<_> = p
             .board
             .keys()
             .into_iter()
-            .filter(|id| g.world[*id].position_y != 0 && g.world[*id].types.has(Synergy::BABY))
+            .filter(|id| g.world[*id].position_y != 0 && pokemon::has_synergy(g, *id, Synergy::BABY))
             .map(|id| g.world[id].luck)
             .collect();
+        let gp = &mut g.state.players[player];
         for luck in babies {
-            if golden
-                && !gold_on_bench
-                && crate::utils::random::chance(&mut g.world.rng, 0.05, Some(luck), 1.0)
-            {
+            if golden && crate::utils::random::chance(&mut g.world.rng, golden_chance, Some(luck), 1.0) {
                 eggs += 1;
                 gold = true;
-            } else if crate::utils::random::chance(&mut g.world.rng, 0.1, Some(luck), 1.0) {
+            } else if crate::utils::random::chance(&mut g.world.rng, egg_chance, Some(luck), 1.0) {
                 eggs += 1;
             }
             if golden && !gold {
-                gp.golden_egg_chance += js::at_most(0.1, js::pow(0.05, 1.0 - luck / 200.0));
+                gp.golden_egg_chance += js::at_most(0.1, js::pow(golden_chance, 1.0 - luck / 200.0));
             } else if hatcher && eggs == 0 {
-                gp.egg_chance += js::at_most(0.2, js::pow(0.1, 1.0 - luck / 100.0));
+                gp.egg_chance += js::at_most(0.2, js::pow(egg_chance, 1.0 - luck / 100.0));
             }
         }
         if eggs == 0 && (breeder || golden || g.world.chance(stacked, None)) {
             eggs = 1;
         }
-        if !gold && golden && !gold_on_bench && g.world.chance(stacked_gold, None) {
+        if !gold && golden && g.world.chance(stacked_gold, None) {
             gold = true;
         }
     } else if !is_pve {
@@ -909,7 +965,7 @@ pub fn spawn_baby_eggs(g: &mut Game, player: Seat, is_pve: bool) {
         if utils::get_free_space_on_bench(g, player) == 0.0 {
             continue;
         }
-        let shiny = gold && i == 0 && !gold_on_bench;
+        let shiny = gold && i == 0;
         crate::game::side::eggs::give_random_egg(g, player, shiny);
         if hatcher {
             g.state.players[player].egg_chance = 0.0;
@@ -972,41 +1028,19 @@ fn assign_gifts(g: &mut Game) {
     }
     for seat in givers {
         let mut items = vec![];
-        for tier in [
-            [
-                Item::BERRIES_GIFT,
-                Item::SWEETS_GIFT,
-                Item::DITTO_GIFT,
-                Item::TICKET_BUNDLE,
-                Item::HATCH_BUNDLE,
-                Item::REGIONAL_TOUR,
-                Item::BANQUET,
-                Item::SMALL_EXP_GIFT,
-            ],
-            [
-                Item::GEMS_BUNDLE,
-                Item::POTION,
-                Item::FORAGE_BAG,
-                Item::PRETTY_BOX,
-                Item::COLLECTION_BOX,
-                Item::LARGE_EXP_GIFT,
-                Item::UNCOMMON_GIFT,
-                Item::RARE_GIFT,
-            ],
-            [
-                Item::COMMON_GIFT,
-                Item::EPIC_GIFT,
-                Item::ULTRA_GIFT,
-                Item::UNIQUE_GIFT,
-                Item::LEGENDARY_GIFT,
-                Item::STAR_GIFT,
-                Item::TOOLBOX,
-                Item::DELUXE_BOX,
-            ],
+        let stage = g.state.stage_level;
+        for (tier, gated) in [
+            (&GIFTS_TIER1[..], Item::EMERA),
+            (&GIFTS_TIER2[..], Item::GOLDEN_EMERA),
+            (&GIFTS_TIER3[..], Item::DELUXE_BOX),
         ] {
             let options: Vec<_> = tier
-                .into_iter()
-                .filter(|it| !g.state.players[seat].gifts_given.contains(it))
+                .iter()
+                .copied()
+                .filter(|it| {
+                    !g.state.players[seat].gifts_given.contains(it)
+                        && (*it != gated || stage > crate::game::atlas::STAGE_ATLAS_UNLOCKED)
+                })
                 .collect();
             items.extend(g.world.pick_random_in(&options));
         }
@@ -1021,6 +1055,8 @@ fn assign_gifts(g: &mut Game) {
                 Item::REGIONAL_TOUR => 0.0,
                 Item::BANQUET => 0.0,
                 Item::SMALL_EXP_GIFT => 0.0,
+                Item::EMERA => 0.0,
+                Item::GOLDEN_EMERA => 10.0,
                 Item::POTION => 5.0,
                 Item::GEMS_BUNDLE => 5.0,
                 Item::LARGE_EXP_GIFT => 10.0,

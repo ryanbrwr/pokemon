@@ -424,7 +424,7 @@ pub fn init_flower_pots(g: &mut Game, player: Seat) {
 }
 
 // port of player.ts:Set.add (preserve insertion order).
-pub(super) fn insert_string(set: &mut Vec<String>, value: &str) {
+pub(crate) fn insert_string(set: &mut Vec<String>, value: &str) {
     if !set.iter().any(|v| v == value) { set.push(value.to_owned()); }
 }
 
