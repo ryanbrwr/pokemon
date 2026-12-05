@@ -171,6 +171,8 @@ pub struct PokemonEntity {
     pub effects_set: EffectSet,
     /// player index; used to distinguish entities from double up partners joining the board
     pub source_player: Option<usize>,
+    /// held items whose stats Spectral Thief took
+    pub item_stats_stolen: OrderedSet<Item>,
     /// action state is client-side only, except where logic reads it (kept for completeness)
     pub action: &'static str,
 }
@@ -239,7 +241,7 @@ impl Eid {
             special_damage_reduced: 0.0,
             shield_damage_taken: 0.0,
             shield_done: 0.0,
-            grass_heal_cooldown: 2000.0,
+            grass_heal_cooldown: crate::data::synergy_cfg("GRASS", "healIntervalSeconds") * 1000.0,
             sandstorm_damage_timer: 0.0,
             fairy_split_cooldown_unused: 0.0,
             fairy_splash_cooldown: 0.0,
@@ -248,12 +250,13 @@ impl Eid {
             commands: Vec::new(),
             effects_set: EffectSet::default(),
             source_player: None,
+            item_stats_stolen: OrderedSet::default(),
             action: "WALK",
         };
         let passive = p.passive;
         sim.entities.push(entity);
         let e = Eid((sim.entities.len() - 1) as u32);
-        if sim[e].types.has(Synergy::DARK) && sim[e].range == 1.0 {
+        if e.has_synergy(sim, Synergy::DARK) && sim[e].range == 1.0 {
             sim[e].cooldown = 300.0; // ensure dark assassins move first
         } else {
             e.reset_cooldown(sim, 500.0, None);
@@ -300,12 +303,13 @@ impl Eid {
 
     // port of pokemon-entity.ts:canBeCopied
     pub fn can_be_copied(self, sim: &Simulation) -> bool {
-        sim[self].passive != Passive::INANIMATE
+        let p = sim[self].passive;
+        p != Passive::INANIMATE && p != Passive::DESTRUCTION && p != Passive::COCOON_OF_DESTRUCTION
     }
 
     // port of pokemon-entity.ts:isGhostOpponent
     pub fn is_ghost_opponent(self, sim: &Simulation) -> bool {
-        sim.is_ghost_battle && sim[self].team == Team::RED_TEAM
+        sim.is_ghost_battle && sim[self].base_team == Team::RED_TEAM
     }
 
     // port of pokemon-entity.ts:isTargettableBy
@@ -315,7 +319,7 @@ impl Eid {
         !p.status.untargettable
             && ((target_allies && p.team == a.team)
                 || (target_enemies && p.team != a.team)
-                || (a.effects.has(EffectEnum::MERCILESS) && attacker != self && p.hp <= 10.0))
+                || (a.effects.has(EffectEnum::MERCILESS) && attacker != self && p.hp <= crate::data::effect_cfg("MERCILESS", "allyHpThreshold")))
     }
 
     /// `isTargettableBy(attacker)` with default arguments (enemies only).
@@ -347,8 +351,13 @@ impl Eid {
         let pl = &sim.players[player];
         let r = &sim.pokemons[sim[self].ref_to_board_pokemon.0 as usize];
         (r.position_x == pl.light_x && r.position_y == pl.light_y)
-            || sim[self].items.has(Item::SHINY_STONE)
-            || (sim[self].passive == Passive::CONVERSION && sim[self].types.has(Synergy::LIGHT) && !sim[self].items.has(Item::LIGHT_BALL))
+            || (sim[self].passive == Passive::CONVERSION && self.has_synergy(sim, Synergy::LIGHT) && !sim[self].items.has(Item::LIGHT_BALL))
+    }
+
+    // port of pokemon-entity.ts:hasSynergy (core/synergies.ts:hasSynergy: STELLAR counts as every synergy)
+    pub fn has_synergy(self, sim: &Simulation, synergy: Synergy) -> bool {
+        let t = &sim[self].types;
+        t.has(synergy) || t.has(Synergy::STELLAR)
     }
 
     // port of pokemon-entity.ts:hasSynergyEffect
@@ -416,14 +425,10 @@ impl Eid {
             _ => 0.0,
         };
         let mut special_damage = damage + (damage * ap) / 100.0;
-        if let Some(a) = attacker {
-            if sim[a].effects.has(EffectEnum::DOUBLE_DAMAGE) {
-                special_damage *= 2.0;
-                sim[a].effects.delete(EffectEnum::DOUBLE_DAMAGE);
-            }
-        }
-        if sim[self].effects.has(EffectEnum::STRANGE_STEAM) || attacker.map(|a| sim[a].effects.has(EffectEnum::STRANGE_STEAM)).unwrap_or(false) {
-            special_damage *= 1.2;
+        if (sim[self].effects.has(EffectEnum::STRANGE_STEAM) || attacker.map(|a| sim[a].effects.has(EffectEnum::STRANGE_STEAM)).unwrap_or(false))
+            && attack_type == AttackType::SPECIAL
+        {
+            special_damage *= 1.0 + crate::data::effect_cfg("STRANGE_STEAM", "damageBonusPercent") / 100.0;
         }
         if let (true, Some(a)) = (crit, attacker) {
             let mut crit_reduction_factor = 1.0;
@@ -445,7 +450,8 @@ impl Eid {
 
         if let Some(a) = attacker {
             if sim[self].items.has(Item::POWER_LENS) && special_damage >= 1.0 && !sim[a].items.has(Item::PROTECTIVE_PADS) && attack_type == AttackType::SPECIAL {
-                let spe_def = if sim[self].status.armor_reduction { js::round(sim[self].spe_def / 2.0) } else { sim[self].spe_def };
+                let armor_factor = 1.0 - crate::data::status_cfg("ARMOR_BREAK", "effectivenessReductionPercent") / 100.0;
+                let spe_def = if sim[self].status.armor_reduction { js::round(sim[self].spe_def * armor_factor) } else { sim[self].spe_def };
                 let damage_after_reduction = special_damage / (1.0 + crate::core::ARMOR_FACTOR * spe_def);
                 let damage_blocked = at_least(0.0, special_damage - damage_after_reduction);
                 a.handle_damage(sim, js::round(damage_blocked), AttackType::SPECIAL, Some(self), true, true);
@@ -455,8 +461,8 @@ impl Eid {
     }
 
     // port of pokemon-entity.ts:handleHeal
-    pub fn handle_heal(self, sim: &mut Simulation, heal: f64, caster: Eid, ap_boost: f64, crit: bool) -> HealResult {
-        pokemon_state::handle_heal(sim, self, heal, caster, ap_boost, crit)
+    pub fn handle_heal(self, sim: &mut Simulation, heal: f64, origin: impl Into<effects::HealOrigin>, ap_boost: f64, crit: bool) -> HealResult {
+        pokemon_state::handle_heal(sim, self, heal, origin.into(), ap_boost, crit)
     }
 
     // port of pokemon-entity.ts:changeState

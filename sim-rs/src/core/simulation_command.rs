@@ -9,6 +9,8 @@ pub enum CommandKind {
     Delayed(Box<dyn Fn(&mut Simulation)>),
     /// `new AttackCommand(delay, pokemon, target, board)`
     Attack { pokemon: Eid, target: Eid },
+    /// `new DarkAuraCooldownCommand()` (abilities/dark-aura-cooldown.ts): a 500ms marker, executes nothing
+    DarkAuraCooldown,
 }
 
 /// port of simulation-command.ts:SimulationCommand (+ DelayedCommand / AttackCommand)
@@ -29,8 +31,26 @@ impl SimulationCommand {
         Rc::new(SimulationCommand { delay: Cell::new(delay), executed: Cell::new(false), kind: CommandKind::Attack { pokemon, target } })
     }
 
+    /// `new DarkAuraCooldownCommand()`
+    pub fn dark_aura_cooldown() -> Rc<SimulationCommand> {
+        Rc::new(SimulationCommand { delay: Cell::new(500.0), executed: Cell::new(false), kind: CommandKind::DarkAuraCooldown })
+    }
+
+    /// `command instanceof DarkAuraCooldownCommand`
+    pub fn is_dark_aura_cooldown(&self) -> bool {
+        matches!(self.kind, CommandKind::DarkAuraCooldown)
+    }
+
     // port of simulation-command.ts:SimulationCommand.update
     pub fn update(&self, sim: &mut Simulation, dt: f64) {
+        if let CommandKind::DarkAuraCooldown = self.kind {
+            // port of dark-aura-cooldown.ts:DarkAuraCooldownCommand.update
+            self.delay.set(self.delay.get() - dt);
+            if self.delay.get() <= 0.0 {
+                self.executed.set(true);
+            }
+            return;
+        }
         self.delay.set(self.delay.get() - dt);
         if self.delay.get() < 0.0 {
             self.execute(sim);
@@ -47,6 +67,7 @@ impl SimulationCommand {
                     crate::core::pokemon_state::attack(sim, *pokemon, Some(*target), false);
                 }
             }
+            CommandKind::DarkAuraCooldown => {}
         }
     }
 }
