@@ -28,6 +28,7 @@ for (const pkm of Object.values<any>(Pkm)) {
   const unit = new PokemonClasses[pkm](pkm)
   if (!unit.evolutionRule.divergentEvolution) continue
   const inputs = unit.evolutionRule.type === "item" ? [null, ...unit.evolutionRule.itemsTriggeringEvolution] : [null]
+  const megaFlags = unit.evolutionRule.type === "mega" || pkm === Pkm.GLALIE ? [false, true] : [false]
   for (const high of [false,true]) {
     p.regionalPokemons = high ? [...Object.values(Pkm)] : []
     p.map = "town"
@@ -39,15 +40,16 @@ for (const pkm of Object.values<any>(Pkm)) {
     for (const [i,t] of Object.values<any>(Synergy).entries()) p.synergies.set(t, high ? i : 0)
     p.effects.clear()
     if(high) p.effects.add("MAX_ILLUMINATION")
-    for (const item of inputs) {
-      const evolution = ev.getEvolution(unit, p, item ?? undefined) ?? Pkm.DEFAULT
-      targets.push([pkm,high,item,evolution])
+    for (const item of inputs) for (const megaStoneUsed of megaFlags) {
+      const evolution = ev.getEvolution(unit, p, { type: unit.evolutionRule.type, item: item ?? undefined, megaStoneUsed, stageLevel: 1 }) ?? Pkm.DEFAULT
+      targets.push([pkm,high,item,evolution,megaStoneUsed])
     }
   }
 }
 const merges: any[] = []
 for (const name of [Pkm.BULBASAUR,Pkm.POLIWHIRL,Pkm.KIRLIA,Pkm.BURMY_PLANT,Pkm.BERGMITE,Pkm.MAGIKARP]) {
-  for (const variant of [0,1,2]) {
+  for (const variant of [0,1,2,3,4]) {
+    if (variant >= 3 && name !== Pkm.BULBASAUR && name !== Pkm.KIRLIA) continue
     seed = 888+variant; draws = 0; uuid = 0
     const p = newPlayer()
     const units = []
@@ -60,13 +62,30 @@ for (const name of [Pkm.BULBASAUR,Pkm.POLIWHIRL,Pkm.KIRLIA,Pkm.BURMY_PLANT,Pkm.B
         u.dishes.add(Item.SWEET_APPLE)
         u.atk+=i;u.maxHP+=i*2;u.stacks=3;u.supercharged=i===1
       }
+      if(variant>=3) u.tm = ["RAGE","RETURN","DEFAULT"][i%3]
+      if(variant===4 && i===1) { u.skill = "BLOOM_DOOM"; u.types.add(Synergy.STEEL); u.types.add(Synergy.STELLAR) }
       p.board.set(u.id,u); units.push(u)
     }
     if(name===Pkm.BURMY_PLANT && variant===2) units[0].evolutionRule.divergentEvolution=()=>Pkm.MOTHIM
     const before=[draws,uuid]
-    const evolved=ev.evolve(units[0],p)
-    merges.push({name,n,variant,draws:draws-before[0],ids:uuid-before[1],pkm:evolved.name,x:evolved.positionX,y:evolved.positionY,items:[...evolved.items],bench:[...p.items],dishes:[...evolved.dishes],atk:evolved.atk,maxHP:evolved.maxHP,stacks:evolved.stacks,supercharged:evolved.supercharged,shiny:evolved.shiny,titles:[...p.titles]})
+    const evolved=ev.evolve(units[0],p,{type:"count",stageLevel:1})
+    merges.push({name,n,variant,skill:evolved.skill,tm:evolved.tm,maxPP:evolved.maxPP,types:[...evolved.types],draws:draws-before[0],ids:uuid-before[1],pkm:evolved.name,x:evolved.positionX,y:evolved.positionY,items:[...evolved.items],bench:[...p.items],dishes:[...evolved.dishes],atk:evolved.atk,maxHP:evolved.maxHP,stacks:evolved.stacks,supercharged:evolved.supercharged,shiny:evolved.shiny,titles:[...p.titles]})
   }
+}
+const megas: any[] = []
+for (const name of Object.values<any>(Pkm)) {
+  const proto = new PokemonClasses[name](name)
+  if (proto.evolutionRule.type !== "mega") continue
+  seed = 77; draws = 0; uuid = 0
+  const p = newPlayer()
+  for (const [i,t] of Object.values<any>(Synergy).entries()) p.synergies.set(t, i % 5)
+  const u = factory.createPokemonFromName(name,p)
+  u.positionX=2;u.positionY=2;u.items.add(Item.MAGNET);u.atk+=3;u.tm="RAGE"
+  p.board.set(u.id,u)
+  const before=[draws,uuid]
+  const without = ev.canEvolve(u,p,{type:"mega",megaStoneUsed:false})
+  const evolved = ev.tryEvolve(u,p,{type:"mega",megaStoneUsed:true})
+  megas.push({name,without,pkm:evolved?.name ?? null,atk:evolved?.atk ?? null,maxHP:evolved?.maxHP ?? null,skill:evolved?.skill ?? null,items:evolved?[...evolved.items]:null,bench:[...p.items],board:[...p.board.values()].map(x=>x.name),draws:draws-before[0],ids:uuid-before[1]})
 }
 const hooks: any[] = []
 for (const name of Object.values<any>(Pkm)) {
@@ -91,4 +110,4 @@ for (const name of Object.values<any>(Pkm)) {
   u.afterSell(p)
   hooks.push({name,acquired,sold:snapshot()})
 }
-writeFileSync(join(__dirname,"expected.json"), JSON.stringify({targets,merges,hooks}))
+writeFileSync(join(__dirname,"expected.json"), JSON.stringify({targets,merges,megas,hooks}))

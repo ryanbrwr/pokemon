@@ -24,6 +24,7 @@ LISTS = {  # (module, export) -> element enum
     ("FlowerPot", "FlowerPots"): "FlowerPot", ("Item", "SpecialItems"): "Item", ("Item", "UnholdableItems"): "Item",
     ("Item", "BuriedTrash"): "Item", ("Item", "FossilStones"): "Item", ("Item", "TeraShards"): "Item",
     ("Item", "ZCrystals"): "Item", ("Item", "AtlasItems"): "Item",
+    ("Pokemon", "MegaPkm"): "Pkm", ("Pokemon", "Tatsugiris"): "Pkm", ("ZMoves", "ZMoves"): "Ability", ("Item", "SynergyItems"): "Item",
 }
 # (module, export, rust fn name, key enum, value enum or "str"); plain objects or {$map: [...]} exports
 MAPS = [
@@ -34,6 +35,7 @@ MAPS = [
     ("Item", "WeatherRocksByWeather", "weather_rocks_by_weather", "Weather", "Item"),
     ("Item", "WeatherByWeatherRocks", "weather_by_weather_rocks", "Item", "Weather"),
     ("Weather", "WeatherAssociatedToSynergy", "weather_associated_to_synergy", "Synergy", "Weather"),
+    ("Item", "TMPerAbility", "tm_per_ability", "Ability", "Item"),
 ]
 # ordered list-valued maps exported as (key, &[values]) slices
 LIST_MAPS = [
