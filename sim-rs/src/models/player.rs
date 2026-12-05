@@ -72,6 +72,8 @@ pub struct PlayerState {
     pub is_bot: Option<bool>,
     pub shop_free_rolls: Option<f64>,
     pub team: Option<f64>,
+    /// v7 `player.atlasManager.unlockedNodes`
+    pub atlas_unlocked_nodes: Option<Vec<String>>,
 }
 
 /// `types.ts:Side` (+ the oracle's optional playerState)
@@ -117,6 +119,8 @@ pub struct Player {
     pub regional_pokemons: Vec<Pkm>,
     pub pokemons_played: Vec<String>,
     pub titles: Vec<String>,
+    /// v7 `atlasManager.unlockedNodes` (node ids, insertion ordered)
+    pub atlas_unlocked_nodes: Vec<String>,
     pub bonus_synergies: Vec<(Synergy, f64)>,
     pub light_x: i32,
     pub light_y: i32,
@@ -244,6 +248,7 @@ impl Player {
             berry_trees_stages: vec![1.0, 1.0, 1.0],
             regional_pokemons: vec![],
             pokemons_played: vec![],
+            atlas_unlocked_nodes: vec![],
             titles: vec![],
             bonus_synergies: vec![],
             light_x: 3,
@@ -316,6 +321,11 @@ impl Player {
     }
 
     // port of synergies.ts:hasSynergyActive
+    /// `player.atlasManager.unlockedNodes.has(node)`
+    pub fn atlas_has_node(&self, node: &str) -> bool {
+        self.atlas_unlocked_nodes.iter().any(|n| n == node)
+    }
+
     pub fn has_synergy_active(&self, t: Synergy) -> bool {
         self.synergies.get(t).unwrap_or(0.0) >= synergy_thresholds(t)[0]
     }
@@ -530,6 +540,9 @@ fn apply_player_state(sim: &mut Simulation, idx: usize, s: &PlayerState) {
     }
     if let Some(v) = s.team {
         p.team = v;
+    }
+    if let Some(v) = &s.atlas_unlocked_nodes {
+        p.atlas_unlocked_nodes = v.clone();
     }
     if let Some(v) = &s.ground_holes {
         p.ground_holes = v.clone();
