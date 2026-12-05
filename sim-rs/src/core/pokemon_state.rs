@@ -140,14 +140,6 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
     }
 
     let crit_power = sim[pokemon].crit_power;
-    if sim[pokemon].effects.has(EffectEnum::TELEPORT_NEXT_ATTACK) {
-        let ability_crit = sim[pokemon].effects.has(EffectEnum::ABILITY_CRIT) && crit;
-        // upstream indexes [15, 30, 60, 120][stars - 1] without a default
-        let base = js::by_stars(&[15.0, 30.0, 60.0, 120.0], stars, f64::NAN);
-        special_damage += js::ceil(base * (1.0 + ap / 100.0) * if ability_crit { 1.0 + (crit_power - 1.0) * crit_reduction_factor } else { 1.0 });
-        sim[pokemon].effects.delete(EffectEnum::TELEPORT_NEXT_ATTACK);
-    }
-
     if true_damage_part > 0.0 {
         // Apply true damage part
         true_damage = damage * true_damage_part * if crit { crit_power } else { 1.0 };
