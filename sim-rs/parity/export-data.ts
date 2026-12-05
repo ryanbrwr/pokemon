@@ -60,6 +60,7 @@ for (const name of Object.values(Pkm)) {
   const row: Record<string, unknown> = {}
   for (const f of UNIT_FIELDS) row[f] = plain((p as any)[f])
   row.types = [...p.types]
+  row.evolutions = [...p.evolutions]
   units.push(row)
   // Record which per-class behaviour hooks a unit overrides (these are ported by hand).
   const cls = PokemonClasses[name as Pkm]
