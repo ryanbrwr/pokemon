@@ -290,7 +290,18 @@ impl EnvSlot {
         self.seed = seed;
         self.seat = seat;
         self.config.seed = seed as i32;
+        let ghosts = crate::worker::ghost::config()
+            .and_then(|cfg| crate::worker::ghost::draw(cfg, seed, seat).map(|d| (cfg, d)));
+        for (i, sc) in self.config.seats.iter_mut().enumerate() {
+            sc.is_bot = ghosts.as_ref().is_some_and(|(_, d)| d.iter().any(|&(s, _)| s == i));
+        }
         self.g = new_game(&mut self.config);
+        if let Some((cfg, d)) = &ghosts {
+            for &(s, b) in d {
+                let steps = crate::worker::ghost::steps(&cfg.boards[b], &cfg.schedule);
+                crate::game::side::bots::initialize(&mut self.g, s, &steps);
+            }
+        }
         self.plans = deal(seed);
         self.policies = std::array::from_fn(|s| {
             if self.record_teacher && (self.all_seats || s == seat) {
@@ -704,7 +715,7 @@ impl EnvSlot {
                 Vec::new()
             } else {
                 (0..self.g.seats())
-                    .filter(|&s| s != self.seat && self.g.state.players[s].alive)
+                    .filter(|&s| s != self.seat && self.g.state.players[s].alive && !self.g.world.players[s].is_bot)
                     .collect()
             };
 
@@ -732,7 +743,7 @@ impl EnvSlot {
                 if self.all_seats {
                     self.seat_queue.clear();
                     for s in 0..self.g.seats() {
-                        if self.g.state.players[s].alive {
+                        if self.g.state.players[s].alive && !self.g.world.players[s].is_bot {
                             self.seat_queue.push_back((s, 32));
                         }
                     }
@@ -766,13 +777,13 @@ impl EnvSlot {
                         let pol_refs: Vec<&Policy> =
                             (0..self.g.seats()).map(|s| &self.policies[s]).collect();
                         let all_alive: Vec<Seat> = (0..self.g.seats())
-                            .filter(|&s| self.g.state.players[s].alive)
+                            .filter(|&s| self.g.state.players[s].alive && !self.g.world.players[s].is_bot)
                             .collect();
                         drive(&mut self.g, &all_alive, &self.plans, &pol_refs);
                     } else if self.all_seats {
                         self.seat_queue.clear();
                         for s in 0..self.g.seats() {
-                            if self.g.state.players[s].alive {
+                            if self.g.state.players[s].alive && !self.g.world.players[s].is_bot {
                                 self.seat_queue.push_back((s, 1));
                             }
                         }
@@ -3236,11 +3247,16 @@ pub fn eval_holdout_boards(
                         slot.g.state.players[seat].item_picker = crate::policy::item_picker_enabled();
                         slot.g.state.players[seat].archetype_commit = crate::policy::archetype_commit::archetype_enabled();
                         slot.g.state.players[seat].route = crate::policy::route::route_enabled();
+                        let calib = std::env::var("PAC_GHOST_CALIB").is_ok();
+                        let mut calib_rows: Vec<serde_json::Value> = Vec::new();
                         let mut last_stage = [out.stage; 8];
                         let mut move_budget = [0i32; 8];
                         while out.done == 0 {
                             let s = if has_opp_net { (out.seat as usize).min(7) } else { seat };
                             if out.stage != last_stage[s] {
+                                if calib && s == seat {
+                                    calib_rows.push(crate::worker::ghost::calib_row(&slot.g, seat, last_stage[s], seed, 6));
+                                }
                                 move_budget[s] = 0;
                                 last_stage[s] = out.stage;
                             }
@@ -3407,6 +3423,15 @@ pub fn eval_holdout_boards(
                             crate::worker::decision_search::report(fd, score, place, wr);
                         }
                         let mut game = HoldoutGame { seed, seat, place, stage: out.stage, wins: 0.0, dmg: 0.0, bouts: 0 };
+                        if calib {
+                            if let Ok(path) = std::env::var("PAC_GHOST_CALIB") {
+                                use std::io::Write;
+                                let row = serde_json::json!({"seed": seed, "place": place, "stages": calib_rows});
+                                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                                    let _ = f.write_all(format!("{}\n", row).as_bytes());
+                                }
+                            }
+                        }
                         let is_top2 = place <= 2;
                         if is_top2 {
                             top2_games += 1;

@@ -40,6 +40,17 @@ struct Unit {
     items: Vec<Item>,
 }
 
+impl BotStep {
+    /// A scripted step built in Rust (ghost lobbies), units as (name, x, y, items).
+    pub fn new(board: Vec<(Pkm, i32, i32, Vec<Item>)>, rounds_required: f64) -> Self {
+        let board = board
+            .into_iter()
+            .map(|(name, x, y, items)| Unit { name, x, y, shiny: false, emotion: "Normal".into(), items })
+            .collect();
+        BotStep { board, rounds_required }
+    }
+}
+
 // port of types/models/bot-v2.ts:IStep and IDetailledPokemon as delivered by the host.
 pub fn parse_steps(value: &Value) -> Result<Vec<BotStep>, String> {
     #[derive(Deserialize)]
