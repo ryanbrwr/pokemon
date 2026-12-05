@@ -3,8 +3,7 @@
 // a game trace: a canonical state snapshot (as a diff) after every command and phase transition.
 //
 // Build + run (from the lab root):
-//   .full-upstream/node_modules/.bin/esbuild sim-rs/game-parity/game-oracle.ts --bundle --platform=node \
-//     --format=cjs --packages=external --tsconfig=tsconfig.full.json --outfile=sim-rs/game-parity/.build/game-oracle.cjs
+//   node sim-rs/tools/bundle.mjs sim-rs/game-parity/game-oracle.ts sim-rs/game-parity/.build/game-oracle.cjs
 //   NODE_PATH=$PWD/.full-upstream/node_modules node sim-rs/game-parity/.build/game-oracle.cjs \
 //     <log.jsonl.gz | dir>... [--out=<trace dir>] [--no-trace] [--no-check] [--reverse] [--repeat=N] [--quiet]
 //

@@ -22,10 +22,9 @@ Everything here is self-contained. No lab or `sim-rs` file is modified.
 ## Commands (from the lab root)
 
 ```sh
-esb=.full-upstream/node_modules/.bin/esbuild
-opts="--bundle --platform=node --format=cjs --packages=external --tsconfig=tsconfig.full.json --log-level=warning"
-$esb sim-rs/game-parity/recorder.ts    $opts --outfile=sim-rs/game-parity/.build/recorder.cjs
-$esb sim-rs/game-parity/game-oracle.ts $opts --outfile=sim-rs/game-parity/.build/game-oracle.cjs
+# esbuild --bundle --packages=external, plus node_modules path imports kept external (see sim-rs/tools/bundle.mjs)
+node sim-rs/tools/bundle.mjs sim-rs/game-parity/recorder.ts    sim-rs/game-parity/.build/recorder.cjs
+node sim-rs/tools/bundle.mjs sim-rs/game-parity/game-oracle.ts sim-rs/game-parity/.build/game-oracle.cjs
 export NODE_PATH=$PWD/.full-upstream/node_modules
 
 # record (any self-play run; --validation-games plays N games = N/2 seeds x 2 mirrored seatings)
