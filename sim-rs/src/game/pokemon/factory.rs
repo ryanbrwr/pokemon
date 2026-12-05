@@ -44,7 +44,7 @@ pub fn is_same_family(g: &mut Game, pkm1: Pkm, pkm2: Pkm) -> bool {
     get_pokemon_baseline(g, pkm1) == get_pokemon_baseline(g, pkm2)
 }
 
-// port of config/game/pokemons.ts:getAltFormForPlayer(pkm, player)
+// port of core/alt-form-logic.ts:getAltFormForPlayer(pkm, player)
 pub fn get_alt_form_for_player(g: &mut Game, pkm: Pkm, player: Seat) -> Pkm {
     let base = get_base_alt_form(g, pkm);
     match base {
@@ -78,16 +78,10 @@ pub fn get_alt_form_for_player(g: &mut Game, pkm: Pkm, player: Seat) -> Pkm {
                 (Synergy::FAIRY, Pkm::VIVILLON_FANCY),
                 (Synergy::ARTIFICIAL, Pkm::VIVILLON_POKE_BALL),
             ];
-            // Stable descending sort: keep the first maximum, including zero-count ties.
-            let mut best = options[0];
-            for candidate in options.into_iter().skip(1) {
-                if g.world.players[player].synergy(candidate.0)
-                    > g.world.players[player].synergy(best.0)
-                {
-                    best = candidate;
-                }
-            }
-            best.1
+            let keys: Vec<Synergy> = options.iter().map(|(s, _)| *s).collect();
+            let synergy = crate::game::pokemon::hooks::get_dominant_synergy(g, player, &keys)
+                .unwrap_or(Synergy::NORMAL);
+            options.iter().find(|(s, _)| *s == synergy).map(|(_, f)| *f).unwrap_or(Pkm::VIVILLON_ICY_SNOW)
         }
         _ => base,
     }
@@ -106,6 +100,8 @@ pub fn get_base_alt_form(g: &mut Game, pkm: Pkm) -> Pkm {
 pub fn transform_pokemon(g: &mut Game, player: Seat, before: Pid, new_entry: Pkm) -> Pid {
     let after = create_pokemon_from_name(g, new_entry, Custom::Player(player));
     crate::models::player::carry_over_permanent_stats(&mut g.world, after, &[before]);
+    crate::models::player::carry_over_changed_abilities(&mut g.world, after, &[before], player);
+    crate::models::player::carry_over_tera_shards(&mut g.world, after, &[before]);
     let old = &g.world.pokemons[before.0 as usize];
     let (dishes, x, y) = (old.dishes.clone(), old.position_x, old.position_y);
     let new = &mut g.world.pokemons[after.0 as usize];

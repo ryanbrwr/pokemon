@@ -8759,6 +8759,10 @@ pub const TERA_SHARDS: [Item; 32] = [Item::NORMAL_SHARD, Item::FIRE_SHARD, Item:
 pub const Z_CRYSTALS: [Item; 32] = [Item::ALUMINIUM_Z, Item::ANTHROPIUM_Z, Item::AQUARIUM_Z, Item::BUGINIUM_Z, Item::COLOSSIUM_Z, Item::CONCERTIUM_Z, Item::DARKIUM_Z, Item::DELICIUM_Z, Item::DIAPERIUM_Z, Item::DRAGONIUM_Z, Item::ELECTRIUM_Z, Item::FAIRIUM_Z, Item::FERALIUM_Z, Item::FIELDIUM_Z, Item::FIGHTIUM_Z, Item::FIRIUM_Z, Item::FLYNIUM_Z, Item::GHOSTIUM_Z, Item::GRASSIUM_Z, Item::GROUNDIUM_Z, Item::ICIUM_Z, Item::NORMALIUM_Z, Item::PETALIUM_Z, Item::PETROLIUM_Z, Item::PHOTONIUM_Z, Item::POISONIUM_Z, Item::PSYCHIUM_Z, Item::ROCKIUM_Z, Item::SLIMIUM_Z, Item::STEELIUM_Z, Item::STELLARIUM_Z, Item::WATERIUM_Z];
 pub const ATLAS_ITEMS: [Item; 11] = [Item::DYNAMAX_BAND, Item::RARE_CANDY, Item::GOLD_MASK, Item::STAR_PIECE, Item::REPEAT_BALL, Item::GOLD_BOW, Item::TERA_ORB, Item::LOOPLET, Item::Z_RING, Item::MEGA_STONE, Item::AWAKENING_EMERA];
 pub const ABSORBED_ITEMS: [Item; 3] = [Item::TATSUGIRI_CURLY, Item::TATSUGIRI_DROOPY, Item::TATSUGIRI_STRETCHY];
+pub const MEGA_PKM: [Pkm; 42] = [Pkm::MEGA_ABSOL, Pkm::MEGA_AERODACTYL, Pkm::MEGA_ALAKAZAM, Pkm::MEGA_ALTARIA, Pkm::MEGA_BANETTE, Pkm::MEGA_CAMERUPT, Pkm::MEGA_CHARIZARD_X, Pkm::MEGA_CHARIZARD_Y, Pkm::MEGA_DARKRAI, Pkm::MEGA_DELPHOX, Pkm::MEGA_DIANCIE, Pkm::MEGA_DRAGALGE, Pkm::MEGA_DRAGONITE, Pkm::MEGA_DRAMPA, Pkm::MEGA_EELEKTROSS, Pkm::MEGA_EXCADRILL, Pkm::MEGA_FERALIGATR, Pkm::MEGA_GALLADE, Pkm::MEGA_GARDEVOIR, Pkm::MEGA_GENGAR, Pkm::MEGA_GLALIE, Pkm::MEGA_HAWLUCHA, Pkm::MEGA_HOUNDOOM, Pkm::MEGA_LATIAS, Pkm::MEGA_LATIOS, Pkm::MEGA_LUCARIO, Pkm::MEGA_LOPUNNY, Pkm::MEGA_MANECTRIC, Pkm::MEGA_MAWILE, Pkm::MEGA_MEDICHAM, Pkm::MEGA_MEWTWO_X, Pkm::MEGA_MEWTWO_Y, Pkm::MEGA_RAYQUAZA, Pkm::MEGA_SABLEYE, Pkm::MEGA_SCRAFTY, Pkm::MEGA_SHARPEDO, Pkm::MEGA_SKARMORY, Pkm::MEGA_SLOWBRO, Pkm::MEGA_STEELIX, Pkm::MEGA_TYRANITAR, Pkm::MEGA_ZERAORA, Pkm::MEGA_ZYGARDE];
+pub const TATSUGIRIS: [Pkm; 3] = [Pkm::TATSUGIRI_CURLY, Pkm::TATSUGIRI_DROOPY, Pkm::TATSUGIRI_STRETCHY];
+pub const Z_MOVES: [Ability; 32] = [Ability::ACID_DOWNPOUR, Ability::ALL_OUT_PUMMELING, Ability::BABY_BOOM, Ability::BLACK_HOLE_ECLIPSE, Ability::BLOOM_DOOM, Ability::BREAKNECK_BLITZ, Ability::CALL_OF_THE_WILD, Ability::CONTINENTAL_CRUSH, Ability::CORKSCREW_CRASH, Ability::DEVASTATING_DRAKE, Ability::FOOD_FIGHT, Ability::FURIOUS_STAMPEDE, Ability::GIANT_RAFFLESIA, Ability::GIGAVOLT_HAVOC, Ability::GIZMOS_AND_GADGETS, Ability::HYDRO_VORTEX, Ability::INFERNO_OVERDRIVE, Ability::KAIJU_ATTACK, Ability::KNOWLEDGE_IS_POWER, Ability::LIGHT_THAT_BURNS_THE_SKY, Ability::NEVER_ENDING_NIGHTMARE, Ability::OCEANIC_OPERETTA, Ability::PALAEO_COLLAPSE, Ability::PURPLE_RAIN, Ability::STOKED_SPARKSURFER, Ability::SAVAGE_SPIN_OUT, Ability::SHATTERED_PSYCHE, Ability::SUBZERO_SLAMMER, Ability::SUPERSONIC_SKYSTRIKE, Ability::TECTONIC_RAGE, Ability::TERA_BLAST, Ability::TWINKLE_TACKLE];
+pub const SYNERGY_ITEMS: [Item; 56] = [Item::OLD_AMBER, Item::DAWN_STONE, Item::WATER_STONE, Item::THUNDER_STONE, Item::FIRE_STONE, Item::MOON_STONE, Item::DUSK_STONE, Item::LEAF_STONE, Item::ICE_STONE, Item::MACHO_BRACE, Item::LIGHT_BALL, Item::DRAGON_SCALE, Item::POKERUS_VIAL, Item::METRONOME, Item::METAL_COAT, Item::AIR_BALLOON, Item::PROTECTOR, Item::ELECTIRIZER, Item::MAGMARIZER, Item::EXPLORER_KIT, Item::SPELL_TAG, Item::SHED_SHELL, Item::COOKING_POT, Item::RUNNING_SHOES, Item::BERSERK_GENE, Item::SURFBOARD, Item::INCENSE, Item::FRIEND_BOW, Item::SHINY_STONE, Item::FIRE_MEMORY, Item::FOSSIL_MEMORY, Item::PSYCHIC_MEMORY, Item::WATER_MEMORY, Item::ELECTRIC_MEMORY, Item::FAIRY_MEMORY, Item::DARK_MEMORY, Item::GRASS_MEMORY, Item::ICE_MEMORY, Item::FIGHTING_MEMORY, Item::POISON_MEMORY, Item::SOUND_MEMORY, Item::STEEL_MEMORY, Item::FLYING_MEMORY, Item::ROCK_MEMORY, Item::GROUND_MEMORY, Item::FIELD_MEMORY, Item::GHOST_MEMORY, Item::LIGHT_MEMORY, Item::NORMAL_MEMORY, Item::BUG_MEMORY, Item::GOURMET_MEMORY, Item::MONSTER_MEMORY, Item::AQUATIC_MEMORY, Item::DRAGON_MEMORY, Item::FLORA_MEMORY, Item::TERA_ORB];
 /// upstream `PkmFamily` (`Pokemon`)
 pub fn pkm_family(k: Pkm) -> Option<Pkm> {
     match k {
@@ -11449,6 +11453,28 @@ pub fn weather_associated_to_synergy(k: Synergy) -> Option<Weather> {
 }
 
 pub const WEATHER_ASSOCIATED_TO_SYNERGY_KEYS: [Synergy; 13] = [Synergy::GRASS, Synergy::FIRE, Synergy::WATER, Synergy::GROUND, Synergy::FAIRY, Synergy::ICE, Synergy::ELECTRIC, Synergy::DARK, Synergy::FLYING, Synergy::WILD, Synergy::POISON, Synergy::GHOST, Synergy::NORMAL];
+
+/// upstream `TMPerAbility` (`Item`)
+pub fn tm_per_ability(k: Ability) -> Option<Item> {
+    match k {
+        Ability::RAGE => Some(Item::TM_RAGE),
+        Ability::RETURN => Some(Item::TM_RETURN),
+        Ability::COUNTER => Some(Item::TM_COUNTER),
+        Ability::DISABLE => Some(Item::TM_DISABLE),
+        Ability::BULK_UP => Some(Item::TM_BULK_UP),
+        Ability::CHARGE => Some(Item::TM_CHARGE),
+        Ability::REFLECT => Some(Item::TM_REFLECT),
+        Ability::PAYDAY => Some(Item::TM_PAYDAY),
+        Ability::FOCUS_PUNCH => Some(Item::TM_FOCUS_PUNCH),
+        Ability::HYPER_BEAM => Some(Item::TM_HYPER_BEAM),
+        Ability::SUBSTITUTE => Some(Item::TM_SUBSTITUTE),
+        Ability::SKILL_SWAP => Some(Item::TM_SKILL_SWAP),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const TM_PER_ABILITY_KEYS: [Ability; 12] = [Ability::RAGE, Ability::RETURN, Ability::COUNTER, Ability::DISABLE, Ability::BULK_UP, Ability::CHARGE, Ability::REFLECT, Ability::PAYDAY, Ability::FOCUS_PUNCH, Ability::HYPER_BEAM, Ability::SUBSTITUTE, Ability::SKILL_SWAP];
 
 /// upstream `PassivesAssociatedToWeather` in insertion order
 pub const PASSIVES_ASSOCIATED_TO_WEATHER: [(Weather, &[Passive]); 10] = [(Weather::RAIN, &[Passive::RAIN]), (Weather::DROUGHT, &[Passive::DROUGHT]), (Weather::ZENITH, &[Passive::ZENITH]), (Weather::SANDSTORM, &[Passive::SANDSTORM]), (Weather::MISTY, &[Passive::MISTY]), (Weather::SNOW, &[Passive::SNOW]), (Weather::STORM, &[Passive::STORM]), (Weather::NIGHT, &[Passive::NIGHT]), (Weather::WINDY, &[Passive::WINDY]), (Weather::NEUTRAL, &[Passive::AIRLOCK])];
