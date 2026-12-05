@@ -1617,6 +1617,9 @@ impl CsrShard {
     }
 }
 
+#[path = "synth.rs"]
+pub mod synth;
+
 pub struct CollectSummary {
     pub episodes: usize,
     pub lobbies: usize,
@@ -1890,6 +1893,25 @@ pub fn collect_dagger_bc(
     if n == 0 {
         return Err("No training decisions collected.".into());
     }
+    let total_bytes = write_csr(&merged, out_dir)?;
+    let e_total = merged.entities_flat.len() / ENTITY_DIM;
+    let a_total = merged.action_kind_flat.len();
+    let elapsed_secs = t0.elapsed().as_secs_f64();
+    Ok(CollectSummary {
+        episodes: merged.episodes,
+        lobbies: merged.lobbies,
+        decisions: n,
+        avg_entities: e_total as f64 / n as f64,
+        avg_actions: a_total as f64 / n as f64,
+        mean_placement: merged.placement_sum as f64 / merged.episodes.max(1) as f64,
+        elapsed_secs,
+        total_bytes,
+    })
+}
+
+/// Writes a CSR dataset as the flat `.npy` files `bc_train.py train` memory-maps; returns the bytes written.
+fn write_csr(merged: &CsrShard, out_dir: &std::path::Path) -> Result<u64, String> {
+    let n = merged.entity_count.len();
     let mut entity_offsets = Vec::with_capacity(n + 1);
     let mut action_offsets = Vec::with_capacity(n + 1);
     entity_offsets.push(0i64);
@@ -1935,17 +1957,7 @@ pub fn collect_dagger_bc(
         total_bytes += std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
     }
 
-    let elapsed_secs = t0.elapsed().as_secs_f64();
-    Ok(CollectSummary {
-        episodes: merged.episodes,
-        lobbies: merged.lobbies,
-        decisions: n,
-        avg_entities: e_total as f64 / n as f64,
-        avg_actions: a_total as f64 / n as f64,
-        mean_placement: merged.placement_sum as f64 / merged.episodes.max(1) as f64,
-        elapsed_secs,
-        total_bytes,
-    })
+    Ok(total_bytes)
 }
 
 /// Deterministic xorshift64* PRNG for lock-free per-thread categorical sampling.

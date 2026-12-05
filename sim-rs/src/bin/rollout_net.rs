@@ -54,6 +54,8 @@ fn main() {
         .map(|n| n.get().min(32))
         .unwrap_or(8);
     let mut seed: i64 = 910_001;
+    let mut targets_path: Option<PathBuf> = None;
+    let mut target_offset: usize = 0;
     let mut greedy = false;
     let mut temperature: f32 = 0.7;
     let mut stateless = false;
@@ -81,6 +83,8 @@ fn main() {
             "--elite-boards" => { i += 1; elite_boards_path = Some(PathBuf::from(&args[i])); }
             "--elite-board-bonus" => { i += 1; elite_board_bonus = args[i].parse().expect("invalid --elite-board-bonus"); }
             "--out" => { i += 1; out_dir = PathBuf::from(&args[i]); }
+            "--targets" => { i += 1; targets_path = Some(PathBuf::from(&args[i])); }
+            "--target-offset" => { i += 1; target_offset = args[i].parse().expect("invalid --target-offset"); }
             "--games" => { i += 1; games = args[i].parse().expect("invalid --games"); }
             "--threads" => { i += 1; threads = args[i].parse().expect("invalid --threads"); }
             "--seed" => { i += 1; seed = args[i].parse().expect("invalid --seed"); }
@@ -187,6 +191,46 @@ fn main() {
                 s.mean_placement,
                 (8.0 - s.mean_placement) / 7.0 * 100.0,
                 mb,
+            );
+        }
+        "synth" | "synth-replay" => {
+            use pac_sim::worker::batch_env::synth;
+            let path = targets_path.clone().unwrap_or_else(|| {
+                eprintln!("--mode {mode} needs --targets");
+                std::process::exit(2);
+            });
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+            let t = text.trim_start();
+            let rows: Vec<serde_json::Value> = if t.starts_with('[') {
+                serde_json::from_str(t).expect("targets parse")
+            } else {
+                t.lines().filter(|l| !l.trim().is_empty()).map(|l| serde_json::from_str(l).expect("jsonl parse")).collect()
+            };
+            if mode == "synth-replay" {
+                let (n, bad) = synth::replay_trajectories(&opp, &rows, &out_dir).unwrap_or_else(|e| {
+                    eprintln!("synth-replay failed: {e}");
+                    std::process::exit(1);
+                });
+                println!("RUST_SYNTH_REPLAY episodes={n} mismatched={bad}");
+                return;
+            }
+            let raw = rows.len();
+            let rows = pac_sim::worker::holdout_guard::strip_holdout(rows);
+            let guarded = raw - rows.len();
+            let targets: Vec<synth::Target> =
+                rows.iter().filter_map(synth::Target::from_row).skip(target_offset).take(games).collect();
+            let net = Arc::new(EntityNet::load(&model_path).unwrap_or_else(|e| {
+                eprintln!("failed to load .pacnet {}: {e}", model_path.display());
+                std::process::exit(1);
+            }));
+            let cfg = synth::SynthCfg::from_env(seed, threads, temperature, max_moves);
+            let s = synth::synth_targets(net, &opp, targets, cfg, &out_dir).unwrap_or_else(|e| {
+                eprintln!("synth failed: {e}");
+                std::process::exit(1);
+            });
+            println!(
+                "RUST_SYNTH targets={} guarded={guarded} kept={} decisions={} sec={:.1}",
+                s.targets, s.kept, s.decisions, s.elapsed_secs
             );
         }
         "holdout" => {
