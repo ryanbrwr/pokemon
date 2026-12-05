@@ -7,22 +7,12 @@ use crate::core::simulation_command::SimulationCommand;
 use crate::enums::{Ability, AttackType};
 use crate::js::by_stars;
 use crate::models::status;
-use crate::utils::distance::distance_m;
 use crate::utils::random::pick_n_random_in;
 
 pub struct ShatteredPsycheStrategy;
 
-// port of board.ts:getClosestAvailablePlace (with `excludingCells`)
 fn get_closest_available_place(sim: &Simulation, target_x: i32, target_y: i32, excluding_cells: &[(i32, i32)]) -> Option<(i32, i32)> {
-    let mut candidates: Vec<(i32, i32, i32)> = sim
-        .board
-        .for_each_cell()
-        .into_iter()
-        .filter(|c| c.value.is_none() && !excluding_cells.iter().any(|e| e.0 == c.x && e.1 == c.y))
-        .map(|c| (c.x, c.y, distance_m(c.x, c.y, target_x, target_y)))
-        .collect();
-    candidates.sort_by_key(|c| c.2);
-    candidates.first().map(|c| (c.0, c.1))
+    sim.board.get_closest_available_place_excluding(target_x, target_y, excluding_cells).map(|c| (c.x, c.y))
 }
 
 impl AbilityStrategy for ShatteredPsycheStrategy {

@@ -24,7 +24,7 @@ impl AbilityStrategy for MindBendStrategy {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
         // Target is Possessed for 2 seconds. If Rune Protect or already possessed, takes 100 special damage instead.
-        if sim[target].status.rune_protect || sim[target].status.possessed { // status.safeguard (renamed from runeProtect upstream)
+        if sim[target].status.safeguard || sim[target].status.possessed {
             let dmg = by_stars(&[100.0, 100.0, 100.0, 200.0], sim[pokemon].stars, 200.0);
             target.handle_special_damage(sim, dmg, AttackType::SPECIAL, Some(pokemon), crit, true);
         } else {

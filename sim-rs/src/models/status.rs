@@ -8,6 +8,7 @@ use crate::core::pokemon_entity::{Caster, Eid, Team};
 use crate::core::simulation::Simulation;
 use crate::enums::*;
 use crate::js::{self, at_least, at_most};
+use crate::data::{effect_cfg, status_cfg, weather_cfg};
 
 pub const CC_COOLDOWN: f64 = 1500.0;
 pub const FIGHTING_PHASE_DURATION: f64 = 45000.0;
@@ -31,7 +32,7 @@ pub struct Status {
     pub locked: bool,
     pub blinded: bool,
     pub armor_reduction: bool,
-    pub rune_protect: bool,
+    pub safeguard: bool,
     pub charm: bool,
     pub flinch: bool,
     pub electric_field: bool,
@@ -69,7 +70,7 @@ pub struct Status {
     pub wound_cooldown: f64,
     pub paralysis_cooldown: f64,
     pub armor_reduction_cooldown: f64,
-    pub rune_protect_cooldown: f64,
+    pub safeguard_cooldown: f64,
     pub charm_cooldown: f64,
     pub flinch_cooldown: f64,
     pub enrage_cooldown: f64,
@@ -109,7 +110,7 @@ impl Status {
             locked: false,
             blinded: false,
             armor_reduction: false,
-            rune_protect: false,
+            safeguard: false,
             charm: false,
             flinch: false,
             electric_field: false,
@@ -135,11 +136,11 @@ impl Status {
             charm_origin: None,
             possessed_origin: None,
             burn_cooldown: 0.0,
-            burn_damage_cooldown: 1000.0,
+            burn_damage_cooldown: status_cfg("BURN", "intervalSeconds") * 1000.0,
             silence_cooldown: 0.0,
             fatigue_cooldown: 0.0,
             poison_cooldown: 0.0,
-            poison_damage_cooldown: 1000.0,
+            poison_damage_cooldown: status_cfg("POISONED", "intervalSeconds") * 1000.0,
             freeze_cooldown: 0.0,
             protect_cooldown: 0.0,
             sleep_cooldown: 0.0,
@@ -147,7 +148,7 @@ impl Status {
             wound_cooldown: 0.0,
             paralysis_cooldown: 0.0,
             armor_reduction_cooldown: 0.0,
-            rune_protect_cooldown: 0.0,
+            safeguard_cooldown: 0.0,
             charm_cooldown: 0.0,
             flinch_cooldown: 0.0,
             enrage_cooldown: 0.0,
@@ -156,11 +157,11 @@ impl Status {
             reflect_cooldown: 0.0,
             resurrecting_cooldown: 0.0,
             curse_cooldown: 0.0,
-            pokerus_cooldown: 3000.0,
+            pokerus_cooldown: status_cfg("POKERUS", "intervalSeconds") * 1000.0,
             possessed_cooldown: 0.0,
             locked_cooldown: 0.0,
             blind_cooldown: 0.0,
-            enrage_delay: 35000.0 - elapsed_time,
+            enrage_delay: status_cfg("RAGE", "automaticDelaySeconds") * 1000.0 - elapsed_time,
             cc_cooldown: 0.0,
             untargettable: false,
         }
@@ -209,7 +210,7 @@ impl Status {
             self.locked,
             self.blinded,
             self.armor_reduction,
-            self.rune_protect,
+            self.safeguard,
             self.charm,
             self.flinch,
             self.electric_field,
@@ -250,7 +251,7 @@ pub fn clear_positive_status(sim: &mut Simulation, entity: Eid) {
     let s = st(sim, entity);
     s.cc_cooldown = 0.0;
     s.protect_cooldown = 0.0;
-    s.rune_protect_cooldown = 0.0;
+    s.safeguard_cooldown = 0.0;
     s.enrage_cooldown = 0.0;
     s.spike_armor_cooldown = 0.0;
     s.magic_bounce_cooldown = 0.0;
@@ -280,7 +281,7 @@ pub fn clear_negative_status(sim: &mut Simulation, entity: Eid, origin: Option<E
     s.flinch_cooldown = 0.0;
     s.armor_reduction_cooldown = 0.0;
     if s.curse && s.curse_cooldown > 0.0 {
-        s.curse_cooldown += 2000.0; // do not clear curseCooldown on purpose
+        s.curse_cooldown += status_cfg("CURSE", "cleanseDelayMs"); // do not clear curseCooldown on purpose
     }
     s.curse = false;
     if s.possessed && origin.is_some() && same_team_origin {
@@ -347,22 +348,26 @@ pub fn transfer_negative_status(sim: &mut Simulation, from: Eid, to: Eid) {
 
 // port of status.ts:updateAllStatus
 pub fn update_all_status(sim: &mut Simulation, dt: f64, pokemon: Eid) {
-    let boots = sim[pokemon].items.has(Item::HEAVY_DUTY_BOOTS);
-    if sim[pokemon].effects.has(EffectEnum::POISON_GAS) && sim[pokemon].status.poison_stacks == 0.0 && !boots {
-        trigger_poison(sim, pokemon, 1500.0, None);
+    let immune = |sim: &Simulation| sim[pokemon].effects.has(EffectEnum::IMMUNITY_BOARD_EFFECTS);
+    if sim[pokemon].effects.has(EffectEnum::POISON_GAS) && sim[pokemon].status.poison_stacks == 0.0 && !immune(sim) && !pokemon.has_synergy(sim, Synergy::POISON) {
+        let duration = effect_cfg("POISON_GAS", "durationSeconds") * 1000.0;
+        trigger_poison(sim, pokemon, duration, None);
     }
-    if sim[pokemon].effects.has(EffectEnum::SMOKE) && !sim[pokemon].status.blinded && !sim[pokemon].items.has(Item::HEAVY_DUTY_BOOTS) {
-        trigger_blinded(sim, pokemon, 1000.0, None, false);
+    if sim[pokemon].effects.has(EffectEnum::SMOKE) && !sim[pokemon].status.blinded && !immune(sim) {
+        let duration = effect_cfg("SMOKE", "durationSeconds") * 1000.0;
+        trigger_blinded(sim, pokemon, duration, None, false);
     }
-    if sim[pokemon].effects.has(EffectEnum::STICKY_WEB) && !sim[pokemon].status.paralysis && !sim[pokemon].items.has(Item::HEAVY_DUTY_BOOTS) {
-        trigger_paralysis(sim, pokemon, 2000.0, None, false);
+    if sim[pokemon].effects.has(EffectEnum::STICKY_WEB) && !sim[pokemon].status.paralysis && !immune(sim) {
+        let duration = effect_cfg("STICKY_WEB", "durationSeconds") * 1000.0;
+        trigger_paralysis(sim, pokemon, duration, None, false);
     }
-    if sim[pokemon].effects.has(EffectEnum::COTTON_BALL) && !sim[pokemon].status.sleep && !sim[pokemon].items.has(Item::HEAVY_DUTY_BOOTS) {
-        trigger_sleep(sim, pokemon, 1000.0);
+    if sim[pokemon].effects.has(EffectEnum::COTTON_BALL) && !sim[pokemon].status.sleep && !immune(sim) {
+        let duration = effect_cfg("COTTON_BALL", "durationSeconds") * 1000.0;
+        trigger_sleep(sim, pokemon, duration);
         sim[pokemon].effects.delete(EffectEnum::COTTON_BALL);
     }
-    if sim[pokemon].status.rune_protect {
-        update_rune_protect(sim, pokemon, dt);
+    if sim[pokemon].status.safeguard {
+        update_safeguard(sim, pokemon, dt);
     }
     if sim[pokemon].status.burn {
         update_burn(sim, dt, pokemon);
@@ -451,7 +456,7 @@ pub fn update_all_status(sim: &mut Simulation, dt: f64, pokemon: Eid) {
 
 // port of status.ts:triggerArmorReduction
 pub fn trigger_armor_reduction(sim: &mut Simulation, pkm: Eid, duration: f64) {
-    if !sim[pkm].status.rune_protect {
+    if !sim[pkm].status.safeguard {
         sim[pkm].status.armor_reduction = true;
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, pkm);
@@ -476,11 +481,14 @@ pub fn trigger_rage(sim: &mut Simulation, pokemon: Eid, duration: f64) {
     if !sim[pokemon].status.enraged {
         sim[pokemon].status.enraged = true;
         sim[pokemon].status.protect = false;
-        pokemon.add_speed(sim, 80.0, pokemon, 0.0, false, false);
+        let speed_bonus = status_cfg("RAGE", "speedBonus");
+        let reduction_percent = status_cfg("RAGE", "reductionPercent");
+        pokemon.add_speed(sim, speed_bonus, pokemon, 0.0, false, false);
         let s = st(sim, pokemon);
         s.enrage_cooldown = duration;
-        s.sleep_cooldown = js::floor(s.sleep_cooldown * 0.5); // Rage reduces sleep duration by half
-        s.freeze_cooldown = js::floor(s.freeze_cooldown * 0.5); // Rage reduces freeze duration by half
+        let duration_factor = 1.0 - reduction_percent / 100.0;
+        s.sleep_cooldown = js::floor(s.sleep_cooldown * duration_factor);
+        s.freeze_cooldown = js::floor(s.freeze_cooldown * duration_factor);
     } else if duration > sim[pokemon].status.enrage_cooldown {
         sim[pokemon].status.enrage_cooldown = duration;
     }
@@ -496,7 +504,7 @@ pub fn update_rage(sim: &mut Simulation, dt: f64, pokemon: Eid) {
         pokemon.add_speed(sim, 80.0, pokemon, 0.0, false, false);
     } else if s.enraged && s.enrage_cooldown - dt <= 0.0 && s.enrage_delay - dt > 0.0 {
         sim[pokemon].status.enraged = false;
-        pokemon.add_speed(sim, -80.0, pokemon, 0.0, false, false);
+        pokemon.add_speed(sim, -1.0 * status_cfg("RAGE", "speedBonus"), pokemon, 0.0, false, false);
     }
     let s = st(sim, pokemon);
     s.enrage_delay -= dt;
@@ -506,15 +514,13 @@ pub fn update_rage(sim: &mut Simulation, dt: f64, pokemon: Eid) {
 // port of status.ts:triggerBurn
 pub fn trigger_burn(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Option<Eid>) {
     let already_burning = sim[pkm].status.burn;
-    if !sim[pkm].effects.has(EffectEnum::IMMUNITY_BURN) && !sim[pkm].status.rune_protect && sim[pkm].passive != Passive::WATER_BUBBLE {
+    if !sim[pkm].effects.has(EffectEnum::IMMUNITY_BURN) && !sim[pkm].status.safeguard && sim[pkm].passive != Passive::WATER_BUBBLE {
         sim[pkm].status.burn = true;
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, pkm);
         if duration > s.burn_cooldown {
             s.burn_cooldown = duration;
-            if origin.is_some() {
-                s.burn_origin = origin;
-            }
+            s.burn_origin = origin;
         }
         if sim[pkm].passive == Passive::GUTS && !sim[pkm].effects.has(EffectEnum::GUTS_PASSIVE) {
             sim[pkm].effects.add(EffectEnum::GUTS_PASSIVE);
@@ -535,26 +541,32 @@ pub fn trigger_burn(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Optio
 // port of status.ts:updateBurn
 pub fn update_burn(sim: &mut Simulation, dt: f64, pkm: Eid) {
     if sim[pkm].status.burn_damage_cooldown - dt <= 0.0 {
-        let mut burn_damage = sim[pkm].max_hp * 0.05;
+        let max_hp_damage_percent = status_cfg("BURN", "maxHpDamagePercent");
+        let interval_seconds = status_cfg("BURN", "intervalSeconds");
+        let mut burn_damage = sim[pkm].max_hp * (max_hp_damage_percent / 100.0);
+        let mut burn_damage_resistance = 0.0;
         if sim.weather == Weather::DROUGHT {
-            burn_damage *= 1.3;
+            burn_damage *= 1.0 + weather_cfg("DROUGHT", "burnDamageBonusPercent") / 100.0;
             let nb_heat_rocks = pkm.player_item_count(sim, Item::HEAT_ROCK);
             if nb_heat_rocks > 0.0 {
-                burn_damage *= 1.0 - 0.2 * nb_heat_rocks;
+                burn_damage_resistance += 0.2 * nb_heat_rocks;
             }
         } else if sim.weather == Weather::RAIN {
-            burn_damage *= 0.7;
+            burn_damage_resistance += weather_cfg("RAIN", "damageReductionPercent") / 100.0;
         }
         if sim[pkm].items.has(Item::ASSAULT_VEST) {
-            burn_damage *= 0.5;
+            burn_damage_resistance += 0.5;
+        }
+        if pkm.has_synergy(sim, Synergy::FIRE) {
+            burn_damage_resistance += 0.5;
         }
         let e = &sim[pkm].effects;
         if e.has(EffectEnum::SWIFT_SWIM) {
-            burn_damage *= 0.7;
+            burn_damage_resistance += effect_cfg("SWIFT_SWIM", "statusReductionPercent") / 100.0;
         } else if e.has(EffectEnum::HYDRATION) {
-            burn_damage *= 0.5;
+            burn_damage_resistance += effect_cfg("HYDRATION", "statusReductionPercent") / 100.0;
         } else if e.has(EffectEnum::WATER_VEIL) || e.has(EffectEnum::SURGE_SURFER) {
-            burn_damage *= 0.3;
+            burn_damage_resistance += effect_cfg("WATER_VEIL", "statusReductionPercent") / 100.0;
         }
         if sim[pkm].passive == Passive::WELL_BAKED || sim[pkm].items.has(Item::MAGMARIZER) {
             burn_damage = 0.0;
@@ -562,12 +574,12 @@ pub fn update_burn(sim: &mut Simulation, dt: f64, pkm: Eid) {
         if sim[pkm].items.has(Item::COOKING_POT) {
             pkm.add_speed(sim, 10.0, pkm, 0.0, false, false);
         }
-        burn_damage = js::round(burn_damage);
+        burn_damage = js::round(burn_damage * (1.0 - at_most(1.0, burn_damage_resistance)));
         if burn_damage > 0.0 {
             let origin = sim[pkm].status.burn_origin;
             pkm.handle_damage(sim, burn_damage, AttackType::TRUE, origin, true, false);
         }
-        sim[pkm].status.burn_damage_cooldown = 1000.0;
+        sim[pkm].status.burn_damage_cooldown = interval_seconds * 1000.0;
     } else {
         sim[pkm].status.burn_damage_cooldown -= dt;
     }
@@ -587,7 +599,7 @@ pub fn heal_burn(sim: &mut Simulation, pkm: Eid) {
     let s = st(sim, pkm);
     s.burn = false;
     s.burn_origin = None;
-    s.burn_damage_cooldown = 1000.0;
+    s.burn_damage_cooldown = status_cfg("BURN", "intervalSeconds") * 1000.0;
     if sim[pkm].passive == Passive::GUTS && sim[pkm].status.poison_stacks == 0.0 {
         sim[pkm].effects.delete(EffectEnum::GUTS_PASSIVE);
         pkm.add_attack(sim, -5.0, pkm, 0.0, false, false);
@@ -602,9 +614,9 @@ pub fn heal_burn(sim: &mut Simulation, pkm: Eid) {
 
 // port of status.ts:triggerSilence
 pub fn trigger_silence(sim: &mut Simulation, pkm: Eid, mut duration: f64, origin: Option<Eid>) {
-    if !sim[pkm].status.rune_protect && !sim[pkm].status.tree {
+    if !sim[pkm].status.safeguard && !sim[pkm].status.tree {
         if sim.weather == Weather::MURKY {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("MURKY", "silenceDurationBonusPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, pkm);
@@ -631,7 +643,7 @@ pub fn update_silence(sim: &mut Simulation, pkm: Eid, dt: f64) {
 
 // port of status.ts:triggerFatigue
 pub fn trigger_fatigue(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Option<Eid>, ap_boost: bool) {
-    if !sim[pkm].status.rune_protect {
+    if !sim[pkm].status.safeguard {
         let duration = match origin {
             Some(o) if ap_boost => duration * (1.0 + sim[o].ap / 100.0),
             _ => duration,
@@ -655,50 +667,27 @@ pub fn update_fatigue(sim: &mut Simulation, pkm: Eid, dt: f64) {
     }
 }
 
-// port of status.ts:triggerPoison
+// port of status.ts:triggerPoison (nbStacks = 1)
 pub fn trigger_poison(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Option<Eid>) {
-    if !sim[pkm].effects.has(EffectEnum::IMMUNITY_POISON) && !sim[pkm].status.rune_protect {
-        let mut max_stacks = 3.0;
-        if let Some(o) = origin {
-            sim[pkm].status.poison_origin = Some(o);
-            if sim[o].effects.has(EffectEnum::VENOMOUS) {
-                max_stacks = 4.0;
-            }
-            if sim[o].effects.has(EffectEnum::TOXIC) {
-                max_stacks = 5.0;
-            }
-        }
-        let s = st(sim, pkm);
-        s.poison_stacks = at_most(max_stacks, s.poison_stacks + 1.0);
-        let duration = apply_status_duration_reductions(sim, duration, pkm);
-        let s = st(sim, pkm);
-        if duration > s.poison_cooldown {
-            s.poison_cooldown = duration;
-        }
-        if sim[pkm].passive == Passive::GUTS && !sim[pkm].effects.has(EffectEnum::GUTS_PASSIVE) {
-            sim[pkm].effects.add(EffectEnum::GUTS_PASSIVE);
-            pkm.add_attack(sim, 5.0, pkm, 0.0, false, false);
-        }
-        if sim[pkm].passive == Passive::TOXIC_BOOST && !sim[pkm].effects.has(EffectEnum::TOXIC_BOOST) {
-            sim[pkm].effects.add(EffectEnum::TOXIC_BOOST);
-            pkm.add_attack(sim, 10.0, pkm, 0.0, false, false);
-        }
-        if sim[pkm].items.has(Item::PECHA_BERRY) {
-            pkm.eat_berry(sim, Item::PECHA_BERRY, None, false, 0.0, false);
-        }
-    }
+    trigger_poison_on_stacks(sim, pkm, pkm, duration, origin, 1.0);
+}
+
+// port of status.ts:triggerPoison
+pub fn trigger_poison_stacks(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Option<Eid>, nb_stacks: f64) {
+    trigger_poison_on_stacks(sim, pkm, pkm, duration, origin, nb_stacks);
 }
 
 // port of status.ts:updatePoison
 pub fn update_poison(sim: &mut Simulation, dt: f64, pkm: Eid) {
     if sim[pkm].status.poison_damage_cooldown - dt <= 0.0 {
+        let damage_factor = status_cfg("POISONED", "maxHpDamagePercent") / 100.0;
         let stacks = sim[pkm].status.poison_stacks;
-        let mut poison_damage = sim[pkm].max_hp * 0.05 * stacks;
+        let mut poison_damage = sim[pkm].max_hp * damage_factor * stacks;
         if sim[pkm].passive == Passive::GLISCOR {
-            poison_damage = sim[pkm].max_hp * 0.05 * (stacks - 2.0);
+            poison_damage = sim[pkm].max_hp * damage_factor * (stacks - 2.0);
         }
         if sim.weather == Weather::RAIN {
-            poison_damage *= 0.7;
+            poison_damage *= 1.0 - weather_cfg("RAIN", "damageReductionPercent") / 100.0;
         }
         if sim[pkm].items.has(Item::ASSAULT_VEST) {
             poison_damage *= 0.5;
@@ -708,11 +697,11 @@ pub fn update_poison(sim: &mut Simulation, dt: f64, pkm: Eid) {
         }
         let e = &sim[pkm].effects;
         if e.has(EffectEnum::SWIFT_SWIM) {
-            poison_damage *= 0.7;
+            poison_damage *= (100.0 - effect_cfg("SWIFT_SWIM", "statusReductionPercent")) / 100.0;
         } else if e.has(EffectEnum::HYDRATION) {
-            poison_damage *= 0.5;
+            poison_damage *= (100.0 - effect_cfg("HYDRATION", "statusReductionPercent")) / 100.0;
         } else if e.has(EffectEnum::WATER_VEIL) || e.has(EffectEnum::SURGE_SURFER) {
-            poison_damage *= 0.3;
+            poison_damage *= (100.0 - effect_cfg("WATER_VEIL", "statusReductionPercent")) / 100.0;
         }
         poison_damage = js::round(poison_damage);
 
@@ -725,9 +714,10 @@ pub fn update_poison(sim: &mut Simulation, dt: f64, pkm: Eid) {
 
         if sim[pkm].effects.has(EffectEnum::POISON_GAS) && !sim[pkm].items.has(Item::HEAVY_DUTY_BOOTS) {
             // reapply poison stack on every poison tick if in poison gas
-            trigger_poison(sim, pkm, 1500.0, None);
+            let duration = effect_cfg("POISON_GAS", "durationSeconds") * 1000.0;
+            trigger_poison(sim, pkm, duration, None);
         }
-        sim[pkm].status.poison_damage_cooldown = 1000.0;
+        sim[pkm].status.poison_damage_cooldown = status_cfg("POISONED", "intervalSeconds") * 1000.0;
     } else {
         sim[pkm].status.poison_damage_cooldown -= dt;
     }
@@ -736,7 +726,7 @@ pub fn update_poison(sim: &mut Simulation, dt: f64, pkm: Eid) {
         let s = st(sim, pkm);
         s.poison_stacks = 0.0;
         s.poison_origin = None;
-        s.poison_damage_cooldown = 1000.0;
+        s.poison_damage_cooldown = status_cfg("POISONED", "intervalSeconds") * 1000.0;
         if sim[pkm].passive == Passive::GUTS && !sim[pkm].status.burn {
             sim[pkm].effects.delete(EffectEnum::GUTS_PASSIVE);
             pkm.add_attack(sim, -5.0, pkm, 0.0, false, false);
@@ -753,18 +743,18 @@ pub fn update_poison(sim: &mut Simulation, dt: f64, pkm: Eid) {
 // port of status.ts:triggerFreeze
 pub fn trigger_freeze(sim: &mut Simulation, pkm: Eid, mut duration: f64, origin: Option<Eid>) {
     let s = &sim[pkm].status;
-    if !s.freeze && !s.rune_protect && !s.skydiving && !sim[pkm].effects.has(EffectEnum::IMMUNITY_FREEZE) && s.cc_cooldown <= 0.0 {
+    if !s.freeze && !s.safeguard && !s.skydiving && !sim[pkm].effects.has(EffectEnum::IMMUNITY_FREEZE) && s.cc_cooldown <= 0.0 {
         if sim.weather == Weather::SNOW {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("SNOW", "freezeDurationBonusPercent") / 100.0;
             let nb_icy_rocks = pkm.player_item_count(sim, Item::ICY_ROCK);
             if nb_icy_rocks > 0.0 {
                 duration *= 1.0 - 0.2 * nb_icy_rocks;
             }
         } else if sim.weather == Weather::DROUGHT {
-            duration *= 0.7;
+            duration *= 1.0 - weather_cfg("DROUGHT", "freezeDurationReductionPercent") / 100.0;
         }
         if sim[pkm].status.enraged {
-            duration /= 2.0;
+            duration *= 1.0 - status_cfg("RAGE", "reductionPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         sim[pkm].status.freeze = true;
@@ -790,17 +780,19 @@ pub fn update_freeze(sim: &mut Simulation, pkm: Eid, dt: f64) {
         s.freeze = false;
         s.cc_cooldown = js::max(s.cc_cooldown, CC_COOLDOWN);
     } else {
-        s.freeze_cooldown -= dt * if s.burn { 2.0 } else { 1.0 }; // burn makes freeze wear off faster
+        let burn_factor = 1.0 / (1.0 - status_cfg("BURN", "reductionPercent") / 100.0);
+        s.freeze_cooldown -= dt * if s.burn { burn_factor } else { 1.0 }; // burn makes freeze wear off faster
     }
 }
 
 // port of status.ts:triggerProtect
-pub fn trigger_protect(sim: &mut Simulation, pkm: Eid, timer: f64) {
+pub fn trigger_protect(sim: &mut Simulation, pkm: Eid, duration: f64) {
     let s = st(sim, pkm);
-    if !s.protect && !s.enraged {
-        // protect cannot be stacked
+    if s.protect && duration > s.protect_cooldown {
+        s.protect_cooldown = duration;
+    } else if !s.enraged && !s.protect {
         s.protect = true;
-        s.protect_cooldown = timer;
+        s.protect_cooldown = duration;
     }
 }
 
@@ -817,14 +809,14 @@ pub fn update_protect(sim: &mut Simulation, pkm: Eid, dt: f64) {
 // port of status.ts:triggerSleep
 pub fn trigger_sleep(sim: &mut Simulation, pkm: Eid, mut duration: f64) {
     let s = &sim[pkm].status;
-    if !s.sleep && !s.rune_protect && !s.skydiving && !sim[pkm].effects.has(EffectEnum::IMMUNITY_SLEEP) && s.cc_cooldown <= 0.0 {
+    if !s.sleep && !s.safeguard && !s.skydiving && !sim[pkm].effects.has(EffectEnum::IMMUNITY_SLEEP) && s.cc_cooldown <= 0.0 {
         if sim.weather == Weather::NIGHT {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("NIGHT", "sleepDurationBonusPercent") / 100.0;
         } else if sim.weather == Weather::ZENITH {
-            duration *= 0.7;
+            duration *= 1.0 - weather_cfg("ZENITH", "sleepDurationReductionPercent") / 100.0;
         }
         if sim[pkm].status.enraged {
-            duration /= 2.0;
+            duration *= 1.0 - status_cfg("RAGE", "reductionPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         sim[pkm].status.sleep = true;
@@ -856,13 +848,13 @@ pub fn update_sleep(sim: &mut Simulation, dt: f64, pkm: Eid) {
 
 // port of status.ts:triggerConfusion
 pub fn trigger_confusion(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Option<Eid>, ap_boost: bool) {
-    if !sim[pkm].status.confusion && !sim[pkm].status.rune_protect && !sim[pkm].effects.has(EffectEnum::IMMUNITY_CONFUSION) {
+    if !sim[pkm].status.confusion && !sim[pkm].status.safeguard && !sim[pkm].effects.has(EffectEnum::IMMUNITY_CONFUSION) {
         let mut duration = match origin {
             Some(o) if ap_boost => duration * (1.0 + sim[o].ap / 100.0),
             _ => duration,
         };
         if sim.weather == Weather::SANDSTORM {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("SANDSTORM", "confusionDurationBonusPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         sim[pkm].status.confusion = true;
@@ -888,13 +880,13 @@ pub fn update_confusion(sim: &mut Simulation, dt: f64, pkm: Eid) {
 
 // port of status.ts:triggerCharm
 pub fn trigger_charm(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Option<Eid>, ap_boost: bool) {
-    if !sim[pkm].status.charm && !sim[pkm].status.rune_protect {
+    if !sim[pkm].status.charm && !sim[pkm].status.safeguard {
         let mut duration = match origin {
             Some(o) if ap_boost => duration * (1.0 + sim[o].ap / 100.0),
             _ => duration,
         };
         if sim.weather == Weather::MISTY {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("MISTY", "charmDurationBonusPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, pkm);
@@ -918,10 +910,10 @@ pub fn update_charm(sim: &mut Simulation, dt: f64, pkm: Eid) {
 
 // port of status.ts:triggerWound
 pub fn trigger_wound(sim: &mut Simulation, pkm: Eid, mut duration: f64, origin: Option<Eid>) {
-    if !sim[pkm].status.rune_protect {
+    if !sim[pkm].status.safeguard {
         sim[pkm].status.wound = true;
         if sim.weather == Weather::BLOODMOON {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("BLOODMOON", "woundDurationBonusPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, pkm);
@@ -947,7 +939,7 @@ pub fn update_wound(sim: &mut Simulation, pkm: Eid, dt: f64) {
 
 // port of status.ts:triggerParalysis
 pub fn trigger_paralysis(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Option<Eid>, ap_boost: bool) {
-    if !sim[pkm].status.rune_protect && !sim[pkm].effects.has(EffectEnum::IMMUNITY_PARALYSIS) {
+    if !sim[pkm].status.safeguard && !sim[pkm].effects.has(EffectEnum::IMMUNITY_PARALYSIS) {
         if !sim[pkm].status.paralysis {
             sim[pkm].status.paralysis = true;
         }
@@ -956,7 +948,7 @@ pub fn trigger_paralysis(sim: &mut Simulation, pkm: Eid, duration: f64, origin: 
             _ => duration,
         };
         if sim.weather == Weather::STORM {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("STORM", "paralysisDurationBonusPercent") / 100.0;
             let nb_electric_quartz = pkm.player_item_count(sim, Item::ELECTRIC_QUARTZ);
             if nb_electric_quartz > 0.0 {
                 duration *= 1.0 - 0.2 * nb_electric_quartz;
@@ -991,29 +983,29 @@ pub fn heal_paralysis(sim: &mut Simulation, pkm: Eid) {
     }
 }
 
-// port of status.ts:triggerRuneProtect
-pub fn trigger_rune_protect(sim: &mut Simulation, pokemon: Eid, timer: f64, origin: Option<Eid>) {
-    sim[pokemon].status.rune_protect = true;
+// port of status.ts:triggerSafeguard
+pub fn trigger_safeguard(sim: &mut Simulation, pokemon: Eid, timer: f64, origin: Option<Eid>) {
+    sim[pokemon].status.safeguard = true;
     clear_negative_status(sim, pokemon, origin);
     let s = st(sim, pokemon);
-    if timer > s.rune_protect_cooldown {
-        s.rune_protect_cooldown = timer;
+    if timer > s.safeguard_cooldown {
+        s.safeguard_cooldown = timer;
     }
 }
 
-// port of status.ts:updateRuneProtect
-pub fn update_rune_protect(sim: &mut Simulation, pkm: Eid, dt: f64) {
+// port of status.ts:updateSafeguard
+pub fn update_safeguard(sim: &mut Simulation, pkm: Eid, dt: f64) {
     let s = st(sim, pkm);
-    if s.rune_protect_cooldown - dt <= 0.0 {
-        s.rune_protect = false;
+    if s.safeguard_cooldown - dt <= 0.0 {
+        s.safeguard = false;
     } else {
-        s.rune_protect_cooldown -= dt;
+        s.safeguard_cooldown -= dt;
     }
 }
 
 // port of status.ts:triggerFlinch
 pub fn trigger_flinch(sim: &mut Simulation, pkm: Eid, duration: f64, _origin: Option<Eid>) {
-    if !sim[pkm].status.rune_protect {
+    if !sim[pkm].status.safeguard {
         sim[pkm].status.flinch = true;
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, pkm);
@@ -1103,7 +1095,7 @@ pub fn trigger_resurrection(sim: &mut Simulation, pokemon: Eid) {
     let s = st(sim, pokemon);
     s.resurrection = false;
     s.resurrecting = true;
-    s.resurrecting_cooldown = 2000.0;
+    s.resurrecting_cooldown = status_cfg("RESURRECTING", "delayMs");
     s.untargettable = true;
     clear_negative_status(sim, pokemon, None);
 }
@@ -1123,7 +1115,7 @@ pub fn update_resurrecting(sim: &mut Simulation, dt: f64, pokemon: Eid) {
 
 // port of status.ts:triggerCurse
 pub fn trigger_curse(sim: &mut Simulation, pokemon: Eid, mut timer: f64) {
-    if !sim[pokemon].status.rune_protect {
+    if !sim[pokemon].status.safeguard {
         if sim[pokemon].status.curse {
             sim[pokemon].status.curse_cooldown = 0.0; // apply curse immediately if already cursed
         } else {
@@ -1131,7 +1123,7 @@ pub fn trigger_curse(sim: &mut Simulation, pokemon: Eid, mut timer: f64) {
             if sim[pokemon].status.curse_cooldown > 0.0 {
                 // if status has been cleared, take the remaining time
                 timer = js::min(sim[pokemon].status.curse_cooldown, timer);
-            } else {
+            } else if sim.weather == Weather::MURKY {
                 let nb_odd_stones = pokemon.player_item_count(sim, Item::ODD_KEYSTONE);
                 timer += nb_odd_stones * 1000.0;
             }
@@ -1163,22 +1155,26 @@ pub fn trigger_pokerus(sim: &mut Simulation, pokemon: Eid) {
 // port of status.ts:updatePokerus
 pub fn update_pokerus(sim: &mut Simulation, dt: f64, pokemon: Eid) {
     if sim[pokemon].status.pokerus_cooldown - dt <= 0.0 {
-        pokemon.add_attack(sim, 1.0, pokemon, 0.0, false, false);
-        pokemon.add_ability_power(sim, 10.0, pokemon, 0.0, false, false);
-        let mut infect_count = 0;
+        let attack_gain = status_cfg("POKERUS", "attackGain");
+        let ability_power_gain = status_cfg("POKERUS", "abilityPowerGain");
+        let adjacent_allies = status_cfg("POKERUS", "adjacentAllies");
+        let interval_seconds = status_cfg("POKERUS", "intervalSeconds");
+        pokemon.add_attack(sim, attack_gain, pokemon, 0.0, false, false);
+        pokemon.add_ability_power(sim, ability_power_gain, pokemon, 0.0, false, false);
+        let mut infect_count = 0.0;
         let (x, y) = (sim[pokemon].position_x, sim[pokemon].position_y);
         let cells = sim.board.get_adjacent_cells(x, y, false);
         for cell in cells {
-            if infect_count < 2 {
+            if infect_count < adjacent_allies {
                 if let Some(v) = cell.value {
                     if sim[v].team == sim[pokemon].team && !sim[v].status.pokerus {
                         trigger_pokerus(sim, v);
-                        infect_count += 1;
+                        infect_count += 1.0;
                     }
                 }
             }
         }
-        sim[pokemon].status.pokerus_cooldown = 3000.0;
+        sim[pokemon].status.pokerus_cooldown = interval_seconds * 1000.0;
     } else {
         sim[pokemon].status.pokerus_cooldown -= dt;
     }
@@ -1187,17 +1183,18 @@ pub fn update_pokerus(sim: &mut Simulation, dt: f64, pokemon: Eid) {
 // port of status.ts:triggerLocked
 pub fn trigger_locked(sim: &mut Simulation, pkm: Eid, mut duration: f64) {
     let s = &sim[pkm].status;
-    if !s.locked && !s.skydiving && !s.rune_protect && !sim[pkm].effects.has(EffectEnum::IMMUNITY_LOCKED) && s.cc_cooldown <= 0.0 {
+    if !s.locked && !s.skydiving && !s.safeguard && !sim[pkm].effects.has(EffectEnum::IMMUNITY_LOCKED) && s.cc_cooldown <= 0.0 {
         if sim[pkm].status.enraged {
-            duration /= 2.0;
+            duration *= 1.0 - status_cfg("RAGE", "reductionPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         sim[pkm].status.locked = true;
         sim[pkm].status.locked_cooldown = js::round(duration);
-        if sim[pkm].range != 1.0 {
-            pkm.to_moving_state(sim); // force retargetting if the current range is not 1
+        let range = status_cfg("LOCKED", "range");
+        if sim[pkm].range != range {
+            pkm.to_moving_state(sim); // force retargetting if the current range is different
         }
-        sim[pkm].range = 1.0;
+        sim[pkm].range = range;
     }
 }
 
@@ -1209,7 +1206,7 @@ pub fn update_locked(sim: &mut Simulation, dt: f64, pokemon: Eid) {
         if sim[pokemon].items.has(Item::WIDE_LENS) {
             range += crate::data::item_stats(Item::WIDE_LENS).iter().find(|(s, _)| *s == Stat::RANGE).map(|(_, v)| *v).unwrap_or(0.0);
         }
-        if pokemon.player_has_item(sim, Item::LONG_WAND) && sim[pokemon].types.has(Synergy::FAIRY) {
+        if pokemon.player_has_item(sim, Item::LONG_WAND) && pokemon.has_synergy(sim, Synergy::FAIRY) && sim[pokemon].base_range > 1.0 {
             range += 1.0;
         }
         sim[pokemon].range = range;
@@ -1222,7 +1219,7 @@ pub fn update_locked(sim: &mut Simulation, dt: f64, pokemon: Eid) {
 
 // port of status.ts:triggerPossessed
 pub fn trigger_possessed(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Eid) {
-    if !sim[pkm].status.rune_protect {
+    if !sim[pkm].status.safeguard {
         let team = sim[pkm].team;
         let members = sim.team_values(team);
         if members.iter().any(|p| *p != pkm && !sim[*p].status.possessed) {
@@ -1266,13 +1263,13 @@ pub fn update_possessed(sim: &mut Simulation, dt: f64, pkm: Eid) {
 
 // port of status.ts:triggerBlinded
 pub fn trigger_blinded(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Option<Eid>, ap_boost: bool) {
-    if !sim[pkm].status.blinded && !sim[pkm].status.rune_protect {
+    if !sim[pkm].status.blinded && !sim[pkm].status.safeguard {
         let mut duration = match origin {
             Some(o) if ap_boost => duration * (1.0 + sim[o].ap / 100.0),
             _ => duration,
         };
         if sim[pkm].status.enraged {
-            duration /= 2.0;
+            duration *= 1.0 - status_cfg("RAGE", "reductionPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         sim[pkm].status.blinded = true;
@@ -1291,20 +1288,24 @@ pub fn update_blinded(sim: &mut Simulation, pkm: Eid, dt: f64) {
 }
 
 // port of status.ts:applyStatusDurationReductions
-pub fn apply_status_duration_reductions(sim: &Simulation, mut duration: f64, pkm: Eid) -> f64 {
+pub fn apply_status_duration_reductions(sim: &Simulation, duration: f64, pkm: Eid) -> f64 {
+    let mut reduction_percentage = 0.0;
     let e = &sim[pkm].effects;
     if e.has(EffectEnum::SWIFT_SWIM) {
-        duration = js::round(duration * 0.7);
+        reduction_percentage += effect_cfg("SWIFT_SWIM", "statusReductionPercent");
     } else if e.has(EffectEnum::HYDRATION) {
-        duration = js::round(duration * 0.5);
+        reduction_percentage += effect_cfg("HYDRATION", "statusReductionPercent");
     } else if e.has(EffectEnum::WATER_VEIL) || e.has(EffectEnum::SURGE_SURFER) {
-        duration = js::round(duration * 0.3);
+        reduction_percentage += effect_cfg("WATER_VEIL", "statusReductionPercent");
     }
-    let nb_odd_stones = pkm.player_item_count(sim, Item::ODD_KEYSTONE);
+    if e.has(EffectEnum::RAINBOW_BEAN_AQUATIC) {
+        reduction_percentage += effect_cfg("RAINBOW_BEAN_AQUATIC", "statusReductionPercent");
+    }
+    let nb_odd_stones = if sim.weather == Weather::MURKY { pkm.player_item_count(sim, Item::ODD_KEYSTONE) } else { 0.0 };
     if nb_odd_stones > 0.0 {
-        duration = js::round(duration * (1.0 - 0.1 * nb_odd_stones));
+        reduction_percentage += 10.0 * nb_odd_stones;
     }
-    duration
+    js::round(duration * (1.0 - at_most(1.0, reduction_percentage / 100.0)))
 }
 
 // port of status.ts:addPsychicField
@@ -1382,7 +1383,7 @@ fn _caster_unused(_: Caster) {}
 
 // port of status.ts:triggerArmorReduction (this = owner.status)
 pub fn trigger_armor_reduction_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f64) {
-    if !sim[owner].status.rune_protect {
+    if !sim[owner].status.safeguard {
         sim[owner].status.armor_reduction = true;
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, owner);
@@ -1395,15 +1396,13 @@ pub fn trigger_armor_reduction_on(sim: &mut Simulation, owner: Eid, pkm: Eid, du
 // port of status.ts:triggerBurn (this = owner.status)
 pub fn trigger_burn_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f64, origin: Option<Eid>) {
     let already_burning = sim[owner].status.burn;
-    if !sim[pkm].effects.has(EffectEnum::IMMUNITY_BURN) && !sim[owner].status.rune_protect && sim[pkm].passive != Passive::WATER_BUBBLE {
+    if !sim[pkm].effects.has(EffectEnum::IMMUNITY_BURN) && !sim[owner].status.safeguard && sim[pkm].passive != Passive::WATER_BUBBLE {
         sim[owner].status.burn = true;
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, owner);
         if duration > s.burn_cooldown {
             s.burn_cooldown = duration;
-            if origin.is_some() {
-                s.burn_origin = origin;
-            }
+            s.burn_origin = origin;
         }
         if sim[pkm].passive == Passive::GUTS && !sim[pkm].effects.has(EffectEnum::GUTS_PASSIVE) {
             sim[pkm].effects.add(EffectEnum::GUTS_PASSIVE);
@@ -1423,9 +1422,9 @@ pub fn trigger_burn_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f64
 
 // port of status.ts:triggerSilence (this = owner.status)
 pub fn trigger_silence_on(sim: &mut Simulation, owner: Eid, pkm: Eid, mut duration: f64, origin: Option<Eid>) {
-    if !sim[owner].status.rune_protect && !sim[owner].status.tree {
+    if !sim[owner].status.safeguard && !sim[owner].status.tree {
         if sim.weather == Weather::MURKY {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("MURKY", "silenceDurationBonusPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, owner);
@@ -1441,7 +1440,7 @@ pub fn trigger_silence_on(sim: &mut Simulation, owner: Eid, pkm: Eid, mut durati
 
 // port of status.ts:triggerFatigue (this = owner.status)
 pub fn trigger_fatigue_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f64, origin: Option<Eid>, ap_boost: bool) {
-    if !sim[owner].status.rune_protect {
+    if !sim[owner].status.safeguard {
         let duration = match origin {
             Some(o) if ap_boost => duration * (1.0 + sim[o].ap / 100.0),
             _ => duration,
@@ -1457,19 +1456,27 @@ pub fn trigger_fatigue_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: 
 
 // port of status.ts:triggerPoison (this = owner.status)
 pub fn trigger_poison_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f64, origin: Option<Eid>) {
-    if !sim[pkm].effects.has(EffectEnum::IMMUNITY_POISON) && !sim[owner].status.rune_protect {
-        let mut max_stacks = 3.0;
+    trigger_poison_on_stacks(sim, owner, pkm, duration, origin, 1.0);
+}
+
+// port of status.ts:triggerPoison (this = owner.status)
+pub fn trigger_poison_on_stacks(sim: &mut Simulation, owner: Eid, pkm: Eid, mut duration: f64, origin: Option<Eid>, nb_stacks: f64) {
+    if !sim[pkm].effects.has(EffectEnum::IMMUNITY_POISON) && !sim[owner].status.safeguard {
+        let mut max_stacks = status_cfg("POISONED", "maxStacks");
+        sim[owner].status.poison_origin = origin;
         if let Some(o) = origin {
-            sim[owner].status.poison_origin = Some(o);
             if sim[o].effects.has(EffectEnum::VENOMOUS) {
-                max_stacks = 4.0;
+                max_stacks += effect_cfg("VENOMOUS", "maxStacksBonus");
             }
             if sim[o].effects.has(EffectEnum::TOXIC) {
-                max_stacks = 5.0;
+                max_stacks = status_cfg("POISONED", "maxStacks") + effect_cfg("TOXIC", "maxStacksBonus");
             }
         }
         let s = st(sim, owner);
-        s.poison_stacks = at_most(max_stacks, s.poison_stacks + 1.0);
+        s.poison_stacks = at_most(max_stacks, s.poison_stacks + nb_stacks);
+        if sim.weather == Weather::SMOG {
+            duration *= 1.0 + weather_cfg("SMOG", "poisonDurationBonusPercent") / 100.0;
+        }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, owner);
         if duration > s.poison_cooldown {
@@ -1492,18 +1499,18 @@ pub fn trigger_poison_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f
 // port of status.ts:triggerFreeze (this = owner.status; `pkm.status.enraged` reads pkm's status)
 pub fn trigger_freeze_on(sim: &mut Simulation, owner: Eid, pkm: Eid, mut duration: f64, origin: Option<Eid>) {
     let s = &sim[owner].status;
-    if !s.freeze && !s.rune_protect && !s.skydiving && !sim[pkm].effects.has(EffectEnum::IMMUNITY_FREEZE) && s.cc_cooldown <= 0.0 {
+    if !s.freeze && !s.safeguard && !s.skydiving && !sim[pkm].effects.has(EffectEnum::IMMUNITY_FREEZE) && s.cc_cooldown <= 0.0 {
         if sim.weather == Weather::SNOW {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("SNOW", "freezeDurationBonusPercent") / 100.0;
             let nb = pkm.player_item_count(sim, Item::ICY_ROCK);
             if nb > 0.0 {
                 duration *= 1.0 - 0.2 * nb;
             }
         } else if sim.weather == Weather::DROUGHT {
-            duration *= 0.7;
+            duration *= 1.0 - weather_cfg("DROUGHT", "freezeDurationReductionPercent") / 100.0;
         }
         if sim[pkm].status.enraged {
-            duration /= 2.0;
+            duration *= 1.0 - status_cfg("RAGE", "reductionPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         sim[owner].status.freeze = true;
@@ -1525,14 +1532,14 @@ pub fn trigger_freeze_on(sim: &mut Simulation, owner: Eid, pkm: Eid, mut duratio
 // port of status.ts:triggerSleep (this = owner.status)
 pub fn trigger_sleep_on(sim: &mut Simulation, owner: Eid, pkm: Eid, mut duration: f64) {
     let s = &sim[owner].status;
-    if !s.sleep && !s.rune_protect && !s.skydiving && !sim[pkm].effects.has(EffectEnum::IMMUNITY_SLEEP) && s.cc_cooldown <= 0.0 {
+    if !s.sleep && !s.safeguard && !s.skydiving && !sim[pkm].effects.has(EffectEnum::IMMUNITY_SLEEP) && s.cc_cooldown <= 0.0 {
         if sim.weather == Weather::NIGHT {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("NIGHT", "sleepDurationBonusPercent") / 100.0;
         } else if sim.weather == Weather::ZENITH {
-            duration *= 0.7;
+            duration *= 1.0 - weather_cfg("ZENITH", "sleepDurationReductionPercent") / 100.0;
         }
         if sim[pkm].status.enraged {
-            duration /= 2.0;
+            duration *= 1.0 - status_cfg("RAGE", "reductionPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         sim[owner].status.sleep = true;
@@ -1545,13 +1552,13 @@ pub fn trigger_sleep_on(sim: &mut Simulation, owner: Eid, pkm: Eid, mut duration
 
 // port of status.ts:triggerConfusion (this = owner.status)
 pub fn trigger_confusion_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f64, origin: Option<Eid>, ap_boost: bool) {
-    if !sim[owner].status.confusion && !sim[owner].status.rune_protect && !sim[pkm].effects.has(EffectEnum::IMMUNITY_CONFUSION) {
+    if !sim[owner].status.confusion && !sim[owner].status.safeguard && !sim[pkm].effects.has(EffectEnum::IMMUNITY_CONFUSION) {
         let mut duration = match origin {
             Some(o) if ap_boost => duration * (1.0 + sim[o].ap / 100.0),
             _ => duration,
         };
         if sim.weather == Weather::SANDSTORM {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("SANDSTORM", "confusionDurationBonusPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         sim[owner].status.confusion = true;
@@ -1567,13 +1574,13 @@ pub fn trigger_confusion_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration
 
 // port of status.ts:triggerCharm (this = owner.status)
 pub fn trigger_charm_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f64, origin: Option<Eid>, ap_boost: bool) {
-    if !sim[owner].status.charm && !sim[owner].status.rune_protect {
+    if !sim[owner].status.charm && !sim[owner].status.safeguard {
         let mut duration = match origin {
             Some(o) if ap_boost => duration * (1.0 + sim[o].ap / 100.0),
             _ => duration,
         };
         if sim.weather == Weather::MISTY {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("MISTY", "charmDurationBonusPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, owner);
@@ -1586,10 +1593,10 @@ pub fn trigger_charm_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f6
 
 // port of status.ts:triggerWound (this = owner.status)
 pub fn trigger_wound_on(sim: &mut Simulation, owner: Eid, pkm: Eid, mut duration: f64, origin: Option<Eid>) {
-    if !sim[owner].status.rune_protect {
+    if !sim[owner].status.safeguard {
         sim[owner].status.wound = true;
         if sim.weather == Weather::BLOODMOON {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("BLOODMOON", "woundDurationBonusPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, owner);
@@ -1604,7 +1611,7 @@ pub fn trigger_wound_on(sim: &mut Simulation, owner: Eid, pkm: Eid, mut duration
 
 // port of status.ts:triggerParalysis (this = owner.status)
 pub fn trigger_paralysis_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f64, origin: Option<Eid>, ap_boost: bool) {
-    if !sim[owner].status.rune_protect && !sim[pkm].effects.has(EffectEnum::IMMUNITY_PARALYSIS) {
+    if !sim[owner].status.safeguard && !sim[pkm].effects.has(EffectEnum::IMMUNITY_PARALYSIS) {
         if !sim[owner].status.paralysis {
             sim[owner].status.paralysis = true;
         }
@@ -1613,7 +1620,7 @@ pub fn trigger_paralysis_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration
             _ => duration,
         };
         if sim.weather == Weather::STORM {
-            duration *= 1.3;
+            duration *= 1.0 + weather_cfg("STORM", "paralysisDurationBonusPercent") / 100.0;
             let nb = pkm.player_item_count(sim, Item::ELECTRIC_QUARTZ);
             if nb > 0.0 {
                 duration *= 1.0 - 0.2 * nb;
@@ -1630,13 +1637,13 @@ pub fn trigger_paralysis_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration
     }
 }
 
-// port of status.ts:triggerRuneProtect (this = owner.status; clearNegativeStatus on owner's status with `pokemon`)
-pub fn trigger_rune_protect_on(sim: &mut Simulation, owner: Eid, pokemon: Eid, timer: f64, origin: Option<Eid>) {
-    sim[owner].status.rune_protect = true;
+// port of status.ts:triggerSafeguard (this = owner.status; clearNegativeStatus on owner's status with `pokemon`)
+pub fn trigger_safeguard_on(sim: &mut Simulation, owner: Eid, pokemon: Eid, timer: f64, origin: Option<Eid>) {
+    sim[owner].status.safeguard = true;
     clear_negative_status_on(sim, owner, pokemon, origin);
     let s = st(sim, owner);
-    if timer > s.rune_protect_cooldown {
-        s.rune_protect_cooldown = timer;
+    if timer > s.safeguard_cooldown {
+        s.safeguard_cooldown = timer;
     }
 }
 
@@ -1657,7 +1664,7 @@ pub fn clear_negative_status_on(sim: &mut Simulation, owner: Eid, entity: Eid, o
 
 // port of status.ts:triggerFlinch (this = owner.status)
 pub fn trigger_flinch_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f64, _origin: Option<Eid>) {
-    if !sim[owner].status.rune_protect {
+    if !sim[owner].status.safeguard {
         sim[owner].status.flinch = true;
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, owner);
@@ -1669,14 +1676,14 @@ pub fn trigger_flinch_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f
 
 // port of status.ts:triggerCurse (this = owner.status)
 pub fn trigger_curse_on(sim: &mut Simulation, owner: Eid, pokemon: Eid, mut timer: f64) {
-    if !sim[owner].status.rune_protect {
+    if !sim[owner].status.safeguard {
         if sim[owner].status.curse {
             sim[owner].status.curse_cooldown = 0.0;
         } else {
             sim[owner].status.curse = true;
             if sim[owner].status.curse_cooldown > 0.0 {
                 timer = js::min(sim[owner].status.curse_cooldown, timer);
-            } else {
+            } else if sim.weather == Weather::MURKY {
                 timer += pokemon.player_item_count(sim, Item::ODD_KEYSTONE) * 1000.0;
             }
             sim[owner].status.curse_cooldown = timer;
@@ -1687,29 +1694,30 @@ pub fn trigger_curse_on(sim: &mut Simulation, owner: Eid, pokemon: Eid, mut time
 // port of status.ts:triggerLocked (this = owner.status)
 pub fn trigger_locked_on(sim: &mut Simulation, owner: Eid, pkm: Eid, mut duration: f64) {
     let s = &sim[owner].status;
-    if !s.locked && !s.skydiving && !s.rune_protect && !sim[pkm].effects.has(EffectEnum::IMMUNITY_LOCKED) && s.cc_cooldown <= 0.0 {
+    if !s.locked && !s.skydiving && !s.safeguard && !sim[pkm].effects.has(EffectEnum::IMMUNITY_LOCKED) && s.cc_cooldown <= 0.0 {
         if sim[pkm].status.enraged {
-            duration /= 2.0;
+            duration *= 1.0 - status_cfg("RAGE", "reductionPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         sim[owner].status.locked = true;
         sim[owner].status.locked_cooldown = js::round(duration);
-        if sim[pkm].range != 1.0 {
+        let range = status_cfg("LOCKED", "range");
+        if sim[pkm].range != range {
             pkm.to_moving_state(sim);
         }
-        sim[pkm].range = 1.0;
+        sim[pkm].range = range;
     }
 }
 
 // port of status.ts:triggerBlinded (this = owner.status)
 pub fn trigger_blinded_on(sim: &mut Simulation, owner: Eid, pkm: Eid, duration: f64, origin: Option<Eid>, ap_boost: bool) {
-    if !sim[owner].status.blinded && !sim[owner].status.rune_protect {
+    if !sim[owner].status.blinded && !sim[owner].status.safeguard {
         let mut duration = match origin {
             Some(o) if ap_boost => duration * (1.0 + sim[o].ap / 100.0),
             _ => duration,
         };
         if sim[pkm].status.enraged {
-            duration /= 2.0;
+            duration *= 1.0 - status_cfg("RAGE", "reductionPercent") / 100.0;
         }
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         sim[owner].status.blinded = true;

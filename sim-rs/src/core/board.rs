@@ -293,42 +293,52 @@ impl Board {
         candidates.first().copied()
     }
 
-    // port of board.ts:getClosestAvailablePlace
-    pub fn get_closest_available_place(&self, target_x: i32, target_y: i32) -> Option<DistCell> {
-        let mut candidates: Vec<DistCell> =
-            self.for_each_cell().into_iter().filter(|c| c.value.is_none()).map(|c| DistCell { x: c.x, y: c.y, distance: distance_m(c.x, c.y, target_x, target_y) }).collect();
-        candidates.sort_by_key(|c| c.distance);
-        candidates.first().copied()
+    // port of board.ts:getLineEnd — projects a ray toward the target; the endpoint can lie outside the board
+    pub fn get_line_end(&self, x0: i32, y0: i32, x1: i32, y1: i32) -> (i32, i32) {
+        let angle_to_target = js::atan2((y1 - y0) as f64, (x1 - x0) as f64);
+        let distance = 12.0; // sufficiently large to cover the whole board in diagonal
+        (js::round(x0 as f64 + distance * js::cos(angle_to_target)) as i32, js::round(y0 as f64 + distance * js::sin(angle_to_target)) as i32)
     }
 
-    // port of board.ts:getBestLine
+    // port of board.ts:getBestLine — the line from (x, y) to an outward-facing edge with the most matching cells
     pub fn get_best_line(&self, x: i32, y: i32, matches: impl Fn(&Cell) -> bool, preferred: Option<&dyn Fn(&Cell) -> bool>) -> Vec<Cell> {
         let mut best_line: Vec<Cell> = vec![];
-        let mut best_count = 0usize;
+        let mut best_count = 0;
         let mut best_has_preferred = false;
-        for end_y in 0..self.rows {
-            for end_x in 0..self.columns {
-                let is_outward_edge = (end_x == 0 && end_x < x)
-                    || (end_x == self.columns - 1 && end_x > x)
-                    || (end_y == 0 && end_y < y)
-                    || (end_y == self.rows - 1 && end_y > y);
-                if !is_outward_edge {
-                    continue;
-                }
-                let line = self.get_cells_between(x, y, end_x, end_y);
-                let matching: Vec<&Cell> = line.iter().filter(|c| matches(c)).collect();
-                let has_preferred = match preferred {
-                    Some(p) => matching.iter().any(|c| p(c)),
-                    None => false,
-                };
-                if matching.len() > best_count || (matching.len() == best_count && has_preferred && !best_has_preferred) {
-                    best_count = matching.len();
-                    best_has_preferred = has_preferred;
-                    best_line = line;
-                }
+        for end in self.for_each_cell() {
+            let (end_x, end_y) = (end.x, end.y);
+            let is_outward_edge =
+                (end_x == 0 && end_x < x) || (end_x == self.columns - 1 && end_x > x) || (end_y == 0 && end_y < y) || (end_y == self.rows - 1 && end_y > y);
+            if !is_outward_edge {
+                continue;
+            }
+            let line = self.get_cells_between(x, y, end_x, end_y);
+            let matching: Vec<&Cell> = line.iter().filter(|c| matches(c)).collect();
+            let has_preferred = preferred.map(|p| matching.iter().any(|c| p(c))).unwrap_or(false);
+            if matching.len() > best_count || (matching.len() == best_count && has_preferred && !best_has_preferred) {
+                best_count = matching.len();
+                best_has_preferred = has_preferred;
+                best_line = line;
             }
         }
         best_line
+    }
+
+    // port of board.ts:getClosestAvailablePlace
+    pub fn get_closest_available_place(&self, target_x: i32, target_y: i32) -> Option<DistCell> {
+        self.get_closest_available_place_excluding(target_x, target_y, &[])
+    }
+
+    // port of board.ts:getClosestAvailablePlace(targetX, targetY, excludingCells)
+    pub fn get_closest_available_place_excluding(&self, target_x: i32, target_y: i32, excluding_cells: &[(i32, i32)]) -> Option<DistCell> {
+        let mut candidates: Vec<DistCell> = self
+            .for_each_cell()
+            .into_iter()
+            .filter(|c| c.value.is_none() && !excluding_cells.iter().any(|e| e.0 == c.x && e.1 == c.y))
+            .map(|c| DistCell { x: c.x, y: c.y, distance: distance_m(c.x, c.y, target_x, target_y) })
+            .collect();
+        candidates.sort_by_key(|c| c.distance);
+        candidates.first().copied()
     }
 
     // port of board.ts:getKnockBackPlace
@@ -377,6 +387,16 @@ pub fn swap_cells(sim: &mut Simulation, x0: i32, y0: i32, x1: i32, y1: i32) {
     let entity1 = sim.board.get_entity_on_cell(x1, y1);
     set_entity_on_cell(sim, x1, y1, entity0);
     set_entity_on_cell(sim, x0, y0, entity1);
+    if let Some(e0) = entity0 {
+        for effect in e0.get_effects(sim, crate::effects::HookKind::OnMove) {
+            effect.on_move(sim, e0, x0, y0, x1, y1);
+        }
+    }
+    if let Some(e1) = entity1 {
+        for effect in e1.get_effects(sim, crate::effects::HookKind::OnMove) {
+            effect.on_move(sim, e1, x1, y1, x0, y0);
+        }
+    }
 }
 
 // port of board.ts:find
@@ -393,8 +413,14 @@ pub fn find(sim: &Simulation, predicate: impl Fn(i32, i32, Eid) -> bool) -> Opti
     None
 }
 
-// port of board.ts:orientation (pokemon is read for confusion, which can consume RNG)
+// port of board.ts:orientation (pokemon is read for confusion, which can consume RNG).
+// v7 dropped the `target` argument; it is kept here (unused) for call-site compatibility.
 pub fn orientation(sim: &mut Simulation, x0: i32, y0: i32, x1: i32, y1: i32, pokemon: Eid, _target: Option<Eid>) -> Orientation {
+    orientation_of(sim, x0, y0, x1, y1, Some(pokemon))
+}
+
+/// `board.orientation(x0, y0, x1, y1, { positionX, positionY })` for a non-entity origin (no status: no confusion draw)
+pub fn orientation_of(sim: &mut Simulation, x0: i32, y0: i32, x1: i32, y1: i32, pokemon: Option<Eid>) -> Orientation {
     let dx = x1 - x0;
     let dy = y1 - y0;
     if dx > 0 {
@@ -407,7 +433,7 @@ pub fn orientation(sim: &mut Simulation, x0: i32, y0: i32, x1: i32, y1: i32, pok
         }
     } else if dx == 0 {
         if dy == 0 {
-            if sim[pokemon].status.confusion {
+            if pokemon.map(|p| sim[p].status.confusion).unwrap_or(false) {
                 return pick_random_in(&mut sim.rng, &Orientation::ALL).unwrap();
             }
             Orientation::DOWNRIGHT
@@ -549,7 +575,7 @@ pub fn get_farthest_target_coordinate_available_place(sim: &Simulation, pokemon:
 pub fn add_board_effect(sim: &mut Simulation, x: i32, y: i32, effect: EffectEnum) {
     let idx = (y * sim.board.columns + x) as usize;
     if let Some(e) = sim.board.get_entity_on_cell(x, y) {
-        if !sim[e].items.has(Item::HEAVY_DUTY_BOOTS) {
+        if !sim[e].effects.has(EffectEnum::IMMUNITY_BOARD_EFFECTS) {
             sim[e].effects.add(effect);
         }
     }
@@ -592,7 +618,10 @@ pub fn get_fallen_allies_count(sim: &Simulation, pokemon: Eid) -> f64 {
 impl Simulation {
     // port of board.ts:getClosestEnemy
     pub fn board_get_closest_enemy(&self, position_x: i32, position_y: i32, enemy_team: Team) -> Option<Eid> {
-        self.board_get_closest_enemies(position_x, position_y, enemy_team).first().copied()
+        let mut v: Vec<Eid> =
+            self.board.cells.iter().flatten().copied().filter(|e| self[*e].team == enemy_team && self[*e].hp > 0.0 && !self[*e].status.resurrecting).collect();
+        v.sort_by_key(|e| distance_c(self[*e].position_x, self[*e].position_y, position_x, position_y));
+        v.first().copied()
     }
 
     // port of board.ts:getClosestEnemies
@@ -705,16 +734,14 @@ pub fn effect_in_orientation(sim: &mut Simulation, pokemon: Eid, target: Result<
     }
 }
 
-// port of board.ts:effectInLine
-pub fn effect_in_line(sim: &mut Simulation, pokemon: Eid, target: Eid, mut effect: impl FnMut(&mut Simulation, Cell)) {
+// port of board.ts:effectInLine (returns `{ finalX, finalY }`)
+pub fn effect_in_line(sim: &mut Simulation, pokemon: Eid, target: Eid, mut effect: impl FnMut(&mut Simulation, Cell)) -> (i32, i32) {
     let (px, py) = (sim[pokemon].position_x, sim[pokemon].position_y);
     let (tx, ty) = (sim[target].position_x, sim[target].position_y);
-    let angle_to_target = js::atan2((ty - py) as f64, (tx - px) as f64);
-    let distance = 12.0; // sufficiently large to cover the whole board in diagonal
-    let final_x = js::round(px as f64 + distance * js::cos(angle_to_target)) as i32;
-    let final_y = js::round(py as f64 + distance * js::sin(angle_to_target)) as i32;
+    let (final_x, final_y) = sim.board.get_line_end(px, py, tx, ty);
     let cells = sim.board.get_cells_between(px, py, final_x, final_y);
     for cell in cells {
         effect(sim, cell);
     }
+    (final_x, final_y)
 }
