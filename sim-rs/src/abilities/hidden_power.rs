@@ -218,7 +218,7 @@ fn hidden_power_base(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, cr
     default_process(sim, pokemon, target, crit, false);
     if let Some(player) = pokemon.player(sim) {
         if !sim[pokemon].is_spawn && UNOWNS.contains(&sim[pokemon].name) {
-            // player.unownReminiscences++ (out-of-fight counter, not modelled)
+            crate::core::room_hooks::with_hooks(sim, (), |h, sim| h.add_unown_reminiscence(sim, player));
             let r = sim[pokemon].ref_to_board_pokemon;
             sim.players[player].board.delete(r);
         }

@@ -611,6 +611,11 @@ pub fn stop_picking_phase(g: &mut Game) {
             let idx = random_between(&mut g.world.rng, 0.0, max) as usize;
             room::pick_choice(g, seat, &choice.id, idx, false);
         }
+        for pid in g.world.players[seat].board.keys() {
+            if let Some(cook) = g.state.cooks.remove(&pid) {
+                g.clock.clear(cook.cooking_process);
+            }
+        }
     }
 }
 

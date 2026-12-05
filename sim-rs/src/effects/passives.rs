@@ -329,7 +329,7 @@ pub fn transform_to_galarian_darmanitan_zen(sim: &mut Simulation, pokemon: Eid) 
 
 /// Holder for the `lastSuperchargeTime` expando upstream puts on Tadbulb entities.
 struct TadbulbState {
-    last_supercharge_time: RefCell<HashMap<Eid, f64>>,
+    last_supercharge_time: RefCell<HashMap<(String, Eid), f64>>,
 }
 impl Effect for TadbulbState {
     fn kind(&self) -> HookKind {
@@ -348,12 +348,15 @@ pub fn supercharge_tadbulb(sim: &mut Simulation, pokemon: Eid) {
     let state = sim.singleton("passives:tadbulbLastSuperchargeTime", || Rc::new(TadbulbState { last_supercharge_time: RefCell::new(HashMap::new()) }));
     let st = crate::effects::downcast::<TadbulbState>(&state).unwrap();
     let now = sim.now();
-    if let Some(last) = st.last_supercharge_time.borrow().get(&pokemon).copied() {
+    // `pokemon.lastSuperchargeTime` lives on the entity: key it by fight too, since the
+    // singleton store outlives a fight in the game.
+    let key = (sim.id.clone(), pokemon);
+    if let Some(last) = st.last_supercharge_time.borrow().get(&key).copied() {
         if last != 0.0 && now - last < 3000.0 {
             return;
         }
     }
-    st.last_supercharge_time.borrow_mut().insert(pokemon, now);
+    st.last_supercharge_time.borrow_mut().insert(key, now);
 
     if !sim[pokemon].status.electric_field {
         sim[pokemon].status.electric_field = true;

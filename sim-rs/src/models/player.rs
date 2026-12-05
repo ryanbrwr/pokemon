@@ -169,6 +169,17 @@ pub struct Player {
     pub total_interests_earned: f64,
     /// the `pokemon` of every `player.pokemonsTrainingInDojo` entry, in order (kept in sync by the game)
     pub dojo_pokemons: Vec<Pid>,
+    /// updateChefsHats steps that need the room's `pokemon.cook` (drained by the game layer)
+    pub chef_events: Vec<ChefEvent>,
+}
+
+/// Parts of player.ts:updateChefsHats that read `pokemon.cook`, which lives in the game layer.
+#[derive(Clone, Debug)]
+pub enum ChefEvent {
+    /// `unequipItem(chef, Item.CHEF_HAT, this)` + the dish removal loop that follows it
+    HatUnequipped(Pid),
+    /// "hats have been updated, now update dishes made by chefs if needed"
+    DishesTier { previous: usize, new: usize, holders: Vec<Pid> },
 }
 
 /// port of models/colyseus-models/atlas-manager.ts (schema fields + grovyleRewardStage)
@@ -334,6 +345,7 @@ impl Player {
             pending_pokemons_to_give: vec![],
             total_interests_earned: 0.0,
             dojo_pokemons: vec![],
+            chef_events: vec![],
         }
     }
 
@@ -696,7 +708,8 @@ pub fn update_synergies(sim: &mut Simulation, player: usize) {
         update_tms(sim, player, &previous);
     }
     if changed(Synergy::GOURMET) {
-        update_chefs_hats(sim, player);
+        let prev_gourmet = synergy_tier(previous.get(&Synergy::GOURMET).copied().unwrap_or(0.0), Synergy::GOURMET);
+        update_chefs_hats(sim, player, prev_gourmet);
     }
     if changed(Synergy::BUG) {
         update_bug_nest(sim, player);
@@ -1237,7 +1250,7 @@ fn synergy_tier(v: f64, t: Synergy) -> usize {
 }
 
 // port of player.ts:updateChefsHats (only the hat removal from a held unit touches the board)
-fn update_chefs_hats(sim: &mut Simulation, player: usize) {
+fn update_chefs_hats(sim: &mut Simulation, player: usize, previous_tier: usize) {
     let level = synergy_tier(sim.players[player].synergy(Synergy::GOURMET), Synergy::GOURMET);
     let new_nb = [0, 1, 1, 2].get(level).copied().unwrap_or(0) as i32;
     let holders: Vec<Pid> = sim.players[player].board.keys().into_iter().filter(|p| sim.pokemons[p.0 as usize].items.has(Item::CHEF_HAT)).collect();
@@ -1257,11 +1270,17 @@ fn update_chefs_hats(sim: &mut Simulation, player: usize) {
             items_hats -= 1;
             current -= 1;
         } else {
-            if let Some(h) = holders.pop() {
+            if let Some(&h) = holders.last() {
                 remove_item_board(sim, player, h, Item::CHEF_HAT);
+                sim.players[player].chef_events.push(ChefEvent::HatUnequipped(h));
             }
+            holders.pop();
             current -= 1;
         }
+    }
+    let nb_dishes = |tier: usize| [0, 1, 2, 2].get(tier).copied().unwrap_or(0);
+    if nb_dishes(previous_tier) != nb_dishes(level) && !holders.is_empty() {
+        sim.players[player].chef_events.push(ChefEvent::DishesTier { previous: previous_tier, new: level, holders });
     }
 }
 

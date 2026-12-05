@@ -95,6 +95,14 @@ impl RoomHooks for GameRoomHooks {
     fn collect_mulch(&self, sim: &mut Simulation, seat: usize, amount: f64) {
         in_room(sim, |g| super::models::player::collect_mulch(g, seat, amount));
     }
+    // `player.goldenEggChance += amount` (rainbow bean)
+    fn add_golden_egg_chance(&self, sim: &mut Simulation, seat: usize, amount: f64) {
+        in_room(sim, |g| g.state.players[seat].golden_egg_chance += amount);
+    }
+    // `player.unownReminiscences++` (hidden-power.ts)
+    fn add_unown_reminiscence(&self, sim: &mut Simulation, seat: usize) {
+        in_room(sim, |g| g.state.players[seat].unown_reminiscences += 1.0);
+    }
     // port of player.ts:completeMissionOrder (reward belongs to the room clock).
     fn schedule_mission_reward(&self, sim: &mut Simulation, seat: usize) -> bool {
         in_room(sim, |g| {

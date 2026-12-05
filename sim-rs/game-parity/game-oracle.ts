@@ -26,6 +26,9 @@ import {
 
 installHarness()
 applySchemaTracking(process.env.PAC_NO_SCHEMA_TRACKING)
+// PAC_TRACE_EVENTS=from:to: also write a step after every event in that range (debugging)
+const [traceFrom, traceTo] = (process.env.PAC_TRACE_EVENTS ?? "-1:-1").split(":").map(Number)
+const traceWindow = (ev: number) => ev >= traceFrom && ev <= traceTo
 
 // Per-event replay context for nested room.pickChoice calls (see recorder "X" events).
 let nestedPlan: Map<number, unknown[][]> | undefined
@@ -236,7 +239,7 @@ export async function replay(file: string, traceOut?: string, quiet = false, che
       lastKind = ev[0] === "D" ? ev[1] as string : ev[0] as string
       const transition = before0 !== state.phase || before1 !== state.stageLevel || before2 !== state.gameFinished
       const command = ev[0] === "D" || ev[0] === "P" || ev[0] === "V" || ev[0] === "G" || ev[0] === "A"
-      if (gz && (transition || command)) {
+      if (gz && (transition || command || traceWindow(evIndex))) {
         const t1 = performance.now()
         const cur = snapshot(room)
         const d = diff(prev, cur)

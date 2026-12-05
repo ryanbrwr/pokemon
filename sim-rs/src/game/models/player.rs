@@ -98,6 +98,7 @@ fn update_with_choices(g: &mut Game, player: Seat, update: fn(&mut crate::core::
         Some(hooks)
     } else { None };
     update(&mut g.world, player);
+    crate::game::pokemon::effects::drain_chef_events(g, player);
     if let Some(capture) = capture {
         g.world.hooks = None;
         // Core creates one seven-second reward timer immediately after each spawn callback.

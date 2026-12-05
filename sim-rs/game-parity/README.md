@@ -7,7 +7,7 @@ matchmaking, carousel, prompts, combat) to Rust bit-exactly. Combat alone is cov
 * `recorder.ts` is bundled with `full-match/self-play.ts`. During real headless self-play games it writes one
   **decision log** per game: the seed plus every external input applied to the room.
 * `game-oracle.ts` rebuilds the same headless room from the seed and replays a log through the pinned upstream
-  engine (rev `f3dd93df`, v7, `.full-upstream/`; the 6.11.2 corpus was recorded at `5fb68163`) **without any lab policy code**. It writes a **game trace**: a canonical
+  engine (rev `040c04ce`, v7 ranked, `.full-upstream/`; earlier corpora: `f3dd93df` (v7 beta), `5fb68163` (6.11.2)) **without any lab policy code**. It writes a **game trace**: a canonical
   snapshot of the whole game state after every command and every phase transition. It also checks the replay
   against the live game at every command.
 * `game-compare.py` streams two traces (for example oracle vs. Rust) and reports the first divergence per game: the

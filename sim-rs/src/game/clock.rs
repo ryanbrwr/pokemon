@@ -43,11 +43,14 @@ pub struct Clock {
     pub elapsed_time: f64,
     pub delayed: Vec<Delayed>,
     next_id: u64,
+    /// `elapsedTime` of intervals already dropped from `delayed` (inactive), for snapshots of
+    /// handles the game still holds (`pokemon.cook.cookingProcess`)
+    pub retired: std::collections::HashMap<u64, (f64, f64)>,
 }
 
 impl Default for Clock {
     fn default() -> Self {
-        Clock { current_time: 0.0, delta_time: 0.0, elapsed_time: 0.0, delayed: vec![], next_id: 0 }
+        Clock { current_time: 0.0, delta_time: 0.0, elapsed_time: 0.0, delayed: vec![], next_id: 0, retired: Default::default() }
     }
 }
 
@@ -81,6 +84,14 @@ impl Clock {
         }
     }
 
+    /// `(active, paused, elapsedTime, time)` of a timer handle, if known
+    pub fn handle_state(&self, id: u64) -> Option<(bool, bool, f64, f64)> {
+        match self.delayed.iter().find(|d| d.id == id) {
+            Some(d) => Some((d.active, d.paused, d.elapsed_time, d.time)),
+            None => self.retired.get(&id).map(|&(e, t)| (false, false, e, t)),
+        }
+    }
+
     /// `delayed.time - delayed.elapsedTime` of the soonest active, unpaused timer
     /// (used by SelfPlayRoom.resolvePreparationTimers).
     pub fn next_due_in(&self) -> Option<f64> {
@@ -101,7 +112,10 @@ pub fn advance(g: &mut Game, dt: f64) {
             continue;
         }
         if !g.clock.delayed[i].active {
-            g.clock.delayed.remove(i);
+            let d = g.clock.delayed.remove(i);
+            if matches!(d.job, Job::Interval(_)) {
+                g.clock.retired.insert(d.id, (d.elapsed_time, d.time));
+            }
             continue;
         }
         // Delayed.tick
