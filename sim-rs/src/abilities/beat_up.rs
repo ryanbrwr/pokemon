@@ -19,7 +19,7 @@ impl AbilityStrategy for BeatUpStrategy {
     // port of beat-up.ts:BeatUpStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
-        let nb_spawns = by_stars(&[1.0, 2.0, 3.0, 5.0], sim[pokemon].stars, 5.0) as i32;
+        let nb_spawns = by_stars(&[1.0, 2.0, 3.0, 5.0, 7.0], sim[pokemon].stars, 7.0) as i32;
         for _ in 0..nb_spawns {
             let houndour = crate::models::pokemon_factory::create_pokemon_from_name(sim, Pkm::HOUNDOUR);
             let coord = sim.get_closest_free_cell_to_pokemon_entity(pokemon, None);

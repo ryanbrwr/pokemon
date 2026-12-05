@@ -32,10 +32,10 @@ impl AbilityStrategy for AnchorShotStrategy {
         sim.shuffle_array(&mut empty_cells_around);
         if let Some(&(dx, dy)) = empty_cells_around.first() {
             farthest_target.move_to(sim, dx, dy, true);
-            farthest_target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-            let c = sim[farthest_target].cooldown;
-            sim[farthest_target].cooldown = at_least(750.0, c);
         }
+        farthest_target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+        let c = sim[farthest_target].cooldown;
+        sim[farthest_target].cooldown = at_least(750.0, c);
     }
 }
 

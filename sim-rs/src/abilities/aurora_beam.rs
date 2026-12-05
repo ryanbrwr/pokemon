@@ -31,7 +31,7 @@ impl AbilityStrategy for AuroraBeamStrategy {
                     let freeze_chance = 0.5;
                     if sim.chance(freeze_chance, Some(pokemon)) {
                         // upstream: cell.value.status.triggerFreeze(2000, target, pokemon)
-                        status::trigger_freeze_on(sim, v, target, 2000.0, Some(pokemon));
+                        status::trigger_freeze(sim, v, 2000.0, Some(pokemon));
                     }
                 }
             }

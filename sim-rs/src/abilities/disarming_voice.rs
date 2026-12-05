@@ -21,7 +21,7 @@ impl AbilityStrategy for DisarmingVoiceStrategy {
         for cell in cells {
             if let Some(v) = cell.value {
                 if sim[pokemon].team != sim[v].team {
-                    crate::models::status::trigger_charm_on(sim, v, target, charm_duration, Some(pokemon), true);
+                    crate::models::status::trigger_charm(sim, v, charm_duration, Some(pokemon), true);
                 }
             }
         }

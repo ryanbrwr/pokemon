@@ -351,6 +351,11 @@ impl Eid {
             || (sim[self].passive == Passive::CONVERSION && sim[self].types.has(Synergy::LIGHT) && !sim[self].items.has(Item::LIGHT_BALL))
     }
 
+    // port of pokemon-entity.ts:hasSynergy (core/synergies.ts:hasSynergy)
+    pub fn has_synergy(self, sim: &Simulation, synergy: Synergy) -> bool {
+        sim[self].types.has(synergy) || sim[self].types.has(Synergy::STELLAR)
+    }
+
     // port of pokemon-entity.ts:hasSynergyEffect
     pub fn has_synergy_effect(self, sim: &Simulation, synergy: Synergy) -> bool {
         synergy_tiers(synergy).iter().any(|e| sim[self].effects.has(*e))
