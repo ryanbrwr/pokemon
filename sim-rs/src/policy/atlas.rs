@@ -17,7 +17,16 @@ pub fn spend(g: &mut Game, seat: Seat) {
     }
 }
 
+/// `PAC_ATLAS=0` turns the lab Atlas policy off (Emera is never spent), for ablations.
+pub fn enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("PAC_ATLAS").as_deref() != Ok("0"))
+}
+
 pub fn spend_all(g: &mut Game) {
+    if !enabled() {
+        return;
+    }
     for seat in 0..g.seats() {
         if g.state.players[seat].alive {
             spend(g, seat);
