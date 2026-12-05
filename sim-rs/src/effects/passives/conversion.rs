@@ -53,12 +53,12 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                 };
                 let dragon_level: f64 = opponent_team.iter().map(|p| if p.has_synergy(sim, Synergy::DRAGON) { sim[*p].stars } else { 0.0 }).fold(0.0, |a, b| a + b);
                 if effect == EffectEnum::DRAGON_SCALES || effect == EffectEnum::DRAGON_DANCE {
-                    let shield = dragon_level * crate::effects::game_config("effects", "EffectConfigs", "DRAGON_SCALES", "shieldPerStar");
+                    let shield = dragon_level * crate::data::effect_cfg("DRAGON_SCALES", "shieldPerStar");
                     entity.add_shield(sim, shield, entity, 0.0, false);
                 }
                 if effect == EffectEnum::DRAGON_DANCE {
-                    let ability_power_per_star = crate::effects::game_config("effects", "EffectConfigs", "DRAGON_DANCE", "abilityPowerPerStar");
-                    let speed_per_star = crate::effects::game_config("effects", "EffectConfigs", "DRAGON_DANCE", "speedPerStar");
+                    let ability_power_per_star = crate::data::effect_cfg("DRAGON_DANCE", "abilityPowerPerStar");
+                    let speed_per_star = crate::data::effect_cfg("DRAGON_DANCE", "speedPerStar");
                     entity.add_ability_power(sim, dragon_level * ability_power_per_star, entity, 0.0, false, false);
                     entity.add_speed(sim, dragon_level * speed_per_star, entity, 0.0, false, false);
                 }
@@ -79,7 +79,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                     if idx >= holes.len() {
                         holes.resize(idx + 1, 0.0);
                     }
-                    holes[idx] = crate::effects::game_config("synergies", "SynergyConfigs", "GROUND", "maxDepth");
+                    holes[idx] = crate::data::synergy_cfg("GROUND", "maxDepth");
                 }
             }
 

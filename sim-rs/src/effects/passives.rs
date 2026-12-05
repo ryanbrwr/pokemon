@@ -147,7 +147,7 @@ pub fn player_team(sim: &Simulation, player: usize) -> crate::core::pokemon_enti
 
 // port of passives.ts:drumBeat
 pub fn drum_beat(sim: &mut Simulation, pokemon: Eid) {
-    let speed_factor = 1.0 - crate::effects::game_config("statuses", "StatusConfigs", "PARALYSIS", "speedReductionPercent") / 100.0;
+    let speed_factor = 1.0 - crate::data::status_cfg("PARALYSIS", "speedReductionPercent") / 100.0;
     let speed = if sim[pokemon].status.paralysis { sim[pokemon].speed * speed_factor } else { sim[pokemon].speed };
     pokemon.reset_cooldown(sim, 1000.0, Some(speed)); // use attack state cooldown
     if sim[pokemon].pp >= sim[pokemon].max_pp && pokemon.can_cast(sim) {
@@ -298,32 +298,6 @@ pub fn transform_to_busted_mimikyu(sim: &mut Simulation, pokemon: Eid) {
     }
 }
 
-// port of passives/destruction.ts:transformToCocoon
-pub fn transform_to_cocoon(sim: &mut Simulation, pokemon: Eid) {
-    sim[pokemon].max_pp = 10.0;
-    sim[pokemon].pp = 0.0;
-    sim[pokemon].skill = Ability::DARK_AURA;
-    set_name_and_index(sim, pokemon, Pkm::YVELTAL_COCOON);
-    pokemon.change_passive(sim, Passive::COCOON_OF_DESTRUCTION);
-    sim[pokemon].status.tree = true;
-    pokemon.to_idle_state(sim);
-    if let Some(p) = pokemon.player(sim) {
-        add_pokemon_played(sim, p, Pkm::YVELTAL_COCOON);
-    }
-}
-
-// port of passives/destruction.ts:restoreYveltal
-pub fn restore_yveltal(sim: &mut Simulation, pokemon: Eid) {
-    sim[pokemon].max_pp = 100.0;
-    sim[pokemon].pp = 0.0;
-    sim[pokemon].skill = Ability::OBLIVION_WING;
-    set_name_and_index(sim, pokemon, Pkm::YVELTAL);
-    pokemon.change_passive(sim, Passive::DESTRUCTION);
-    sim[pokemon].status.tree = false;
-    pokemon.to_moving_state(sim);
-    sim[pokemon].cooldown = 0.0;
-}
-
 // port of passives.ts:transformToDarmanitanZen
 pub fn transform_to_darmanitan_zen(sim: &mut Simulation, pokemon: Eid) {
     set_name_and_index(sim, pokemon, Pkm::DARMANITAN_ZEN);
@@ -394,8 +368,8 @@ pub fn supercharge_tadbulb(sim: &mut Simulation, pokemon: Eid) {
 
     if !sim[pokemon].status.electric_field {
         sim[pokemon].status.electric_field = true;
-        let speed_bonus = crate::effects::game_config("effects", "EffectConfigs", "SUPERCHARGE", "speedBonus");
-        let shield = crate::effects::game_config("effects", "EffectConfigs", "SUPERCHARGE", "shield");
+        let speed_bonus = crate::data::effect_cfg("SUPERCHARGE", "speedBonus");
+        let shield = crate::data::effect_cfg("SUPERCHARGE", "shield");
         pokemon.add_speed(sim, speed_bonus, pokemon, 0.0, false, false);
         pokemon.add_shield(sim, shield, pokemon, 0.0, false);
     }
@@ -570,7 +544,7 @@ impl ZygardeCellsEffect {
         }
         let mut fully_dug: Vec<usize> = vec![];
         for i in 0..24 {
-            if sim.players[player].ground_holes.get(i).copied() == Some(crate::effects::game_config("synergies", "SynergyConfigs", "GROUND", "maxDepth")) {
+            if sim.players[player].ground_holes.get(i).copied() == Some(crate::data::synergy_cfg("GROUND", "maxDepth")) {
                 fully_dug.push(i);
             }
         }
@@ -669,4 +643,33 @@ mod tests {
             assert!(!in_fight || registry().contains_key(&p), "{} not ported", k);
         }
     }
+}
+
+// port of passives/destruction.ts:transformToCocoon (cross-area: core calls it from handleDamage)
+pub fn transform_to_cocoon(sim: &mut Simulation, pokemon: Eid) {
+    sim[pokemon].max_pp = 10.0;
+    sim[pokemon].pp = 0.0;
+    sim[pokemon].skill = Ability::DARK_AURA;
+    set_name_and_index(sim, pokemon, Pkm::YVELTAL_COCOON);
+    pokemon.change_passive(sim, Passive::COCOON_OF_DESTRUCTION);
+    sim[pokemon].status.tree = true;
+    pokemon.to_idle_state(sim);
+    if let Some(p) = pokemon.player(sim) {
+        let name = Pkm::YVELTAL_COCOON.as_str().to_string();
+        if !sim.players[p].pokemons_played.contains(&name) {
+            sim.players[p].pokemons_played.push(name);
+        }
+    }
+}
+
+// port of passives/destruction.ts:restoreYveltal
+pub fn restore_yveltal(sim: &mut Simulation, pokemon: Eid) {
+    sim[pokemon].max_pp = 100.0;
+    sim[pokemon].pp = 0.0;
+    sim[pokemon].skill = Ability::OBLIVION_WING;
+    set_name_and_index(sim, pokemon, Pkm::YVELTAL);
+    pokemon.change_passive(sim, Passive::DESTRUCTION);
+    sim[pokemon].status.tree = false;
+    pokemon.to_moving_state(sim);
+    sim[pokemon].cooldown = 0.0;
 }

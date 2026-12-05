@@ -26,7 +26,9 @@ pub enum HookKind {
     OnSpawn,
     OnDishConsumed,
     OnItemGained,
+    /// v7 `OnItemLostInCombatEffect` (was `OnItemRemovedEffect`)
     OnItemLostInCombat,
+    OnItemUnequipped,
     OnStageStart,
     OnChangePosition,
     OnEvolution,
@@ -48,9 +50,15 @@ pub enum HookKind {
     OnMove,
     OnShieldDepleted,
     OnGroundDigging,
-    OnItemUnequipped,
     OnShieldGained,
+    BeforeTakingDamage,
     OnHealReceived,
+}
+
+#[allow(non_upper_case_globals)]
+impl HookKind {
+    /// 6.11.2 name of [`HookKind::OnItemLostInCombat`]
+    pub const OnItemRemoved: HookKind = HookKind::OnItemLostInCombat;
 }
 
 impl HookKind {
@@ -60,7 +68,11 @@ impl HookKind {
             "OnSpawnEffect" => HookKind::OnSpawn,
             "OnDishConsumedEffect" => HookKind::OnDishConsumed,
             "OnItemGainedEffect" => HookKind::OnItemGained,
-            "OnItemLostInCombatEffect" => HookKind::OnItemLostInCombat,
+            "OnItemLostInCombatEffect" | "OnItemRemovedEffect" => HookKind::OnItemLostInCombat,
+            "OnItemUnequippedEffect" => HookKind::OnItemUnequipped,
+            "OnShieldGainedEffect" => HookKind::OnShieldGained,
+            "BeforeTakingDamageEffect" => HookKind::BeforeTakingDamage,
+            "OnHealReceivedEffect" => HookKind::OnHealReceived,
             "OnStageStartEffect" => HookKind::OnStageStart,
             "OnChangePositionEffect" => HookKind::OnChangePosition,
             "OnEvolutionEffect" => HookKind::OnEvolution,
@@ -82,9 +94,6 @@ impl HookKind {
             "OnMoveEffect" => HookKind::OnMove,
             "OnShieldDepletedEffect" => HookKind::OnShieldDepleted,
             "OnGroundDiggingEffect" => HookKind::OnGroundDigging,
-            "OnItemUnequippedEffect" => HookKind::OnItemUnequipped,
-            "OnShieldGainedEffect" => HookKind::OnShieldGained,
-            "OnHealReceivedEffect" => HookKind::OnHealReceived,
             _ => return None,
         })
     }
@@ -157,6 +166,7 @@ pub struct OnAttackArgs {
     pub total_damage: f64,
     pub total_taken_damage: f64,
     pub crit: bool,
+    /// v7: false when the attack was dodged / blocked (protect, ...)
     pub is_attack_successful: bool,
     pub is_triple_attack: bool,
     pub has_attack_killed: bool,
@@ -196,11 +206,55 @@ pub struct OnShieldGainedArgs {
     pub pokemon: Eid,
     pub shield_amount_gained: f64,
 }
+/// applied when receiving the damage, just before applying the damage
+pub struct BeforeTakingDamageArgs {
+    pub pokemon: Eid,
+    pub attacker: Option<Eid>,
+    /// damage taken so far including shield damage and damage not applied yet
+    pub taken_damage: f64,
+    /// damage not applied yet after damage reduction
+    pub residual_damage: f64,
+    /// initial damage before any reduction
+    pub damage_before_reduction: f64,
+    pub attack_type: Option<AttackType>,
+    pub is_retaliation: bool,
+}
+/// `BeforeTakingDamageEffectReturn` (`void` = all None)
+#[derive(Default, Clone, Copy, Debug)]
+pub struct BeforeTakingDamageReturn {
+    pub new_death: Option<bool>,
+    pub new_residual_damage: Option<f64>,
+    pub new_taken_damage: Option<f64>,
+}
+/// `origin: IPokemonEntity | EnvironmentalEffect`
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HealOrigin {
+    Entity(Eid),
+    Environment(EffectEnum),
+}
+impl From<Eid> for HealOrigin {
+    fn from(e: Eid) -> HealOrigin {
+        HealOrigin::Entity(e)
+    }
+}
+impl From<EffectEnum> for HealOrigin {
+    fn from(e: EffectEnum) -> HealOrigin {
+        HealOrigin::Environment(e)
+    }
+}
+impl HealOrigin {
+    /// `origin && !isIn(EnvironmentalEffects, origin) ? origin : null`
+    pub fn caster(self) -> Option<Eid> {
+        match self {
+            HealOrigin::Entity(e) => Some(e),
+            HealOrigin::Environment(_) => None,
+        }
+    }
+}
 pub struct OnHealReceivedArgs {
     pub pokemon: Eid,
     pub heal_received: f64,
-    /// `origin: IPokemonEntity | EnvironmentalEffect` (None for an environmental origin)
-    pub origin: Option<Eid>,
+    pub origin: HealOrigin,
 }
 pub struct OnDishConsumedArgs {
     pub pokemon: crate::models::pokemon::Pid,
@@ -235,7 +289,7 @@ pub trait Effect: Any {
     fn on_spawn(&self, sim: &mut Simulation, entity: Eid, player: Option<usize>, is_spawn: bool) {}
     fn on_dish_consumed(&self, sim: &mut Simulation, args: &OnDishConsumedArgs) {}
     fn on_item_gained(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {}
-    fn on_item_lost_in_combat(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {}
+    fn on_item_removed(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {}
     fn on_benched_during_fight(&self, sim: &mut Simulation, args: &OnBenchedDuringFightArgs) {}
     fn on_simulation_start(&self, sim: &mut Simulation, args: &OnSimulationStartArgs) {}
     fn on_kill(&self, sim: &mut Simulation, args: &OnKillArgs) {}
@@ -253,12 +307,10 @@ pub trait Effect: Any {
     fn on_move(&self, sim: &mut Simulation, pokemon: Eid, old_x: i32, old_y: i32, new_x: i32, new_y: i32) {}
     fn on_shield_depleted(&self, sim: &mut Simulation, args: &OnShieldDepletedArgs) {}
     fn on_shield_gained(&self, sim: &mut Simulation, args: &OnShieldGainedArgs) {}
+    fn before_taking_damage(&self, sim: &mut Simulation, args: &BeforeTakingDamageArgs) -> BeforeTakingDamageReturn {
+        BeforeTakingDamageReturn::default()
+    }
     fn on_heal_received(&self, sim: &mut Simulation, args: &OnHealReceivedArgs) {}
-}
-
-/// `XConfigs[key][field]` from a config module, e.g. `game_config("statuses", "StatusConfigs", "ARMOR_BREAK", "effectivenessReductionPercent")`.
-pub fn game_config(module: &str, table: &str, key: &str, field: &str) -> f64 {
-    crate::data::data().config[module][table][key][field].as_f64().unwrap_or(f64::NAN)
 }
 
 /// Identity comparison for effects (JS `===`).
@@ -378,7 +430,9 @@ macro_rules! closure_effect {
 closure_effect!(OnSpawnEffect, OnSpawn, on_spawn, (entity: Eid, player: Option<usize>, is_spawn: bool));
 closure_effect!(OnDishConsumedEffect, OnDishConsumed, on_dish_consumed, (args: &OnDishConsumedArgs));
 closure_effect!(OnItemGainedEffect, OnItemGained, on_item_gained, (pokemon: Eid, item: Item));
-closure_effect!(OnItemLostInCombatEffect, OnItemLostInCombat, on_item_lost_in_combat, (pokemon: Eid, item: Item));
+closure_effect!(OnItemLostInCombatEffect, OnItemLostInCombat, on_item_removed, (pokemon: Eid, item: Item));
+/// 6.11.2 name of [`OnItemLostInCombatEffect`]
+pub use OnItemLostInCombatEffect as OnItemRemovedEffect;
 closure_effect!(OnBenchedDuringFightEffect, OnBenchedDuringFight, on_benched_during_fight, (args: &OnBenchedDuringFightArgs));
 closure_effect!(OnSimulationStartEffect, OnSimulationStart, on_simulation_start, (args: &OnSimulationStartArgs));
 closure_effect!(OnKillEffect, OnKill, on_kill, (args: &OnKillArgs));
@@ -395,6 +449,26 @@ closure_effect!(OnMoveEffect, OnMove, on_move, (pokemon: Eid, old_x: i32, old_y:
 closure_effect!(OnShieldDepletedEffect, OnShieldDepleted, on_shield_depleted, (args: &OnShieldDepletedArgs));
 closure_effect!(OnShieldGainedEffect, OnShieldGained, on_shield_gained, (args: &OnShieldGainedArgs));
 closure_effect!(OnHealReceivedEffect, OnHealReceived, on_heal_received, (args: &OnHealReceivedArgs));
+
+/// upstream `new BeforeTakingDamageEffect(fn, origin)`
+pub struct BeforeTakingDamageEffect {
+    pub origin: Option<Origin>,
+    pub priority: f64,
+    pub f: Box<dyn Fn(&mut Simulation, &BeforeTakingDamageArgs) -> BeforeTakingDamageReturn>,
+}
+impl BeforeTakingDamageEffect {
+    pub fn new(origin: Option<Origin>, f: impl Fn(&mut Simulation, &BeforeTakingDamageArgs) -> BeforeTakingDamageReturn + 'static) -> Rc<dyn Effect> {
+        Rc::new(BeforeTakingDamageEffect { origin, priority: 0.0, f: Box::new(f) })
+    }
+}
+impl Effect for BeforeTakingDamageEffect {
+    fn kind(&self) -> HookKind { HookKind::BeforeTakingDamage }
+    fn class_name(&self) -> &'static str { "BeforeTakingDamageEffect" }
+    fn origin(&self) -> Option<Origin> { self.origin }
+    fn priority(&self) -> f64 { self.priority }
+    fn as_any(&self) -> &dyn Any { self }
+    fn before_taking_damage(&self, sim: &mut Simulation, args: &BeforeTakingDamageArgs) -> BeforeTakingDamageReturn { (self.f)(sim, args) }
+}
 
 /// An effect whose hook never runs during a fight (OnStageStart, OnItemDropped, ...). Kept so
 /// `effectsSet` contents (and therefore identity/class deletions) match upstream.
@@ -432,7 +506,12 @@ pub struct PeriodicEffect {
 impl PeriodicEffect {
     // port of effect.ts:PeriodicEffect.constructor
     pub fn new(origin: Option<Origin>, interval_ms: f64, f: impl Fn(&mut Simulation, Eid, &PeriodicEffect) + 'static) -> Rc<dyn Effect> {
-        Rc::new(PeriodicEffect { origin, interval_ms, timer: Cell::new(interval_ms), count: Cell::new(0.0), class_name: "PeriodicEffect", f: Box::new(f) })
+        Self::new_with(origin, interval_ms, false, f)
+    }
+    /// `new PeriodicEffect(fn, origin, intervalMs, callImmediately)`
+    pub fn new_with(origin: Option<Origin>, interval_ms: f64, call_immediately: bool, f: impl Fn(&mut Simulation, Eid, &PeriodicEffect) + 'static) -> Rc<dyn Effect> {
+        let timer = if call_immediately { 0.0 } else { interval_ms };
+        Rc::new(PeriodicEffect { origin, interval_ms, timer: Cell::new(timer), count: Cell::new(0.0), class_name: "PeriodicEffect", f: Box::new(f) })
     }
 }
 
@@ -503,7 +582,7 @@ impl Effect for StubEffect {
     fn on_item_gained(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {
         sim.unsupported(self.feature)
     }
-    fn on_item_lost_in_combat(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {
+    fn on_item_removed(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {
         sim.unsupported(self.feature)
     }
     fn on_benched_during_fight(&self, sim: &mut Simulation, args: &OnBenchedDuringFightArgs) {
@@ -557,6 +636,10 @@ impl Effect for StubEffect {
     }
     fn on_shield_gained(&self, sim: &mut Simulation, args: &OnShieldGainedArgs) {
         sim.unsupported(self.feature)
+    }
+    fn before_taking_damage(&self, sim: &mut Simulation, args: &BeforeTakingDamageArgs) -> BeforeTakingDamageReturn {
+        sim.unsupported(self.feature);
+        BeforeTakingDamageReturn::default()
     }
     fn on_heal_received(&self, sim: &mut Simulation, args: &OnHealReceivedArgs) {
         sim.unsupported(self.feature)

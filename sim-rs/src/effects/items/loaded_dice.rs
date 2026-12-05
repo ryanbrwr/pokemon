@@ -47,7 +47,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                     total_taken_damage += r.taken_damage;
                     if sim[second_hit_target].items.has(Item::POWER_LENS) && !sim[pokemon].items.has(Item::PROTECTIVE_PADS) {
                         let spe_def = if sim[second_hit_target].status.armor_reduction {
-                            js::round(sim[second_hit_target].spe_def * (1.0 - crate::effects::game_config("statuses", "StatusConfigs", "ARMOR_BREAK", "effectivenessReductionPercent") / 100.0))
+                            js::round(sim[second_hit_target].spe_def * (1.0 - crate::data::status_cfg("ARMOR_BREAK", "effectivenessReductionPercent") / 100.0))
                         } else {
                             sim[second_hit_target].spe_def
                         };
