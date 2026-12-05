@@ -11,6 +11,9 @@
 #   scraped-latest.json     merged boards so far (all modes, `version` v6.11.2 or v7); each run writes
 #                           scraped-YYYYMMDD.json and repoints this link
 #
+# Public mode (no login): set PAC_ACCOUNTS to a JSON list of [{"id": uid}] to crawl alongside the public leaderboards;
+# with PAC_ACCOUNTS set, discovery is skipped even if a session file exists.
+#
 # Steps: refresh account discovery once per ISO week (logged-in /players prefix search), then fetch every
 # account's history live back to its newest known game, merge and dedupe by recordId. The holdout fixtures
 # are never written here; build-leaderboard-datasets.py does the holdout/training split.
@@ -21,7 +24,9 @@ min_elo=${PAC_MIN_ACCOUNT_ELO:-1100}
 day=$(date -u +%Y%m%d)
 week=$(date -u +%G-W%V)
 accounts=()
-if [[ -f $data/auth/session.json ]]; then
+if [[ -n ${PAC_ACCOUNTS:-} ]]; then
+  accounts=(--accounts "$PAC_ACCOUNTS" --min-account-elo 0)
+elif [[ -f $data/auth/session.json ]]; then
   if python3 full-match/discover-players.py --session "$data/auth/session.json" --cache "$data/raw/discover-$week" \
       --output "$data/accounts-$week.json" --max-requests "${PAC_DISCOVER_MAX:-12000}"; then
     accounts=(--accounts "$data/accounts-$week.json" --min-account-elo "$min_elo")
