@@ -105,6 +105,13 @@ impl StateKind {
     }
 }
 
+/// `Item | EffectEnum` member of upstream `itemStatsStolen`
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StolenStat {
+    Item(Item),
+    Effect(EffectEnum),
+}
+
 pub struct PokemonEntity {
     pub position_x: i32,
     pub position_y: i32,
@@ -172,7 +179,7 @@ pub struct PokemonEntity {
     /// player index; used to distinguish entities from double up partners joining the board
     pub source_player: Option<usize>,
     /// held items whose stats Spectral Thief took
-    pub item_stats_stolen: OrderedSet<Item>,
+    pub item_stats_stolen: OrderedSet<StolenStat>, // held items and buffs (Stone Edge) whose stats Spectral Thief took
     /// action state is client-side only, except where logic reads it (kept for completeness)
     pub action: &'static str,
 }
@@ -801,7 +808,7 @@ impl Eid {
 
     // port of pokemon-entity.ts:removeItemEffect
     pub fn remove_item_effect(self, sim: &mut Simulation, item: Item) {
-        let stolen = sim[self].item_stats_stolen.delete(item);
+        let stolen = sim[self].item_stats_stolen.delete(StolenStat::Item(item));
         for (stat, value) in data::item_stats(item) {
             // Spectral Thief already took these stats from the unit
             if stolen && STATS_STOLEN_BY_SPECTRAL_THIEF.contains(stat) {
@@ -1143,10 +1150,10 @@ impl Eid {
         }
     }
 
-    // port of pokemon-entity.ts:flyAway (shouldSkydive/shouldProtect default from effects when None)
-    pub fn fly_away(self, sim: &mut Simulation, should_skydive: Option<bool>, should_protect: Option<bool>) -> Option<board::FlyAwayCell> {
+    // port of pokemon-entity.ts:flyAway (shouldSkydive/shouldDodge default from effects when None)
+    pub fn fly_away(self, sim: &mut Simulation, should_skydive: Option<bool>, should_dodge: Option<bool>) -> Option<board::FlyAwayCell> {
         let should_skydive = should_skydive.unwrap_or_else(|| sim[self].effects.has(EffectEnum::SKYDIVE));
-        let should_protect = should_protect.unwrap_or_else(|| {
+        let should_dodge = should_dodge.unwrap_or_else(|| {
             let e = &sim[self].effects;
             e.has(EffectEnum::FEATHER_DANCE) || e.has(EffectEnum::SKYDIVE) || e.has(EffectEnum::MAX_AIRSTREAM)
         });
@@ -1160,9 +1167,9 @@ impl Eid {
                 }
             }
         }
-        if should_protect {
-            let protect_duration_seconds = data::effect_cfg("FEATHER_DANCE", "protectDurationSeconds");
-            status::trigger_protect(sim, self, protect_duration_seconds * 1000.0);
+        if should_dodge {
+            let flyaway_dodge_duration_seconds = data::effect_cfg("FEATHER_DANCE", "flyawayDodgeDurationSeconds");
+            status::trigger_flyaway_dodge(sim, self, flyaway_dodge_duration_seconds * 1000.0);
         }
         match &fly_away_cell {
             Some(c) if should_skydive => {

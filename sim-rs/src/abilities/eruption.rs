@@ -18,10 +18,12 @@ impl AbilityStrategy for EruptionStrategy {
         false
     }
     // port of eruption.ts:EruptionStrategy.process
-    fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
-        default_process(sim, pokemon, target, crit, prevent);
-        let damage = by_stars(&[30.0, 50.0, 70.0, 90.0], sim[pokemon].stars, 90.0);
+    fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, _prevent: bool) {
+        default_process(sim, pokemon, target, crit, true);
         let number_of_projectiles = by_stars(&[20.0, 30.0, 45.0, 60.0], sim[pokemon].stars, 60.0) as i32;
+        let shot_interval = 100.0;
+        // ERUPTION broadcast (visual); positionX/Y captured only for the per-shot broadcast
+        let damage = by_stars(&[30.0, 50.0, 70.0, 90.0], sim[pokemon].stars, 90.0);
         for i in 0..number_of_projectiles {
             sim[pokemon].commands.push(SimulationCommand::delayed(
                 move |sim| {
@@ -34,7 +36,7 @@ impl AbilityStrategy for EruptionStrategy {
                         }
                     }
                 },
-                i as f64 * 100.0,
+                i as f64 * shot_interval,
             ));
         }
     }

@@ -302,6 +302,7 @@ fn atlas_node_effect(g: &mut Game, player: Seat, node_id: &str) {
                     && matches!(p.rarity, Rarity::COMMON | Rarity::UNCOMMON)
                     && p.has_evolution()
                     && p.evolution_rule == "count"
+                    && !crate::game::utils::is_on_bench(g, pid)
                 {
                     // EvolutionManager.evolve(pokemon, player, { type: ONE_TIME_EFFECT }): the
                     // pokemon's own (count) handler merges and afterEvolve re-checks

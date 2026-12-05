@@ -34,7 +34,7 @@ impl AbilityStrategy for HydroVortexStrategy {
             let cy = js::round(enemies.iter().fold(0.0, |a, e| a + sim[*e].position_y as f64) / n) as i32;
             Some((cx, cy))
         };
-        for i in 0..6 {
+        for i in 1..6 {
             sim.commands.push(SimulationCommand::delayed(
                 move |sim| {
                     if let Some(c) = center {

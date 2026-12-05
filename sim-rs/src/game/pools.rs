@@ -156,7 +156,20 @@ pub fn assign_starters(g: &mut Game, player: Seat, portal_synergies: &[Synergy])
         None => g.state.shop.common_pool.clone(),
     };
     let rule = g.state.special_game_rule;
-    let mut all: Vec<PkmProposition> = pool.into_iter().map(PkmProposition::Pkm).collect();
+    let pkms_with_alt_forms: Vec<Pkm> = config("PkmsWithAltForms")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| Pkm::parse(v.as_str()?))
+        .collect();
+    let mut all: Vec<PkmProposition> = vec![];
+    for pkm in pool {
+        // only keep desired alt form for player
+        if pkms_with_alt_forms.contains(&pkm) && get_alt_form_for_player(g, pkm, player) != pkm {
+            continue;
+        }
+        all.push(PkmProposition::Pkm(pkm));
+    }
     if rule == Some(SpecialGameRule::UNIQUE_STARTER) {
         all = proposition_pool("UniquePool");
     } else if rule == Some(SpecialGameRule::FIRST_PARTNER) {

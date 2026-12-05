@@ -59,7 +59,10 @@ impl AbilityStrategy for SpectralThiefStrategy {
             pokemon.add_crit_power(sim, boost_crit_power, pokemon, 0.0, false);
             pokemon.add_luck(sim, boost_luck, pokemon, 0.0, false, false);
             for item in sim[target].items.values() {
-                sim[target].item_stats_stolen.add(item);
+                sim[target].item_stats_stolen.add(crate::core::pokemon_entity::StolenStat::Item(item));
+            }
+            if sim[target].effects.has(crate::enums::EffectEnum::STONE_EDGE) {
+                sim[target].item_stats_stolen.add(crate::core::pokemon_entity::StolenStat::Effect(crate::enums::EffectEnum::STONE_EDGE));
             }
         }
     }
