@@ -747,7 +747,7 @@ impl Simulation {
                             if self[ally].team == self[pokemon].team {
                                 let v = js::ceil(0.2 * self[ally].max_hp);
                                 ally.add_shield(self, v, ally, 0.0, false);
-                                status::trigger_rune_protect(self, ally, 5000.0, Some(pokemon));
+                                status::trigger_safeguard(self, ally, 5000.0, Some(pokemon));
                             }
                         }
                     }
@@ -1094,7 +1094,7 @@ impl Simulation {
                     me.add_attack(self, v, me, 0.0, false, false);
                     me.add_ability_power(self, 20.0, me, 0.0, false, false);
                     if effect == E::ETERNAL_LIGHT || effect == E::MAX_ILLUMINATION {
-                        status::trigger_rune_protect(self, me, 8000.0, Some(me));
+                        status::trigger_safeguard(self, me, 8000.0, Some(me));
                         let bd = 0.5 * self[me].base_def;
                         me.add_defense(self, bd, me, 0.0, false, false);
                         let bs = 0.5 * self[me].base_spe_def;

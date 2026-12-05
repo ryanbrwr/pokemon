@@ -147,8 +147,8 @@ pub fn send_reinforcements(g: &mut Game, source: usize, target: usize) {
         after.items = before.items.clone();
         after.status.light = before.status.light;
         after.status.resurrection = before.status.resurrection;
-        after.status.rune_protect = before.status.rune_protect;
-        after.status.rune_protect_cooldown = before.status.rune_protect_cooldown;
+        after.status.safeguard = before.status.safeguard;
+        after.status.safeguard_cooldown = before.status.safeguard_cooldown;
         after.status.grass_field = before.status.grass_field;
         after.status.fairy_field = before.status.fairy_field;
         after.status.psychic_field = before.status.psychic_field;

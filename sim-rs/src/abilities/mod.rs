@@ -88,11 +88,6 @@ pub fn process_surf(sim: &mut Simulation, pokemon: Eid, tidal_wave_level: f64) {
     generated::surf::process_tier(sim, pokemon, None, false, false, tidal_wave_level);
 }
 
-/// `pokemon.commands.some((command) => command instanceof DarkAuraCooldownCommand)` (idle-state.ts)
-pub fn has_dark_aura_cooldown(sim: &Simulation, pokemon: Eid) -> bool {
-    generated::dark_aura::has_dark_aura_cooldown(sim, pokemon)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

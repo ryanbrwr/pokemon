@@ -19,6 +19,8 @@ pub enum CommandKind {
     Attack { pokemon: Eid, target: Eid },
     /// a subclass with its own `update` override
     Custom(Box<dyn CustomCommand>),
+    /// `new DarkAuraCooldownCommand()` (abilities/dark-aura-cooldown.ts): a 500ms marker, executes nothing
+    DarkAuraCooldown,
 }
 
 /// port of simulation-command.ts:SimulationCommand (+ DelayedCommand / AttackCommand)
@@ -52,10 +54,28 @@ impl SimulationCommand {
         }
     }
 
+    /// `new DarkAuraCooldownCommand()`
+    pub fn dark_aura_cooldown() -> Rc<SimulationCommand> {
+        Rc::new(SimulationCommand { delay: Cell::new(500.0), executed: Cell::new(false), kind: CommandKind::DarkAuraCooldown })
+    }
+
+    /// `command instanceof DarkAuraCooldownCommand`
+    pub fn is_dark_aura_cooldown(&self) -> bool {
+        matches!(self.kind, CommandKind::DarkAuraCooldown)
+    }
+
     // port of simulation-command.ts:SimulationCommand.update
     pub fn update(&self, sim: &mut Simulation, dt: f64) {
         if let CommandKind::Custom(c) = &self.kind {
             c.update(self, sim, dt);
+            return;
+        }
+        if let CommandKind::DarkAuraCooldown = self.kind {
+            // port of dark-aura-cooldown.ts:DarkAuraCooldownCommand.update
+            self.delay.set(self.delay.get() - dt);
+            if self.delay.get() <= 0.0 {
+                self.executed.set(true);
+            }
             return;
         }
         self.delay.set(self.delay.get() - dt);
@@ -75,6 +95,7 @@ impl SimulationCommand {
                     crate::core::pokemon_state::attack(sim, *pokemon, Some(*target), false);
                 }
             }
+            CommandKind::DarkAuraCooldown => {}
         }
     }
 }

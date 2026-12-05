@@ -14,7 +14,8 @@ pub fn update(sim: &mut Simulation, pokemon: Eid, dt: f64, player: Option<usize>
     pokemon_state::update(sim, pokemon, dt, player);
 
     if sim[pokemon].cooldown <= 0.0 {
-        let speed = if sim[pokemon].status.paralysis { sim[pokemon].speed / 2.0 } else { sim[pokemon].speed };
+        let speed_factor = crate::data::paralysis_speed_factor();
+        let speed = if sim[pokemon].status.paralysis { sim[pokemon].speed * speed_factor } else { sim[pokemon].speed };
         pokemon.reset_cooldown(sim, 1000.0, Some(speed));
 
         // first, try to hit the same target than previous attack
@@ -100,23 +101,4 @@ pub fn on_exit(sim: &mut Simulation, pokemon: Eid) {
     pokemon.set_target(sim, None);
 }
 
-pub struct AttackTimings {
-    pub delay_before_shoot: f64,
-    pub travel_time: f64,
-    pub attack_duration: f64,
-}
-
-// port of attacking-state.ts:getAttackTimings
-pub fn get_attack_timings(sim: &Simulation, pokemon: Eid) -> AttackTimings {
-    let p = &sim[pokemon];
-    let speed = if p.status.paralysis { p.speed / 2.0 } else { p.speed };
-    let attack_duration = 1000.0 / (0.4 + speed * 0.007);
-    let delays = crate::data::data().delays.get(p.index);
-    // `delays[index]?.d || 18`: 0 and missing both fall back
-    let d = delays.map(|x| x.0).filter(|v| *v != 0.0 && !v.is_nan()).unwrap_or(18.0);
-    let t = delays.map(|x| x.1).filter(|v| *v != 0.0 && !v.is_nan()).unwrap_or(36.0);
-    let delay_before_shoot = js::at_most(attack_duration / 2.0, (attack_duration * d) / t);
-    let distance = distance_c(p.target_x, p.target_y, p.position_x, p.position_y) as f64;
-    let travel_time = (distance * 1000.0) / (crate::core::BASE_PROJECTILE_SPEED * (1.0 + speed / 100.0));
-    AttackTimings { delay_before_shoot, travel_time, attack_duration }
-}
+pub use crate::core::attack_timings::{get_attack_timings, AttackTimings};

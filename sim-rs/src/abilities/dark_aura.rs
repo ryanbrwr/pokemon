@@ -1,41 +1,11 @@
-//! port of core/abilities/dark-aura.ts and core/abilities/dark-aura-cooldown.ts
+//! port of core/abilities/dark-aura.ts (DarkAuraCooldownCommand: SimulationCommand::dark_aura_cooldown)
 use crate::abilities::ability_strategy::{default_process, AbilityStrategy};
 use crate::abilities::registry::AbilityRegistry;
 use crate::core::pokemon_entity::Eid;
 use crate::core::simulation::Simulation;
-use crate::core::simulation_command::{CustomCommand, SimulationCommand};
-use std::any::Any;
-use std::rc::Rc;
+use crate::core::simulation_command::SimulationCommand;
 use crate::enums::{Ability, AttackType};
 use crate::js;
-
-/// port of dark-aura-cooldown.ts:DarkAuraCooldownCommand
-pub struct DarkAuraCooldownCommand;
-
-impl DarkAuraCooldownCommand {
-    // port of dark-aura-cooldown.ts:DarkAuraCooldownCommand.constructor (super(500))
-    pub fn new() -> Rc<SimulationCommand> {
-        SimulationCommand::custom(500.0, DarkAuraCooldownCommand)
-    }
-}
-
-impl CustomCommand for DarkAuraCooldownCommand {
-    // port of dark-aura-cooldown.ts:DarkAuraCooldownCommand.update
-    fn update(&self, cmd: &SimulationCommand, _sim: &mut Simulation, dt: f64) {
-        cmd.delay.set(cmd.delay.get() - dt);
-        if cmd.delay.get() <= 0.0 {
-            cmd.executed.set(true);
-        }
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-}
-
-/// `pokemon.commands.some((command) => command instanceof DarkAuraCooldownCommand)` (idle-state.ts)
-pub fn has_dark_aura_cooldown(sim: &Simulation, pokemon: Eid) -> bool {
-    sim[pokemon].commands.iter().any(|c| c.custom_as::<DarkAuraCooldownCommand>().is_some())
-}
 
 pub struct DarkAuraStrategy;
 
@@ -45,7 +15,7 @@ impl AbilityStrategy for DarkAuraStrategy {
     }
     // port of dark-aura.ts:DarkAuraStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
-        sim[pokemon].commands.push(DarkAuraCooldownCommand::new());
+        sim[pokemon].commands.push(SimulationCommand::dark_aura_cooldown());
         default_process(sim, pokemon, target, crit, prevent);
         let mut total_damage = 0.0;
         let damage = 10.0 + 0.5 * sim[pokemon].atk;
