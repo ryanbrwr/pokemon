@@ -362,9 +362,15 @@ pub fn calib_row(g: &crate::game::Game, seat: usize, stage: i32, seed: i64, k: u
     }
     let bv = crate::worker::resources::side_value(&side);
     let p = &g.world.players[seat];
+    let all_side = crate::policy::tactics::capture_side(g, seat);
+    let item_names: Vec<&String> = side.units.iter().flat_map(|u| u.items.iter()).collect();
+    let bench_items: Vec<&String> = all_side.units.iter().filter(|u| u.y <= 0.0).flat_map(|u| u.items.iter()).collect();
+    let inv_items: Vec<String> = p.items.iter().map(|i| format!("{i:?}")).collect();
     serde_json::json!({"stage": stage, "n": side.units.len(), "n2": n2, "n3": n3, "can2": can2, "can3": can3, "items": items, "ghost_wr": wr,
         "units_gold": bv.units_gold, "item_comps": bv.item_comps, "level": p.level, "money": p.money, "life": p.life, "streak": p.streak,
         "earned": p.total_money_earned, "exp": p.experience, "time": g.state.time, "rolls": counts.0, "xp_buys": counts.1,
+        "item_names": item_names, "units": side.units.iter().map(|u| (u.name.as_str(), u.stars.unwrap_or(1.0))).collect::<Vec<_>>(),
+        "bench_units": all_side.units.iter().filter(|u| u.y <= 0.0).map(|u| (u.name.as_str(), u.stars.unwrap_or(1.0))).collect::<Vec<_>>(), "bench_items": bench_items, "inv_items": inv_items,
         "bench_gold": crate::policy::tactics::capture_side(g, seat).units.iter().filter(|u| u.y <= 0.0)
             .filter_map(|u| Pkm::parse(&u.name)).map(crate::worker::resources::unit_value).sum::<f64>()})
 }
