@@ -174,3 +174,45 @@ pub fn value_shape() -> f32 {
     static W: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     *W.get_or_init(|| std::env::var("PAC_VALUE_SHAPE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0))
 }
+
+/// Mid-game checkpoint potential config (`PAC_CKPT="wL,wU,wH,wG"`, empty = off; `PAC_CKPT_HOLD=1` keeps the
+/// stage-`PAC_CKPT_TO` potential for the rest of the episode instead of returning it to 0).
+pub struct Ckpt {
+    pub w: [f32; 4],
+    pub from: f64,
+    pub to: f64,
+    pub hold: bool,
+}
+
+pub fn ckpt() -> Option<&'static Ckpt> {
+    static C: std::sync::OnceLock<Option<Ckpt>> = std::sync::OnceLock::new();
+    C.get_or_init(|| {
+        let raw = std::env::var("PAC_CKPT").ok().filter(|v| !v.is_empty())?;
+        let v: Vec<f32> = raw.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        let f = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+        (v.len() == 4).then(|| Ckpt {
+            w: [v[0], v[1], v[2], v[3]],
+            from: f("PAC_CKPT_FROM", 16.0),
+            to: f("PAC_CKPT_TO", 20.0),
+            hold: std::env::var("PAC_CKPT_HOLD").as_deref() == Ok("1"),
+        })
+    })
+    .as_ref()
+}
+
+/// Raw checkpoint potential of `seat`: level 6→8 ramp, ULTRA/EPIC copies held (board and bench, 2★ = 3 copies)
+/// capped at 9, life/100, and banked gold capped at the 50-gold interest cap.
+pub fn ckpt_phi(g: &crate::game::Game, seat: usize, c: &Ckpt) -> f32 {
+    let p = &g.world.players[seat];
+    let level = ((p.level - 6.0) / 2.0).clamp(0.0, 1.0);
+    let copies: f64 = p
+        .board
+        .keys()
+        .iter()
+        .map(|id| &g.world[*id])
+        .filter(|u| crate::data::data().units.get(&u.name).is_some_and(|d| matches!(d.rarity, Rarity::ULTRA | Rarity::EPIC)))
+        .map(|u| 3f64.powf((u.stars - 1.0).clamp(0.0, 2.0)))
+        .sum();
+    let parts = [level, (copies / 9.0).min(1.0), p.life.max(0.0) / 100.0, p.money.clamp(0.0, 50.0) / 50.0];
+    parts.iter().zip(c.w).map(|(x, w)| *x as f32 * w).sum()
+}
