@@ -3,13 +3,15 @@
 //! For each target board the hero (a `.pacnet`, normally s2_v2 with `PAC_MACRO_ONLY=2 PAC_META_DEPLOY=1`) plays
 //! `seeds` fresh games against the opponent lobby. Its logits get a target bonus that depends only on the target
 //! and the current state: buying a shop unit of a target family (+`buy`), selling one (−`buy`), equipping an item
-//! the target carries on that family (+`item`). Nothing reads the future: every decision is one a player who
+//! the target carries on that family (+`item`), moving a target unit onto the field or a non-target unit off it
+//! (+`field`, and the reverse −`field`). Nothing reads the future: every decision is one a player who
 //! committed to the target at the start could make from what it sees. The search is over seeds, so the shops
 //! that support the target arrive naturally; the best-matching seed is kept.
 //!
 //! Output (per process): `trajectories.jsonl` with every tried seed's match metrics, the kept seed's action and
 //! steer sequence (a deterministic replay), and a collect_bc-format CSR dataset (`teacher_action` = the action
-//! played) for the kept trajectories that pass `--synth-min-cov` and `--synth-max-place`.
+//! played) for the kept trajectories that pass `PAC_SYNTH_MIN_COV` and `PAC_SYNTH_MAX_PLACE` (default 4). Knobs: `PAC_SYNTH_SEEDS`
+//! (8), `PAC_SYNTH_BUY` (6), `PAC_SYNTH_ITEM` (3), `PAC_SYNTH_FIELD` (3), `PAC_SYNTH_FROM` (stage 1), `PAC_SYNTH_CSR` (1).
 use super::*;
 use crate::enums::{Item, Pkm};
 use crate::policy::tactics::capture_side;
@@ -275,7 +277,9 @@ fn play(
 
 pub struct SynthSummary {
     pub targets: usize,
+    /// Targets whose best seed passed the keep filters.
     pub kept: usize,
+    /// CSR decisions written (0 with `PAC_SYNTH_CSR=0`; rebuild them with `--mode synth-replay`).
     pub decisions: usize,
     pub elapsed_secs: f64,
 }
@@ -295,14 +299,23 @@ pub fn synth_targets(
     let cfg = Arc::new(cfg);
     let next = Arc::new(AtomicUsize::new(0));
     let done = Arc::new(AtomicUsize::new(0));
+    let kept_rows = Arc::new(AtomicUsize::new(0));
     let log = Arc::new(std::sync::Mutex::new(
         std::fs::File::create(out_dir.join("trajectories.jsonl")).map_err(|e| e.to_string())?,
     ));
     let n_threads = cfg.threads.max(1).min(targets.len().max(1));
     let mut handles = Vec::new();
     for tid in 0..n_threads {
-        let (net, opp, targets, cfg, next, done, log) =
-            (net.clone(), opponent.clone(), targets.clone(), cfg.clone(), next.clone(), done.clone(), log.clone());
+        let (net, opp, targets, cfg, next, done, log, kept_rows) = (
+            net.clone(),
+            opponent.clone(),
+            targets.clone(),
+            cfg.clone(),
+            next.clone(),
+            done.clone(),
+            log.clone(),
+            kept_rows.clone(),
+        );
         handles.push(
             std::thread::Builder::new()
                 .name(format!("pac-synth-{tid}"))
@@ -343,6 +356,7 @@ pub fn synth_targets(
                             "stage": b.stage, "owned": b.m.owned, "cov": b.m.cov, "exact": b.m.exact, "items": b.m.items, "kept": keep,
                             "decisions": b.actions.len(), "actions": b.actions, "steers": b.steers, "tried": tried,
                         });
+                        kept_rows.fetch_add(keep as usize, Ordering::Relaxed);
                         if keep && cfg.csr {
                             let mut sb = b.shard;
                             let n = sb.entity_count.len();
@@ -372,7 +386,7 @@ pub fn synth_targets(
         merged.merge_from(&s, off);
     }
     let decisions = merged.entity_count.len();
-    let kept = if cfg.csr { merged.episodes } else { 0 };
+    let kept = kept_rows.load(Ordering::Relaxed);
     if decisions > 0 {
         write_csr(&merged, out_dir)?;
     }
