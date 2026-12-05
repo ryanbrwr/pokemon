@@ -29,6 +29,11 @@ from urllib.request import Request, urlopen
 
 SITE = "https://www.pokemon-auto-chess.com"
 AGENT = "pac-research-client (polite scraper; contact via github ryanbrwr/pokemon)"
+V7_LAUNCH_MS = 1795977000000  # 2026-11-29T18:30Z: last v6.11.2 ranked game 17:57, first v7-beta game 18:44
+
+
+def version(time_ms):
+    return "v6.11.2" if time_ms < V7_LAUNCH_MS else "v7"
 
 
 class Pacer:
@@ -84,12 +89,15 @@ def main():
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--boards", default="elo,level,event")
+    parser.add_argument("--accounts", type=Path, help="extra accounts (discover-players.py output: [{id, elo, level}])")
+    parser.add_argument("--min-account-elo", type=int, default=0, help="only crawl --accounts entries at or above this Elo")
     parser.add_argument("--pages", type=int, default=40, help="max history pages (10 games) per account")
     parser.add_argument("--days", type=int, default=90, help="stop paging an account past this age")
     parser.add_argument("--rate", type=float, default=4.0, help="requests per second, all workers together")
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--salt", default="poke9")
     parser.add_argument("--game-mode", default="RANKED", help="RANKED, or ALL for every mode (QUICKPLAY, CUSTOM_LOBBY, ...)")
+    parser.add_argument("--incremental", type=Path, help="previous output: fetch live pages per account only back to its newest known game, then merge (rows of other modes are dropped unless --game-mode ALL)")
     args = parser.parse_args()
     pacer = Pacer(args.rate)
     now = datetime.now(timezone.utc)
@@ -104,15 +112,28 @@ def main():
             entry["boards"].append(f"{board}:{row['rank']}")
             if board == "elo":
                 entry["leaderboardElo"] = row["value"]
+    if args.accounts:
+        for row in json.loads(args.accounts.read_text()):
+            if (row.get("elo") or 0) >= args.min_account_elo:
+                entry = sources.setdefault(row["id"], {"boards": [], "leaderboardElo": None})
+                entry["boards"].append("search")
     print(f"accounts {len(sources)}", flush=True)
 
     stats = {"requests": 0, "pages": 0, "failed": 0}
     allmodes = args.game_mode == "ALL"
     hdir = "history-all" if allmodes else "history"
+    previous, newest = [], {}
+    if args.incremental:
+        previous = [r for r in json.loads(args.incremental.read_text()) if allmodes or r.get("gameMode", "RANKED") == args.game_mode]
+        for r in previous:
+            t = datetime.fromisoformat(r["timeUtc"]).timestamp() * 1000
+            newest[r["account"]] = max(newest.get(r["account"], 0), t)
+        hdir = f"{hdir}-{now.strftime('%Y%m%dT%H')}"
     query = "" if allmodes else f"gameMode={args.game_mode}&"
 
     def history(uid):
         rows = []
+        known = newest.get(account_hash(uid, args.salt))
         for page in range(1, args.pages + 1):
             try:
                 batch = cached(args.cache, f"{hdir}/{uid}/{page}.json", f"/game-history/{uid}?{query}page={page}", pacer,
@@ -128,11 +149,15 @@ def main():
             rows.extend(batch)
             if min(r["time"] for r in batch) < since or len(batch) < 10:
                 break
+            if known is not None and min(r["time"] for r in batch) <= known:
+                break
         (args.cache / f"{hdir}/{uid}").mkdir(parents=True, exist_ok=True)
         (args.cache / f"{hdir}/{uid}/.done-{stamp}").touch()
         return uid, rows
 
-    records, seen, scanned = [], {}, 0
+    records, seen, scanned = list(previous), {r["recordId"]: r for r in previous}, 0
+    for r in previous:
+        r.setdefault("version", version(datetime.fromisoformat(r["timeUtc"]).timestamp() * 1000))
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         for n, (uid, rows) in enumerate(pool.map(history, list(sources)), 1):
             if n % 20 == 0:
@@ -148,18 +173,19 @@ def main():
                     continue
                 rec = {"recordId": rid, "elo": row["elo"], "place": row["rank"],
                        "timeUtc": datetime.fromtimestamp(row["time"] / 1000, timezone.utc).isoformat(), "units": units,
-                       "gameMode": row.get("gameMode"), "unholdableItems": row.get("unholdableItems", []), "account": account_hash(uid, args.salt),
+                       "gameMode": row.get("gameMode"), "version": version(row["time"]), "unholdableItems": row.get("unholdableItems", []), "account": account_hash(uid, args.salt),
                        "leaderboards": sources[uid]["boards"], "sourceCount": 1}
                 seen[rid] = rec
                 records.append(rec)
     records.sort(key=lambda r: r["timeUtc"])
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(records) + "\n")
-    summary = {"fetchedAtUtc": now.isoformat(), "publicSource": SITE, "accounts": len(sources), "days": args.days,
+    summary = {"fetchedAtUtc": now.isoformat(), "previousBoards": len(previous), "newBoards": len(records) - len(previous), "publicSource": SITE, "accounts": len(sources), "days": args.days,
                "maxPagesPerAccount": args.pages, "historyPages": stats["pages"], "failedAccounts": stats["failed"],
                "historyRecordsScanned": scanned, "boards": len(records),
                "byPlace": {p: sum(r["place"] == p for r in records) for p in range(1, 9)},
                "elo1300plus": sum(r["elo"] >= 1300 for r in records),
+               "byVersion": {v: sum(r["version"] == v for r in records) for v in ("v6.11.2", "v7")},
                "byMode": {m: sum(r.get("gameMode") == m for r in records) for m in sorted({str(r.get("gameMode")) for r in records})},
                "sha256": sha256(args.output.read_bytes()).hexdigest()}
     args.output.with_suffix(".summary.json").write_text(json.dumps(summary, indent=1) + "\n")
