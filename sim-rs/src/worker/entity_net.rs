@@ -295,6 +295,47 @@ pub struct NetOutput {
     pub placement_logits: [f32; 8],
 }
 
+/// Insert zero input columns into a `[out, in]` row-major weight at `(index, count)` positions of the old input.
+fn insert_input_columns(shape: &mut [usize], w: &mut Vec<f32>, inserts: &[(usize, usize)]) {
+    let (out, old_in) = (shape[0], shape[1]);
+    let add: usize = inserts.iter().map(|x| x.1).sum();
+    let new_in = old_in + add;
+    let mut nw = Vec::with_capacity(out * new_in);
+    for o in 0..out {
+        let row = &w[o * old_in..(o + 1) * old_in];
+        let mut prev = 0;
+        for &(at, n) in inserts {
+            nw.extend_from_slice(&row[prev..at]);
+            nw.extend(std::iter::repeat_n(0.0, n));
+            prev = at;
+        }
+        nw.extend_from_slice(&row[prev..]);
+    }
+    shape[1] = new_in;
+    *w = nw;
+}
+
+/// Checkpoints trained on 6.11.2 read 31 traits; v7 adds STELLAR as trait 32. Widen their first
+/// global and entity layers with zero weights at the new trait positions, so the net computes
+/// exactly what it did before for every input without STELLAR (warm start for the new features).
+fn upgrade_v6_inputs(map: &mut HashMap<String, (Vec<usize>, Vec<f32>)>) {
+    use crate::training::rich::{V6_GLOBAL, V6_UNIT, v6_global_inserts, v6_unit_inserts};
+    if V6_UNIT == ENTITY_DIM {
+        return;
+    }
+    if let Some((shape, w)) = map.get_mut("global_enc.0.weight") {
+        if shape[1] == 18 + V6_GLOBAL {
+            let inserts: Vec<(usize, usize)> = v6_global_inserts().iter().map(|&(i, n)| (18 + i, n)).collect();
+            insert_input_columns(shape, w, &inserts);
+        }
+    }
+    if let Some((shape, w)) = map.get_mut("entity_in.0.weight") {
+        if shape[1] == V6_UNIT {
+            insert_input_columns(shape, w, &v6_unit_inserts());
+        }
+    }
+}
+
 impl EntityNet {
     pub fn load(path: &Path) -> Result<Self, String> {
         let raw = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
@@ -331,6 +372,14 @@ impl EntityNet {
                 return Err(format!("tensor {name} out of bounds"));
             }
             map.insert(name, (shape, floats[offset..offset + len].to_vec()));
+        }
+        upgrade_v6_inputs(&mut map);
+        for (tensor, want) in [("global_enc.0.weight", GLOBAL_DIM), ("entity_in.0.weight", ENTITY_DIM)] {
+            if let Some((shape, _)) = map.get(tensor) {
+                if shape.get(1) != Some(&want) {
+                    return Err(format!("{tensor} reads {:?} inputs; this build's observation has {want}", shape.get(1)));
+                }
+            }
         }
 
         let cfg = &meta["config"];
@@ -801,5 +850,19 @@ impl EntityNet {
             value,
             placement_logits: p_logits,
         }
+    }
+}
+
+#[cfg(test)]
+mod v7_upgrade_tests {
+    use super::insert_input_columns;
+
+    #[test]
+    fn inserted_columns_are_zero_and_keep_old_weights_in_place() {
+        let mut shape = vec![2, 4];
+        let mut w: Vec<f32> = (1..=8).map(|v| v as f32).collect();
+        insert_input_columns(&mut shape, &mut w, &[(1, 2), (3, 1)]);
+        assert_eq!(shape, vec![2, 7]);
+        assert_eq!(w, vec![1., 0., 0., 2., 3., 0., 4., 5., 0., 0., 6., 7., 0., 8.]);
     }
 }
