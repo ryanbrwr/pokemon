@@ -2,7 +2,7 @@ import { SetSchema } from "../.full-upstream/node_modules/@colyseus/schema"
 import { SynergyTiersThresholds } from "../.full-upstream/app/config"
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
 import type { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokemon"
-import { computeSynergies } from "../.full-upstream/app/models/colyseus-models/synergies"
+import { previewSynergies } from "./synergy-preview"
 import { OnChangePositionEffect, OnItemDroppedEffect, OnSpotlightChangeEffect } from "../.full-upstream/app/core/effects/effect"
 import { ItemEffects } from "../.full-upstream/app/core/effects/items"
 import { PassiveEffects } from "../.full-upstream/app/core/effects/passives"
@@ -76,7 +76,7 @@ function evaluateTraits(team: Unit[], player: Player) {
   })
   let value = 0
   let equipment = ""
-  for (const [trait, count] of computeSynergies(previews, player.bonusSynergies, player.specialGameRule)) {
+  for (const [trait, count] of previewSynergies(previews, player.bonusSynergies, player.specialGameRule)) {
     const levels = SynergyTiersThresholds[trait].filter(threshold => count >= threshold).length
     if (levels) value += levels * (trait === Synergy.BABY ? 1 : 3.7) + Math.max(0, levels - 1) * 2
     if (trait === Synergy.ARTIFICIAL || trait === Synergy.NORMAL) equipment += trait + levels

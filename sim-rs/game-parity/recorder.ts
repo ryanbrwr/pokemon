@@ -69,7 +69,7 @@ if (dir) {
   }
 
   const dispatch = Dispatcher.prototype.dispatch
-  Dispatcher.prototype.dispatch = function (this: any, command: any, payload: any) {
+  ;(Dispatcher.prototype as any).dispatch = function (this: any, command: any, payload: any) {
     if (!game?.ready || depth > 0 || this.room !== game.room) return dispatch.call(this, command, payload)
     const ev: Event = command instanceof OnUpdateCommand && payload && Object.keys(payload).length === 1
       ? ["U", payload.deltaTime] : ["D", safeName(command), encodePayload(payload) as any]

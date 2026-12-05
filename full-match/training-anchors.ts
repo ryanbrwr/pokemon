@@ -6,7 +6,7 @@ import { PRECOMPUTED_POKEMONS_DATA } from "../.full-upstream/app/models/precompu
 import { Rarity } from "../.full-upstream/app/types/enum/Game"
 import { fight, fightSummary } from "../engine"
 import { SynergyTiersThresholds } from "../.full-upstream/app/config"
-import { computeSynergies } from "../.full-upstream/app/models/colyseus-models/synergies"
+import { previewSynergies } from "./synergy-preview"
 import type { Scenario, Side } from "../types"
 import { boardKnown, boardValue } from "./board-model"
 
@@ -143,7 +143,7 @@ export function profileLineup(units: { name: string; items: string[] }[]) {
   })
   let tiers = 0, deepTraits = 0
   try {
-    for (const [trait, count] of computeSynergies(models as never)) {
+    for (const [trait, count] of previewSynergies(models as never)) {
       const depth = (SynergyTiersThresholds[trait] ?? []).filter(step => step <= count).length
       tiers += depth
       deepTraits += Number(depth >= 3)

@@ -232,7 +232,7 @@ function ruleCase(rule: string, k: number): FightCase {
 }
 
 const pveSide = (stage: number, marowak: boolean): Side => {
-  const board = PokemonFactory.makePveBoard(PVEStages[stage], false, marowak ? TownEncounters.MAROWAK : null)
+  const board = PokemonFactory.makePveBoard(PVEStages[stage], false, marowak)
   const units: Unit[] = []
   let i = 0
   board.forEach((p: any) => units.push({

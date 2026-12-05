@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.full.json",
+  "compilerOptions": { "paths": { "*": ["./.full-upstream/node_modules/*", "./.full-upstream/node_modules/@types/*"] } },
+  "include": ["full-match/**/*.ts", "*.ts", "sim-rs/parity/*.ts", "sim-rs/game-parity/*.ts", "sim-rs/node/*.ts", ".full-upstream/app/**/*"],
+  "exclude": ["full-match/client.tsx", ".full-upstream/app/public/**/*"]
+}
