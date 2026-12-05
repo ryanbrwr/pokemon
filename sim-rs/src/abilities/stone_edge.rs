@@ -36,7 +36,10 @@ impl AbilityStrategy for StoneEdgeStrategy {
         sim[pokemon].range += 2.0;
         sim[pokemon].commands.push(SimulationCommand::delayed(
             move |sim| {
-                pokemon.add_crit_chance(sim, -crit_gain, pokemon, 0.0, false);
+                // skip the revert if Spectral Thief already took this crit chance
+                if !sim[pokemon].item_stats_stolen.delete(crate::core::pokemon_entity::StolenStat::Effect(EffectEnum::STONE_EDGE)) {
+                    pokemon.add_crit_chance(sim, -crit_gain, pokemon, 0.0, false);
+                }
                 let p = &mut sim[pokemon];
                 p.range = at_least(p.base_range, p.range - 2.0);
                 p.effects.delete(EffectEnum::STONE_EDGE);

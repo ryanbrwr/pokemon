@@ -20,15 +20,19 @@ impl AbilityStrategy for FlowerTrickStrategy {
             move |sim| {
                 let number_of_crits = sim[target].count.crit - starting_crit_count;
                 let (x, y) = (sim[target].position_x, sim[target].position_y);
-                for cell in sim.board.get_adjacent_cells(x, y, true) {
-                    if let Some(v) = cell.value {
-                        if sim[v].team != sim[pokemon].team {
-                            v.handle_special_damage(sim, damage + 15.0 * number_of_crits, AttackType::SPECIAL, Some(pokemon), crit, true);
-                        }
-                    }
+                let enemies: Vec<Eid> = sim
+                    .board
+                    .get_adjacent_cells(x, y, true)
+                    .into_iter()
+                    .filter_map(|c| c.value)
+                    .filter(|v| sim[*v].team != sim[pokemon].team)
+                    .collect();
+                // FLOWER_TRICK_EXPLOSION broadcast (visual) when enemies is not empty
+                for enemy in enemies {
+                    enemy.handle_special_damage(sim, damage + 15.0 * number_of_crits, AttackType::SPECIAL, Some(pokemon), crit, true);
                 }
             },
-            3000.0,
+            crate::data::cfg("abilities", "AbilityConfigs", &["FLOWER_TRICK", "explosionDelay"]),
         ));
     }
 }

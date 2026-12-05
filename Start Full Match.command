@@ -10,7 +10,7 @@ if curl -fsS --max-time 1 "$url/" 2>/dev/null | grep -q 'Auto Chess · Full Matc
   exit 0
 fi
 ./setup.sh
-revision=f3dd93df719d0bc615c6f3e83759cd243fb18858
+revision=040c04ce63a08fa2cca35d9cfb77c2088c5b90d5
 if [ ! -d .full-upstream/.git ]; then
   git init -q .full-upstream
   git -C .full-upstream remote add origin https://github.com/keldaanCommunity/pokemonAutoChess.git

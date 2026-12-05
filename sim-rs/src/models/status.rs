@@ -21,6 +21,7 @@ pub struct Status {
     pub poison_stacks: f64,
     pub freeze: bool,
     pub protect: bool,
+    pub flyaway_dodge: bool,
     pub sleep: bool,
     pub confusion: bool,
     pub wound: bool,
@@ -65,6 +66,7 @@ pub struct Status {
     pub poison_damage_cooldown: f64,
     pub freeze_cooldown: f64,
     pub protect_cooldown: f64,
+    pub flyaway_dodge_cooldown: f64,
     pub sleep_cooldown: f64,
     pub confusion_cooldown: f64,
     pub wound_cooldown: f64,
@@ -99,6 +101,7 @@ impl Status {
             poison_stacks: 0.0,
             freeze: false,
             protect: false,
+            flyaway_dodge: false,
             sleep: false,
             confusion: false,
             wound: false,
@@ -143,6 +146,7 @@ impl Status {
             poison_damage_cooldown: status_cfg("POISONED", "intervalSeconds") * 1000.0,
             freeze_cooldown: 0.0,
             protect_cooldown: 0.0,
+            flyaway_dodge_cooldown: 0.0,
             sleep_cooldown: 0.0,
             confusion_cooldown: 0.0,
             wound_cooldown: 0.0,
@@ -225,6 +229,7 @@ impl Status {
             self.enraged,
             self.skydiving,
             self.tree,
+            self.flyaway_dodge,
         ];
         let mut bits = 0u64;
         for (i, f) in flags.iter().enumerate() {
@@ -251,6 +256,8 @@ pub fn clear_positive_status(sim: &mut Simulation, entity: Eid) {
     let s = st(sim, entity);
     s.cc_cooldown = 0.0;
     s.protect_cooldown = 0.0;
+    s.flyaway_dodge = false;
+    s.flyaway_dodge_cooldown = 0.0;
     s.safeguard_cooldown = 0.0;
     s.enrage_cooldown = 0.0;
     s.spike_armor_cooldown = 0.0;
@@ -386,6 +393,10 @@ pub fn update_all_status(sim: &mut Simulation, dt: f64, pokemon: Eid) {
     }
     if sim[pokemon].status.protect {
         update_protect(sim, pokemon, dt);
+    }
+
+    if sim[pokemon].status.flyaway_dodge {
+        update_flyaway_dodge(sim, pokemon, dt);
     }
     if sim[pokemon].status.freeze {
         update_freeze(sim, pokemon, dt);
@@ -813,6 +824,27 @@ pub fn update_protect(sim: &mut Simulation, pkm: Eid, dt: f64) {
         s.protect = false;
     } else {
         s.protect_cooldown -= dt;
+    }
+}
+
+// port of status.ts:triggerFlyawayDodge
+pub fn trigger_flyaway_dodge(sim: &mut Simulation, pkm: Eid, duration: f64) {
+    let s = st(sim, pkm);
+    if s.flyaway_dodge && duration > s.flyaway_dodge_cooldown {
+        s.flyaway_dodge_cooldown = duration;
+    } else if !s.enraged && !s.flyaway_dodge {
+        s.flyaway_dodge = true;
+        s.flyaway_dodge_cooldown = duration;
+    }
+}
+
+// port of status.ts:updateFlyawayDodge
+pub fn update_flyaway_dodge(sim: &mut Simulation, pkm: Eid, dt: f64) {
+    let s = st(sim, pkm);
+    if s.flyaway_dodge_cooldown - dt <= 0.0 {
+        s.flyaway_dodge = false;
+    } else {
+        s.flyaway_dodge_cooldown -= dt;
     }
 }
 
