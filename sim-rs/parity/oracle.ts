@@ -13,6 +13,7 @@ import { Passive } from "../../.upstream/app/types/enum/Passive"
 import { FIGHTING_PHASE_DURATION } from "../../.upstream/app/config"
 import { getWeather } from "../../.upstream/app/utils/weather"
 import { AbilityStrategies } from "../../.upstream/app/core/abilities/abilities"
+import { PursuitStrategy } from "../../.upstream/app/core/abilities/pursuit"
 import PokemonFactory from "../../.upstream/app/models/pokemon-factory"
 import { Pkm } from "../../.upstream/app/types/enum/Pokemon"
 import { makePlayer as harnessPlayer, seededRandom, TICK_MS } from "../../engine"
@@ -29,6 +30,7 @@ export type PlayerState = {
   flowerPots?: { name: string; stars: number; hp: number; maxHP: number; atk: number; def: number; speDef: number; ap: number; items: string[] }[]
   isBot?: boolean; shopFreeRolls?: number
   team?: number // Team enum; the live room sets it before each fight (ghost opponents keep theirs)
+  atlasUnlockedNodes?: string[] // v7 player.atlasManager.unlockedNodes (fights read ampharos, azurill, bidoof, loudred, ludicolo, looplet_*_buff)
 }
 
 function applyPlayerState(player: any, state: PlayerState) {
@@ -45,6 +47,7 @@ function applyPlayerState(player: any, state: PlayerState) {
   replace(player.regionalPokemons, state.regionalPokemons)
   if (state.pokemonsPlayed) { player.pokemonsPlayed.clear(); state.pokemonsPlayed.forEach((p: string) => player.pokemonsPlayed.add(p)) }
   if (state.titles) { player.titles.clear(); state.titles.forEach((t: string) => player.titles.add(t)) }
+  if (state.atlasUnlockedNodes) { player.atlasManager.unlockedNodes.clear(); state.atlasUnlockedNodes.forEach((n: string) => player.atlasManager.unlockedNodes.add(n)) }
   if (state.flowerPots) {
     // Pot contents depend on the player's shuffled spawn order, so rebuild them from the capture.
     player.flowerPots = state.flowerPots.map(f => {
@@ -111,6 +114,17 @@ for (const [skill, strategy] of Object.entries(AbilityStrategies)) {
     castLog?.(pokemon?.id ?? "", skill)
     return (process as any).call(this, pokemon, ...rest)
   } as typeof process
+}
+// PursuitEffect casts through a fresh `new PursuitStrategy()` (not the AbilityStrategies
+// instance), so its follow-up casts are logged on the class prototype as well. The instance in
+// AbilityStrategies keeps its own wrapper around the original function: no double logging.
+{
+  const proto = PursuitStrategy.prototype as any
+  const process = proto.process
+  proto.process = function (this: unknown, pokemon: any, ...rest: unknown[]) {
+    castLog?.(pokemon?.id ?? "", "PURSUIT")
+    return process.call(this, pokemon, ...rest)
+  }
 }
 
 export function runCase(fc: FightCase, tickMs = fc.tickMs ?? TICK_MS, recordFrames = true, onSetup?: (sim: Simulation, setupRngCalls: number) => void): Trace {

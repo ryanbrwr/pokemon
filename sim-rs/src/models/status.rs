@@ -499,9 +499,7 @@ pub fn update_rage(sim: &mut Simulation, dt: f64, pokemon: Eid) {
     let finished = sim.finished;
     let s = &sim[pokemon].status;
     if !s.enraged && s.enrage_delay - dt <= 0.0 && !finished {
-        sim[pokemon].status.enraged = true;
-        sim[pokemon].status.protect = false;
-        pokemon.add_speed(sim, 80.0, pokemon, 0.0, false, false);
+        trigger_rage(sim, pokemon, 0.0);
     } else if s.enraged && s.enrage_cooldown - dt <= 0.0 && s.enrage_delay - dt > 0.0 {
         sim[pokemon].status.enraged = false;
         pokemon.add_speed(sim, -1.0 * status_cfg("RAGE", "speedBonus"), pokemon, 0.0, false, false);
@@ -577,7 +575,8 @@ pub fn update_burn(sim: &mut Simulation, dt: f64, pkm: Eid) {
         burn_damage = js::round(burn_damage * (1.0 - at_most(1.0, burn_damage_resistance)));
         if burn_damage > 0.0 {
             let origin = sim[pkm].status.burn_origin;
-            pkm.handle_damage(sim, burn_damage, AttackType::TRUE, origin, true, false);
+            let effect = if origin.is_none() && sim[pkm].effects.has(EffectEnum::EMBER) { Some(EffectEnum::EMBER) } else { None };
+            crate::core::pokemon_state::handle_damage_effect(sim, pkm, burn_damage, AttackType::TRUE, origin, effect, true, false);
         }
         sim[pkm].status.burn_damage_cooldown = interval_seconds * 1000.0;
     } else {
@@ -709,10 +708,21 @@ pub fn update_poison(sim: &mut Simulation, dt: f64, pkm: Eid) {
             pkm.handle_heal(sim, js::round(-poison_damage), pkm, 0.0, false);
         } else if poison_damage > 0.0 {
             let origin = sim[pkm].status.poison_origin;
-            pkm.handle_damage(sim, at_least(1.0, js::round(poison_damage)), AttackType::TRUE, origin, false, false);
+            let effect = if origin.is_none() {
+                if sim[pkm].effects.has(EffectEnum::POISON_GAS) {
+                    Some(EffectEnum::POISON_GAS)
+                } else if sim[pkm].effects.has(EffectEnum::TOXIC_SPIKES) {
+                    Some(EffectEnum::TOXIC_SPIKES)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            crate::core::pokemon_state::handle_damage_effect(sim, pkm, at_least(1.0, js::round(poison_damage)), AttackType::TRUE, origin, effect, false, false);
         }
 
-        if sim[pkm].effects.has(EffectEnum::POISON_GAS) && !sim[pkm].items.has(Item::HEAVY_DUTY_BOOTS) {
+        if sim[pkm].effects.has(EffectEnum::POISON_GAS) && !sim[pkm].effects.has(EffectEnum::IMMUNITY_BOARD_EFFECTS) && !pkm.has_synergy(sim, Synergy::POISON) {
             // reapply poison stack on every poison tick if in poison gas
             let duration = effect_cfg("POISON_GAS", "durationSeconds") * 1000.0;
             trigger_poison(sim, pkm, duration, None);
@@ -1137,7 +1147,7 @@ pub fn update_curse(sim: &mut Simulation, dt: f64, pokemon: Eid) {
     sim[pokemon].status.curse_cooldown -= dt;
     if sim[pokemon].status.curse_cooldown <= 0.0 {
         sim[pokemon].status.curse = false;
-        pokemon.handle_damage(sim, 9999.0, AttackType::TRUE, None, false, false);
+        crate::core::pokemon_state::handle_damage_effect(sim, pokemon, 9999.0, AttackType::TRUE, None, Some(EffectEnum::CURSE), false, false);
         // room.broadcast(CURSE_EFFECT) dropped (visual)
     }
 }

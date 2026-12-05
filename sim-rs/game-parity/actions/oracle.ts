@@ -28,7 +28,7 @@ async function record(){
   p.berryTreesStages[0]=3
   p.wanderers.set("w",new (req("models/colyseus-models/wanderer").Wanderer)({id:"w",type:"CATCHABLE",pkm:"CHARMANDER",behavior:"SPECTATE",shiny:false}))
   const room={state:model,checkEvolutionsAfterPokemonAcquired:GameRoom.prototype.checkEvolutionsAfterPokemonAcquired,
-      checkEvolutionsAfterItemAcquired:GameRoom.prototype.checkEvolutionsAfterItemAcquired,getTeamSize:GameRoom.prototype.getTeamSize,broadcast(){}}
+      checkEvolutionsAfterItemAcquired:GameRoom.prototype.checkEvolutionsAfterItemAcquired,getTeamSize:GameRoom.prototype.getTeamSize,givePendingPokemons:GameRoom.prototype.givePendingPokemons,broadcast(){}}
   const client={auth:{uid:"player"},send(){}}
   function view(){
     const board=Array.from(p.board.values(),(v:any)=>[v.id,v.name,v.positionX,v.positionY,v.action,v.stacks,v.stars,v.hp,v.atk,v.ap,v.speed,v.tm,v.skill,Array.from(v.items).join(","),Array.from(v.types).join(","),Array.from(v.dishes).join(","),v.shiny].join(":"))

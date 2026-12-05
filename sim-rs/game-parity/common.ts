@@ -3,7 +3,7 @@
 // crypto.randomUUID, simulated Date.now), the canonical game-state snapshot, the snapshot diff, and
 // the decision-log event codec. See README.md for the formats.
 import { createHash, webcrypto } from "node:crypto"
-import { MapSchema, Schema } from "@colyseus/schema"
+import { ArraySchema, CollectionSchema, MapSchema, Schema, SetSchema } from "@colyseus/schema"
 import * as GameCommands from "../../.full-upstream/app/rooms/commands/game-commands"
 
 export const LOG_FORMAT = "pac-game-log/1"
@@ -202,7 +202,9 @@ export function canon(v: any, stack: any[] = []): any {
       for (const [k, x] of v.entries()) out[String(k)] = canon(x, stack)
       return out
     }
-    if (Array.isArray(v) || v instanceof Set || typeof v.values === "function" && typeof v.forEach === "function" &&
+    // instanceof also catches collection subclasses whose names do not end in "Schema" (v7 Effects extends SetSchema).
+    if (Array.isArray(v) || v instanceof Set || v instanceof SetSchema || v instanceof ArraySchema || v instanceof CollectionSchema ||
+        typeof v.values === "function" && typeof v.forEach === "function" &&
         (v.constructor?.name ?? "").match(/Schema$/) && !(v instanceof Schema)) {
       const out: unknown[] = []
       for (const x of v.values()) out.push(canon(x, stack))

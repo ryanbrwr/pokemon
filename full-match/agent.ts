@@ -475,7 +475,7 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
   const goal = stage < 4 ? 3 : stage < 7 + policy.levelPace ? 4 : stage < 10 + policy.levelPace ? 5
     : stage < 13 + policy.levelPace ? 6 : stage < 18 + policy.levelPace ? 7 : stage < policy.levelNineStage ? 8 : 9
   const desired = saveForNine || bankForNine ? 9 : Math.min(9, goal + (plan.leveling === "push" && stage >= 9 && stage < 18 ? 1 : 0))
-  const buyXp = () => room.dispatcher.dispatch(new OnLevelUpCommand(), p.id)
+  const buyXp = () => room.dispatcher.dispatch(new OnLevelUpCommand(), p.id as any)
   const baseShop = () => [...p.shop].map((name, index) => ({ index, unit: getCopy(name) }))
     .filter((offer): offer is { index: number; unit: Pokemon } => !!offer.unit)
   const buyAvailable = (onlyUpgrades: boolean) => {
