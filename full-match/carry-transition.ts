@@ -6,7 +6,7 @@ import { PassiveEffects } from "../.full-upstream/app/core/effects/passives"
 import { canSell } from "../.full-upstream/app/core/pokemon-entity"
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
 import { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokemon"
-import { computeSynergies } from "../.full-upstream/app/models/colyseus-models/synergies"
+import { previewSynergies } from "./synergy-preview"
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
 import { OnSellPokemonCommand } from "../.full-upstream/app/rooms/commands/game-commands"
 import type { IPokemon } from "../.full-upstream/app/types"
@@ -67,7 +67,7 @@ function candidateTransitions(room: TrainingRoom, player: Player, side: Side): T
       unit.id === incoming.id
         ? { ...unit, x: outgoing.positionX, y: outgoing.positionY, items: [...unit.items, ...items] }
         : unit) }
-    const traits = computeSynergies(board.units.map(unit => {
+    const traits = previewSynergies(board.units.map(unit => {
       const live = player.board.get(unit.id)!
       return { name: live.name, index: live.index, passive: live.passive, positionY: unit.y,
         types: new SetSchema([...live.types]), items: new SetSchema(unit.items as Item[]) } as IPokemon

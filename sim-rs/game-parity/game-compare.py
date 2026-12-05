@@ -2,7 +2,7 @@
 """Streaming comparator for game traces (pac-game-trace/1): reports the first divergence per game.
 
 usage:
-  python3 sim-rs/game-parity/game-compare.py <expected trace | dir> <actual trace | dir> [--all] [--json]
+  python3 sim-rs/game-parity/game-compare.py <expected trace | dir> <actual trace | dir> [--all] [--json] [--ignore-keys=k1,k2] [--unordered]
 
 Files are matched by game name (<name>.trace.jsonl[.gz]) when directories are given. Each side is
 streamed line by line; the full state is rebuilt from the init snapshot plus every step's diff ("d")
@@ -20,6 +20,8 @@ import os
 import sys
 
 META = ("ev", "kind", "stage", "phase", "rng", "uuid")
+UNORDERED = False  # --unordered: ignore object key order (insertion order) differences
+IGNORE = set()  # --ignore-keys=a,b: object keys skipped at any depth (e.g. v7 fields a port does not snapshot yet)
 
 
 def open_lines(path):
@@ -50,13 +52,14 @@ def apply_ops(state, ops):
 def first_difference(a, b, path=()):
     """Path and values of the first difference (key order sensitive), or None."""
     if isinstance(a, dict) and isinstance(b, dict):
-        ka, kb = list(a), list(b)
+        ka, kb = [k for k in a if k not in IGNORE], [k for k in b if k not in IGNORE]
         if ka != kb:
             missing = [k for k in ka if k not in b]
             extra = [k for k in kb if k not in a]
             if missing or extra:
                 return path, f"keys missing={missing[:5]} extra={extra[:5]}", ""
-            return path, f"key order {ka[:8]}", f"{kb[:8]}"
+            if not UNORDERED:
+                return path, f"key order {ka[:8]}", f"{kb[:8]}"
         for k in ka:
             d = first_difference(a[k], b[k], path + (k,))
             if d:
@@ -147,6 +150,11 @@ def main():
         print(__doc__)
         sys.exit(2)
     report_all, as_json = "--all" in sys.argv, "--json" in sys.argv
+    global UNORDERED
+    UNORDERED = "--unordered" in sys.argv
+    for a in sys.argv[1:]:
+        if a.startswith("--ignore-keys="):
+            IGNORE.update(k for k in a.split("=", 1)[1].split(",") if k)
     expected, actual = trace_files(args[0]), trace_files(args[1])
     if len(expected) == 1 and len(actual) == 1:
         actual = {next(iter(expected)): next(iter(actual.values()))}

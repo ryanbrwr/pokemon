@@ -5,9 +5,8 @@
 // same upstream classes the lobby uses, in the parent and in every forked worker.
 //
 // Build + run (from the lab root):
-//   .full-upstream/node_modules/.bin/esbuild sim-rs/parity/capture-live.ts --bundle --platform=node \
-//     --format=cjs --packages=external --tsconfig=tsconfig.full.json --outfile=sim-rs/parity/.capture.cjs
-//   PAC_CAPTURE_DIR=sim-rs/parity/data/live NODE_PATH=$PWD/.upstream/node_modules node sim-rs/parity/.capture.cjs \
+//   node sim-rs/tools/bundle.mjs sim-rs/parity/capture-live.ts sim-rs/parity/.capture.cjs
+//   PAC_CAPTURE_DIR=sim-rs/parity/data/live NODE_PATH=$PWD/.full-upstream/node_modules node sim-rs/parity/.capture.cjs \
 //     --candidate=full-match/benchmark/craft-v5.json --opponent=full-match/benchmark/craft-v5.json \
 //     --seed=1900000001 --validation-games=8 --workers=8 --output=<scratch dir>
 //   then: tsx ... sim-rs/parity/merge-live.ts sim-rs/parity/data/live sim-rs/parity/data/live-cases.jsonl
@@ -33,7 +32,7 @@ if (dir) {
     weatherRocks: [...p.weatherRocks], tms: [...p.tms], scarvesItems: [...p.scarvesItems],
     regionalPokemons: [...p.regionalPokemons], pokemonsPlayed: [...p.pokemonsPlayed], titles: [...p.titles],
     flowerPots: p.flowerPots.map((f: any) => ({ name: f.name, stars: f.stars, hp: f.hp, maxHP: f.maxHP, atk: f.atk, def: f.def, speDef: f.speDef, ap: f.ap, items: [...f.items] })),
-    isBot: p.isBot, shopFreeRolls: p.shopFreeRolls,
+    isBot: p.isBot, shopFreeRolls: p.shopFreeRolls, atlasUnlockedNodes: [...p.atlasManager.unlockedNodes],
   })
   const r6 = (v: number) => Math.round(v * 1e6) / 1e6
   const setupOf = (sim: any) => [sim.blueTeam, sim.redTeam].map((team: any) => [...team.values()].map((e: any) =>

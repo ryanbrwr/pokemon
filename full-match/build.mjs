@@ -10,7 +10,7 @@ await mkdir(out, { recursive: true })
 await copyFile(join(root, 'full-match/client.tsx'), join(src, 'training-entry.tsx'))
 await copyFile(join(root, 'full-match/client.css'), join(out, 'training-client.css'))
 const upstreamPage = join(src, 'pages/game.tsx')
-const marker = '    const afterPlayers = new Array<IAfterGamePlayer>()'
+const marker = '      const afterPlayers: IAfterGamePlayer[] = []'
 const patch = `    if (window.location.port === "47834" || document.getElementById("training-client")) {
       sessionStorage.removeItem("pac-training")
       sessionStorage.removeItem("pac-training-reconnection")

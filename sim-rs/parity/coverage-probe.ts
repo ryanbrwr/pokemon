@@ -56,7 +56,7 @@ const hit = (key: string) => { current?.add(key) }
 
 // Effect classes that never run inside a fight (shop/pick-phase hooks).
 const NON_COMBAT = ["OnStageStartEffect", "OnItemDroppedEffect", "OnChangePositionEffect", "OnEvolutionEffect",
-  "OnSpotlightChangeEffect", "OnGroundDiggingEffect"].map(n => (EffectBase as any)[n]).filter(Boolean)
+  "OnSpotlightChangeEffect", "OnGroundDiggingEffect", "OnItemUnequippedEffect"].map(n => (EffectBase as any)[n]).filter(Boolean)
 const isCombat = (e: any) => !NON_COMBAT.some(C => e instanceof C)
 
 // ---------- abilities ----------
@@ -295,9 +295,12 @@ export function universe(): Record<string, string[]> {
     pve: [...new Set(Object.values(PVEStages).map(s => s.name))].map(n => "pve:" + n),
     mode: ["mode:ghost", "mode:tick16", "mode:tick25", "mode:pve"],
     playerState: ["playerState:groundHoles", "playerState:groundHolesFullRows", "playerState:zygardeCells", "playerState:flowerPotSpawn",
-      "playerState:moneyGholdengo", "playerState:lifeTimeTravel", "playerState:moneyPickup"]
+      "playerState:moneyGholdengo", "playerState:lifeTimeTravel", "playerState:moneyPickup", ...ATLAS_COMBAT_NODES.map(n => "playerState:atlas:" + n)]
   }
 }
+// v7 Atlas nodes that combat code reads (simulation.ts ATLAS EFFECTS, pokemon-state ludicolo, LOOPLET item).
+export const ATLAS_COMBAT_NODES = ["ampharos", "azurill", "bidoof", "loudred", "ludicolo",
+  "looplet_pink_buff", "looplet_red_buff", "looplet_gold_buff", "looplet_green_buff", "looplet_blue_buff"]
 export const nonCombatRegistry = () => Object.fromEntries(Object.entries(registryNonCombat).map(([k, v]) => [k, [...v]]))
 
 // ---------- run ----------
@@ -324,6 +327,11 @@ export function probeCase(fc: FightCase, recordFrames = false): { trace: Trace; 
     if (ps.money !== undefined && ps.money >= (ps.maxInterest ?? 5) * 10 && side.units.some((u: any) => u.passive === Passive.GHOLDENGO || u.name?.startsWith("GHOLDENGO")) && features.has("passiveEffect:" + Passive.GHOLDENGO)) features.add("playerState:moneyGholdengo")
     if (ps.life !== undefined && ps.life < 100 && features.has("ability:" + Ability.TIME_TRAVEL)) features.add("playerState:lifeTimeTravel")
     if (ps.money !== undefined && ps.money > 0 && features.has("ability:" + Ability.PICKUP)) features.add("playerState:moneyPickup")
+    for (const node of ps.atlasUnlockedNodes ?? []) {
+      if (!ATLAS_COMBAT_NODES.includes(node) || trace.ticks < 120) continue
+      if (node.startsWith("looplet_") && !side.units.some((u: any) => u.y > 0 && u.items?.includes("LOOPLET"))) continue
+      features.add("playerState:atlas:" + node)
+    }
   }
   return { trace, features }
 }

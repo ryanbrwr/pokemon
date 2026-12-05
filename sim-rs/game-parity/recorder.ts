@@ -3,8 +3,7 @@
 // upstream classes, in the parent and in every forked worker.
 //
 // Build + run (from the lab root):
-//   .full-upstream/node_modules/.bin/esbuild sim-rs/game-parity/recorder.ts --bundle --platform=node \
-//     --format=cjs --packages=external --tsconfig=tsconfig.full.json --outfile=sim-rs/game-parity/.build/recorder.cjs
+//   node sim-rs/tools/bundle.mjs sim-rs/game-parity/recorder.ts sim-rs/game-parity/.build/recorder.cjs
 //   PAC_GAME_LOG_DIR=sim-rs/game-parity/data/logs NODE_PATH=$PWD/.full-upstream/node_modules \
 //     node sim-rs/game-parity/.build/recorder.cjs --candidate=full-match/benchmark/craft-v6.json \
 //     --opponent=full-match/benchmark/craft-v5.json --seed=1900000001 --validation-games=8 --workers=4 --output=<scratch>
@@ -69,7 +68,7 @@ if (dir) {
   }
 
   const dispatch = Dispatcher.prototype.dispatch
-  Dispatcher.prototype.dispatch = function (this: any, command: any, payload: any) {
+  ;(Dispatcher.prototype as any).dispatch = function (this: any, command: any, payload: any) {
     if (!game?.ready || depth > 0 || this.room !== game.room) return dispatch.call(this, command, payload)
     const ev: Event = command instanceof OnUpdateCommand && payload && Object.keys(payload).length === 1
       ? ["U", payload.deltaTime] : ["D", safeName(command), encodePayload(payload) as any]

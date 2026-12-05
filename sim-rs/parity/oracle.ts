@@ -29,6 +29,7 @@ export type PlayerState = {
   flowerPots?: { name: string; stars: number; hp: number; maxHP: number; atk: number; def: number; speDef: number; ap: number; items: string[] }[]
   isBot?: boolean; shopFreeRolls?: number
   team?: number // Team enum; the live room sets it before each fight (ghost opponents keep theirs)
+  atlasUnlockedNodes?: string[] // v7 player.atlasManager.unlockedNodes (fights read ampharos, azurill, bidoof, loudred, ludicolo, looplet_*_buff)
 }
 
 function applyPlayerState(player: any, state: PlayerState) {
@@ -45,6 +46,7 @@ function applyPlayerState(player: any, state: PlayerState) {
   replace(player.regionalPokemons, state.regionalPokemons)
   if (state.pokemonsPlayed) { player.pokemonsPlayed.clear(); state.pokemonsPlayed.forEach((p: string) => player.pokemonsPlayed.add(p)) }
   if (state.titles) { player.titles.clear(); state.titles.forEach((t: string) => player.titles.add(t)) }
+  if (state.atlasUnlockedNodes) { player.atlasManager.unlockedNodes.clear(); state.atlasUnlockedNodes.forEach((n: string) => player.atlasManager.unlockedNodes.add(n)) }
   if (state.flowerPots) {
     // Pot contents depend on the player's shuffled spawn order, so rebuild them from the capture.
     player.flowerPots = state.flowerPots.map(f => {

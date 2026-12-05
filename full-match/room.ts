@@ -5,7 +5,7 @@ import Player from "../.full-upstream/app/models/colyseus-models/player"
 import {
   OnBuyPokemonCommand, OnDragDropPokemonCommand, OnDragDropItemCommand,
   OnDragDropCombineCommand, OnJoinCommand, OnLevelUpCommand, OnSellPokemonCommand,
-  OnShopRerollCommand, OnUpdateCommand, OnLockCommand, OnPickBerryCommand, OnPokemonCatchCommand, OnRemoveFromShopCommand, OnSwitchBenchAndBoardCommand
+  OnShopRerollCommand, OnUpdateCommand, OnUpdatePhaseCommand, OnLockCommand, OnPickBerryCommand, OnPokemonCatchCommand, OnRemoveFromShopCommand, OnSwitchBenchAndBoardCommand
 } from "../.full-upstream/app/rooms/commands/game-commands"
 import { GameMode, GamePhaseState } from "../.full-upstream/app/types/enum/Game"
 import { NonPkm, Pkm, PkmDuos, PkmFamily, type PkmDuo } from "../.full-upstream/app/types/enum/Pokemon"
@@ -261,7 +261,7 @@ export class TrainingRoom extends TrainingRoomBase {
     }
   }
 
-  async onAuth(_client: Client, options: { trainingKey?: string }) {
+  async onAuth(_client: Client, options: { trainingKey?: string }): Promise<any> {
     if (options?.trainingKey !== this.trainingKey) throw new Error("Invalid local match key")
     return { uid: this.humanId, displayName: "You" }
   }
@@ -282,13 +282,15 @@ export class TrainingRoom extends TrainingRoomBase {
   async onDispose() {
     this.disposed = true
     activeRooms.delete(this.roomId)
-    if (!this.rustGame) this.presence.unsubscribe("room-deleted", this.onRoomDeleted)
+    if (!this.rustGame) this.presence.unsubscribe("room-deleted", (this as any).onRoomDeleted)
   }
 
   startGame() {
     if (this.state.gameLoaded) return
     this.state.gameLoaded = true
-    this.miniGame.initialize(this.state, this)
+    // v7 GameRoom.startGame: the first OnUpdatePhaseCommand (phase null) runs initializeTownPhase,
+    // which initializes the mini game.
+    this.dispatcher.dispatch(new OnUpdatePhaseCommand())
     this.setSimulationInterval(dt => {
       if (this.disposed) return
       try { this.settleRating() }
@@ -545,7 +547,7 @@ export class TrainingRoom extends TrainingRoomBase {
   observe(includeActions = true) {
     const player = this.state.players.get(this.humanId)!
     return {
-      stage: this.state.stageLevel, phase: GamePhaseState[this.state.phase], time: this.state.roundTime,
+      stage: this.state.stageLevel, phase: this.state.phase === null ? "LOADING" : GamePhaseState[this.state.phase], time: this.state.roundTime,
       gameFinished: this.state.gameFinished, alive: player.alive, policy: this.policy, pending: this.generating,
       player: this.snapshot(player),
       actions: includeActions ? this.legalActions(player) : undefined,
@@ -745,7 +747,7 @@ export class TrainingRoom extends TrainingRoomBase {
       case "berry": return this.dispatcher.dispatch(new OnPickBerryCommand(), { playerId: p.id, berryIndex: action.index! })
       case "catch": return this.dispatcher.dispatch(new OnPokemonCatchCommand(), { client, playerId: p.id, id: action.id! })
       case "reroll": return this.dispatcher.dispatch(new OnShopRerollCommand(), p.id)
-      case "xp": return this.dispatcher.dispatch(new OnLevelUpCommand(), p.id)
+      case "xp": return this.dispatcher.dispatch(new OnLevelUpCommand(), p.id as any)
       case "sell":
         if (!action.id || !p.board.has(action.id)) throw new Error("Unknown unit.")
         return this.dispatcher.dispatch(new OnSellPokemonCommand(), { client, pokemonId: action.id })

@@ -1,3 +1,4 @@
+import { TownEncounters } from "../.full-upstream/app/types/enum/TownEncounter"
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
 import PokemonFactory from "../.full-upstream/app/models/pokemon-factory"
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
@@ -17,7 +18,8 @@ export function prepareNeutralEncounter(room: TrainingRoom, player: Player) {
   const side = captureSide(player)
   const field = side.units.filter(unit => unit.y > 0)
   if (field.length < 3) return false
-  const npcBoard = PokemonFactory.makePveBoard(neutral, shinyEncounter, townEncounter)
+  const npcBoard = PokemonFactory.makePveBoard(neutral, shinyEncounter,
+    townEncounter === TownEncounters.MAROWAK || player.atlasManager.unlockedNodes.has("marowak"))
   const enemy = captureSide({ name: "Neutral encounter", board: npcBoard })
   const scenario: Scenario = {
     id: "pve-formation", label: "", stage, hp: player.life, gold: player.money,
