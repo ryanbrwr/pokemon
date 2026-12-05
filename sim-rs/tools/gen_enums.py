@@ -23,7 +23,7 @@ LISTS = {  # (module, export) -> element enum
     ("Item", "TMsBronze"): "Item", ("Item", "TMsSilver"): "Item", ("Item", "TMsGold"): "Item", ("Synergy", "SynergyArray"): "Synergy",
     ("FlowerPot", "FlowerPots"): "FlowerPot", ("Item", "SpecialItems"): "Item", ("Item", "UnholdableItems"): "Item",
     ("Item", "BuriedTrash"): "Item", ("Item", "FossilStones"): "Item", ("Item", "TeraShards"): "Item",
-    ("Item", "ZCrystals"): "Item", ("Item", "AtlasItems"): "Item",
+    ("Item", "ZCrystals"): "Item", ("Item", "AtlasItems"): "Item", ("Item", "DishesGoingToInventory"): "Item", ("Item", "ItemComponentsNoScarf"): "Item",
     ("Pokemon", "MegaPkm"): "Pkm", ("Pokemon", "Tatsugiris"): "Pkm", ("ZMoves", "ZMoves"): "Ability", ("Item", "SynergyItems"): "Item",
 }
 # (module, export, rust fn name, key enum, value enum or "str"); plain objects or {$map: [...]} exports
@@ -36,6 +36,9 @@ MAPS = [
     ("Item", "WeatherByWeatherRocks", "weather_by_weather_rocks", "Item", "Weather"),
     ("Weather", "WeatherAssociatedToSynergy", "weather_associated_to_synergy", "Synergy", "Weather"),
     ("Item", "TMPerAbility", "tm_per_ability", "Ability", "Item"),
+    ("Item", "TeraShardsBySynergy", "tera_shards_by_synergy", "Synergy", "Item"),
+    ("Item", "ZCrystalsBySynergy", "z_crystals_by_synergy", "Synergy", "Item"),
+    ("Item", "SynergyByTeraShards", "synergy_by_tera_shards", "Item", "Synergy"),
 ]
 # ordered list-valued maps exported as (key, &[values]) slices
 LIST_MAPS = [

@@ -60,6 +60,8 @@ pub struct GameState {
     pub outlaw_stage: Option<f64>,
     /// `getTreasureBoxReward()` result (config/game/town-encounters.ts)
     pub treasure_box_reward_given: String,
+    /// `pokemon.cook` (v7 Chef hat cooking process), keyed by board pokemon
+    pub cooks: std::collections::HashMap<Pid, crate::game::pokemon::effects::Cook>,
 }
 
 impl Default for GameState {
@@ -101,6 +103,7 @@ impl Default for GameState {
             max_rank: None,
             outlaw_stage: None,
             treasure_box_reward_given: String::new(),
+            cooks: Default::default(),
         }
     }
 }
