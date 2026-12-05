@@ -108,18 +108,7 @@ pub fn has_synergy_trigger_or_more(sim: &Simulation, player: usize, t: Synergy, 
 
 // port of synergies.ts:Synergies.getTopSynergies
 pub fn get_top_synergies(sim: &Simulation, player: usize, amount: Option<usize>) -> Vec<Synergy> {
-    let mut sorted: Vec<(Synergy, f64)> = sim.players[player].synergies.entries();
-    let steps = |s: Synergy, v: f64| synergy_thresholds(s).iter().filter(|n| **n <= v).count() as f64;
-    sorted.sort_by(|(s1, v1), (s2, v2)| {
-        let d = if v2 == v1 { steps(*s2, *v2) - steps(*s1, *v1) } else { v2 - v1 };
-        if d > 0.0 {
-            std::cmp::Ordering::Greater
-        } else if d < 0.0 {
-            std::cmp::Ordering::Less
-        } else {
-            std::cmp::Ordering::Equal
-        }
-    });
+    let sorted: Vec<(Synergy, f64)> = crate::models::synergies::sort_synergies(&sim.players[player].synergies).into_iter().filter(|(s, _)| *s != Synergy::STELLAR).collect();
     if let Some(a) = amount {
         if a > 0 {
             return sorted.into_iter().take(a).map(|(s, _)| s).collect();
