@@ -1159,6 +1159,15 @@ pub fn try_evolve(sim: &mut Simulation, player: usize, pid: Pid, money: Option<f
     if sim.pokemons[pid.0 as usize].supercharged {
         sim.pokemons[evolved.0 as usize].supercharged = true;
     }
+    trigger_on_evolution_hooks(sim, player, evolved);
+    // check evolutions again if it can evolve twice in a row
+    try_evolve(sim, player, evolved, money);
+    Some(evolved)
+}
+
+// port of evolution-hooks.ts:triggerOnEvolutionHooks with the two hooks passives.ts registers
+// (OnEvolutionEffect of the evolved passive; COSMOG/COSMOEM stacks)
+pub fn trigger_on_evolution_hooks(sim: &mut Simulation, player: usize, evolved: Pid) {
     let passive = sim.pokemons[evolved.0 as usize].passive;
     if let Some(entries) = data().passive_effects.get(&passive) {
         if entries.iter().any(|e| HookKind::from_base_class(&e.base) == Some(HookKind::OnEvolution)) {
@@ -1178,9 +1187,6 @@ pub fn try_evolve(sim: &mut Simulation, player: usize, pid: Pid, money: Option<f
         }
         i += 1;
     }
-    // check evolutions again if it can evolve twice in a row
-    try_evolve(sim, player, evolved, money);
-    Some(evolved)
 }
 
 // port of player.ts:onLightChange (only OnSpotlightChange passive effects matter)

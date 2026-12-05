@@ -3,7 +3,7 @@ use crate::abilities::ability_strategy::{default_process, AbilityStrategy};
 use crate::abilities::registry::AbilityRegistry;
 use crate::core::pokemon_entity::Eid;
 use crate::core::simulation::Simulation;
-use crate::enums::{pkm_index, Ability, Passive, Pkm};
+use crate::enums::{pkm_index, Ability, Pkm};
 use crate::models::player;
 
 pub struct TeraShiftStrategy;
@@ -42,16 +42,8 @@ impl AbilityStrategy for TeraShiftStrategy {
                 if supercharged {
                     sim.pokemons[evolved.0 as usize].supercharged = true;
                 }
-                // triggerOnEvolutionHooks: OnEvolutionEffect of the evolved passive, and the COSMOG/COSMOEM stack hook
-                let cosmog_on_board = sim.players[p]
-                    .board
-                    .keys()
-                    .into_iter()
-                    .any(|pid| matches!(sim.pokemons[pid.0 as usize].passive, Passive::COSMOG | Passive::COSMOEM));
-                if cosmog_on_board {
-                    sim.unsupported("ability:TERA_SHIFT:onEvolutionHooks");
-                }
-                // tryEvolve(..., afterEvolveCheck: true): ONE_TIME_EFFECT never evolves on afterEvolveCheck
+                player::trigger_on_evolution_hooks(sim, p, evolved);
+                // tryEvolve(..., afterEvolveCheck: true): StateEvolutionHandler.canEvolve is false without context.state
                 let s = Pkm::TERAPAGOS_TERASTAL.as_str().to_string();
                 if !sim.players[p].pokemons_played.contains(&s) {
                     sim.players[p].pokemons_played.push(s);
