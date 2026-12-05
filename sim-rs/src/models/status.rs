@@ -651,8 +651,13 @@ pub fn update_fatigue(sim: &mut Simulation, pkm: Eid, dt: f64) {
     }
 }
 
-// port of status.ts:triggerPoison
+// port of status.ts:triggerPoison (nbStacks = 1)
 pub fn trigger_poison(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Option<Eid>) {
+    trigger_poison_stacks(sim, pkm, duration, origin, 1.0)
+}
+
+// port of status.ts:triggerPoison(duration, pkm, origin, nbStacks)
+pub fn trigger_poison_stacks(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Option<Eid>, nb_stacks: f64) {
     if !sim[pkm].effects.has(EffectEnum::IMMUNITY_POISON) && !sim[pkm].status.rune_protect {
         let mut max_stacks = 3.0;
         if let Some(o) = origin {
@@ -665,7 +670,7 @@ pub fn trigger_poison(sim: &mut Simulation, pkm: Eid, duration: f64, origin: Opt
             }
         }
         let s = st(sim, pkm);
-        s.poison_stacks = at_most(max_stacks, s.poison_stacks + 1.0);
+        s.poison_stacks = at_most(max_stacks, s.poison_stacks + nb_stacks);
         let duration = apply_status_duration_reductions(sim, duration, pkm);
         let s = st(sim, pkm);
         if duration > s.poison_cooldown {

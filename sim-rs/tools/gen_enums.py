@@ -24,7 +24,7 @@ LISTS = {  # (module, export) -> element enum
     ("FlowerPot", "FlowerPots"): "FlowerPot", ("Item", "SpecialItems"): "Item", ("Item", "UnholdableItems"): "Item",
     ("Item", "BuriedTrash"): "Item", ("Item", "FossilStones"): "Item", ("Item", "TeraShards"): "Item",
     ("Item", "ZCrystals"): "Item", ("Item", "AtlasItems"): "Item",
-    ("Item", "ItemComponentsSingleFossil"): "Item", ("ZMoves", "ZMoves"): "Ability",
+    ("Item", "ItemComponentsSingleFossil"): "Item", ("ZMoves", "ZMoves"): "Ability", ("Item", "DubiousGadgets"): "Item",
     ("Item", "AbsorbedItems"): "Item",
 }
 # (module, export, rust fn name, key enum, value enum or "str"); plain objects or {$map: [...]} exports
