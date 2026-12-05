@@ -212,6 +212,7 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
             total_damage,
             total_taken_damage,
             crit,
+            is_attack_successful,
             is_triple_attack,
             has_attack_killed,
         },
@@ -264,6 +265,12 @@ pub fn handle_heal(sim: &mut Simulation, pokemon: Eid, heal: f64, caster: Eid, a
         if overheal > 0.0 && pokemon.has_synergy_effect(sim, Synergy::GRASS) {
             pokemon.add_max_hp(sim, 0.4 * overheal, pokemon, 0.0, false, false);
         }
+        if heal_received > 0.0 {
+            let args = effects::OnHealReceivedArgs { pokemon, heal_received, origin: Some(caster) };
+            for effect in pokemon.get_effects(sim, HookKind::OnHealReceived) {
+                effect.on_heal_received(sim, &args);
+            }
+        }
         return HealResult { heal_received, overheal };
     }
     HealResult::default()
@@ -293,6 +300,12 @@ pub fn add_shield(sim: &mut Simulation, pokemon: Eid, shield: f64, caster: Eid, 
         let args = effects::OnShieldDepletedArgs { pokemon, attacker: Some(caster), damage: -shield };
         for effect in pokemon.get_effects(sim, HookKind::OnShieldDepleted) {
             effect.on_shield_depleted(sim, &args);
+        }
+    }
+    if shield > 0.0 {
+        let args = effects::OnShieldGainedArgs { pokemon, shield_amount_gained: shield };
+        for effect in pokemon.get_effects(sim, HookKind::OnShieldGained) {
+            effect.on_shield_gained(sim, &args);
         }
     }
 }

@@ -68,6 +68,8 @@ pub struct PlayerState {
     pub regional_pokemons: Option<Vec<String>>,
     pub pokemons_played: Option<Vec<String>>,
     pub titles: Option<Vec<String>>,
+    /// `player.atlasManager.unlockedNodes` (v7 Atlas)
+    pub atlas_unlocked_nodes: Option<Vec<String>>,
     pub flower_pots: Option<Vec<FlowerPotState>>,
     pub is_bot: Option<bool>,
     pub shop_free_rolls: Option<f64>,
@@ -117,6 +119,8 @@ pub struct Player {
     pub regional_pokemons: Vec<Pkm>,
     pub pokemons_played: Vec<String>,
     pub titles: Vec<String>,
+    /// `player.atlasManager.unlockedNodes`
+    pub atlas_unlocked_nodes: Vec<String>,
     pub bonus_synergies: Vec<(Synergy, f64)>,
     pub light_x: i32,
     pub light_y: i32,
@@ -243,6 +247,7 @@ impl Player {
             regional_pokemons: vec![],
             pokemons_played: vec![],
             titles: vec![],
+            atlas_unlocked_nodes: vec![],
             bonus_synergies: vec![],
             light_x: 3,
             light_y: 2,
@@ -555,6 +560,9 @@ fn apply_player_state(sim: &mut Simulation, idx: usize, s: &PlayerState) {
     }
     if let Some(v) = &s.titles {
         p.titles = v.clone();
+    }
+    if let Some(v) = &s.atlas_unlocked_nodes {
+        p.atlas_unlocked_nodes = v.clone();
     }
     if let Some(pots) = &s.flower_pots {
         let mut out = vec![];

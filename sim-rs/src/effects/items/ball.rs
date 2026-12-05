@@ -22,7 +22,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                 .board
                 .entities()
                 .into_iter()
-                .filter(|p| *p != pokemon && sim[*p].team == team && sim[*p].items.size() < 3 && !sim[*p].items.has(Item::BALL) && sim[*p].types.has(Synergy::FIELD))
+                .filter(|p| *p != pokemon && sim[*p].team == team && sim[*p].items.size() < 3 && !sim[*p].items.has(Item::BALL) && p.has_synergy(sim, Synergy::FIELD))
                 .collect();
             let mut furthest_field_ally: Option<Eid> = None;
             let mut max_distance = 0;
@@ -58,7 +58,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                 }
                 if let Some(enemy) = furthest_enemy {
                     let speed = sim[pokemon].speed;
-                    let damage = js::round(0.3 * speed);
+                    let damage = js::round(0.3 * speed * (1.0 + sim[pokemon].ap / 100.0));
                     let travel_time = js::round((max_distance as f64 * 1000.0) / (4.0 * (1.0 + speed / 100.0)));
                     sim[enemy].commands.push(SimulationCommand::delayed(
                         move |sim: &mut Simulation| {

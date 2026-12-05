@@ -179,6 +179,7 @@ pub fn drum_beat(sim: &mut Simulation, pokemon: Eid) {
         total_damage: 0.0,
         total_taken_damage: 0.0,
         crit: false,
+        is_attack_successful: false,
         is_triple_attack: false,
         has_attack_killed: false,
     };

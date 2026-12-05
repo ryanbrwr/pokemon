@@ -352,6 +352,11 @@ impl Eid {
     }
 
     // port of pokemon-entity.ts:hasSynergyEffect
+    // port of pokemon-entity.ts:hasSynergy (core/synergies.ts:hasSynergy)
+    pub fn has_synergy(self, sim: &Simulation, synergy: Synergy) -> bool {
+        sim[self].types.has(synergy) || sim[self].types.has(Synergy::STELLAR)
+    }
+
     pub fn has_synergy_effect(self, sim: &Simulation, synergy: Synergy) -> bool {
         synergy_tiers(synergy).iter().any(|e| sim[self].effects.has(*e))
     }
@@ -556,6 +561,7 @@ impl Eid {
 
     // port of pokemon-entity.ts:addMaxHP
     pub fn add_max_hp(self, sim: &mut Simulation, value: f64, caster: Eid, ap_boost: f64, crit: bool, permanent: bool) {
+        let previous_hp = sim[self].hp;
         let mut value = js::round(value * (1.0 + (ap_boost * sim[caster].ap) / 100.0) * if crit { sim[caster].crit_power } else { 1.0 });
         value = apply_big_eater_belt_stat_buff(sim, self, value, caster.into(), 0);
         value = apply_twist_band_buff(sim, self, value, caster.into());
@@ -575,6 +581,12 @@ impl Eid {
         if permanent && !self.is_ghost_opponent(sim) {
             let r = sim[self].ref_to_board_pokemon;
             sim.pokemons[r.0 as usize].add_max_hp(value);
+        }
+        if sim[self].hp > previous_hp {
+            let args = effects::OnHealReceivedArgs { pokemon: self, heal_received: sim[self].hp - previous_hp, origin: Some(caster) };
+            for effect in self.get_effects(sim, HookKind::OnHealReceived) {
+                effect.on_heal_received(sim, &args);
+            }
         }
     }
 
@@ -766,8 +778,8 @@ impl Eid {
             match effect.kind() {
                 // OnItemGainedEffect from ItemEffects are applied immediately and not added to effectsSet
                 HookKind::OnItemGained => effect.on_item_gained(sim, self, item),
-                // OnItemRemovedEffect from ItemEffects are handled separately in removeItemEffect
-                HookKind::OnItemRemoved => {}
+                // OnItemLostInCombatEffect from ItemEffects are handled separately in removeItemEffect
+                HookKind::OnItemLostInCombat => {}
                 _ => sim[self].effects_set.add(effect),
             }
         }
@@ -803,16 +815,16 @@ impl Eid {
         for decl in effects::items::item_effects(sim, item) {
             match &decl {
                 EffectDecl::Instance(effect) => {
-                    if effect.kind() == HookKind::OnItemRemoved {
-                        effect.on_item_removed(sim, self, item);
+                    if effect.kind() == HookKind::OnItemLostInCombat {
+                        effect.on_item_lost_in_combat(sim, self, item);
                     } else {
                         sim[self].effects_set.delete(effect);
                     }
                 }
                 EffectDecl::Factory(_) => {
                     let effect = decl.instantiate(sim);
-                    if effect.kind() == HookKind::OnItemRemoved {
-                        effect.on_item_removed(sim, self, item);
+                    if effect.kind() == HookKind::OnItemLostInCombat {
+                        effect.on_item_lost_in_combat(sim, self, item);
                     } else {
                         // delete all effects of the same class
                         sim[self].effects_set.delete_class(effect.class_name());
@@ -820,9 +832,9 @@ impl Eid {
                 }
             }
         }
-        // apply the other OnItemRemovedEffects that could be present from other sources (passives, synergies, ...)
-        for effect in self.get_effects(sim, HookKind::OnItemRemoved) {
-            effect.on_item_removed(sim, self, item);
+        // apply the other OnItemLostInCombatEffects that could be present from other sources (passives, synergies, ...)
+        for effect in self.get_effects(sim, HookKind::OnItemLostInCombat) {
+            effect.on_item_lost_in_combat(sim, self, item);
         }
     }
 

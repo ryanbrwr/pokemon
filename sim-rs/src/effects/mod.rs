@@ -26,7 +26,7 @@ pub enum HookKind {
     OnSpawn,
     OnDishConsumed,
     OnItemGained,
-    OnItemRemoved,
+    OnItemLostInCombat,
     OnStageStart,
     OnChangePosition,
     OnEvolution,
@@ -48,6 +48,9 @@ pub enum HookKind {
     OnMove,
     OnShieldDepleted,
     OnGroundDigging,
+    OnItemUnequipped,
+    OnShieldGained,
+    OnHealReceived,
 }
 
 impl HookKind {
@@ -57,7 +60,7 @@ impl HookKind {
             "OnSpawnEffect" => HookKind::OnSpawn,
             "OnDishConsumedEffect" => HookKind::OnDishConsumed,
             "OnItemGainedEffect" => HookKind::OnItemGained,
-            "OnItemRemovedEffect" => HookKind::OnItemRemoved,
+            "OnItemLostInCombatEffect" => HookKind::OnItemLostInCombat,
             "OnStageStartEffect" => HookKind::OnStageStart,
             "OnChangePositionEffect" => HookKind::OnChangePosition,
             "OnEvolutionEffect" => HookKind::OnEvolution,
@@ -79,6 +82,9 @@ impl HookKind {
             "OnMoveEffect" => HookKind::OnMove,
             "OnShieldDepletedEffect" => HookKind::OnShieldDepleted,
             "OnGroundDiggingEffect" => HookKind::OnGroundDigging,
+            "OnItemUnequippedEffect" => HookKind::OnItemUnequipped,
+            "OnShieldGainedEffect" => HookKind::OnShieldGained,
+            "OnHealReceivedEffect" => HookKind::OnHealReceived,
             _ => return None,
         })
     }
@@ -88,7 +94,7 @@ impl HookKind {
     pub fn is_out_of_fight(self) -> bool {
         matches!(
             self,
-            HookKind::OnStageStart | HookKind::OnChangePosition | HookKind::OnEvolution | HookKind::OnItemDropped | HookKind::OnGroundDigging | HookKind::OnSpotlightChange
+            HookKind::OnStageStart | HookKind::OnChangePosition | HookKind::OnEvolution | HookKind::OnItemDropped | HookKind::OnGroundDigging | HookKind::OnSpotlightChange | HookKind::OnItemUnequipped
         )
     }
 }
@@ -151,6 +157,7 @@ pub struct OnAttackArgs {
     pub total_damage: f64,
     pub total_taken_damage: f64,
     pub crit: bool,
+    pub is_attack_successful: bool,
     pub is_triple_attack: bool,
     pub has_attack_killed: bool,
 }
@@ -185,6 +192,16 @@ pub struct OnShieldDepletedArgs {
     pub attacker: Option<Eid>,
     pub damage: f64,
 }
+pub struct OnShieldGainedArgs {
+    pub pokemon: Eid,
+    pub shield_amount_gained: f64,
+}
+pub struct OnHealReceivedArgs {
+    pub pokemon: Eid,
+    pub heal_received: f64,
+    /// `origin: IPokemonEntity | EnvironmentalEffect` (None for an environmental origin)
+    pub origin: Option<Eid>,
+}
 pub struct OnDishConsumedArgs {
     pub pokemon: crate::models::pokemon::Pid,
     pub dish: Item,
@@ -218,7 +235,7 @@ pub trait Effect: Any {
     fn on_spawn(&self, sim: &mut Simulation, entity: Eid, player: Option<usize>, is_spawn: bool) {}
     fn on_dish_consumed(&self, sim: &mut Simulation, args: &OnDishConsumedArgs) {}
     fn on_item_gained(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {}
-    fn on_item_removed(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {}
+    fn on_item_lost_in_combat(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {}
     fn on_benched_during_fight(&self, sim: &mut Simulation, args: &OnBenchedDuringFightArgs) {}
     fn on_simulation_start(&self, sim: &mut Simulation, args: &OnSimulationStartArgs) {}
     fn on_kill(&self, sim: &mut Simulation, args: &OnKillArgs) {}
@@ -235,6 +252,13 @@ pub trait Effect: Any {
     fn on_damage_dealt(&self, sim: &mut Simulation, args: &OnDamageDealtArgs) {}
     fn on_move(&self, sim: &mut Simulation, pokemon: Eid, old_x: i32, old_y: i32, new_x: i32, new_y: i32) {}
     fn on_shield_depleted(&self, sim: &mut Simulation, args: &OnShieldDepletedArgs) {}
+    fn on_shield_gained(&self, sim: &mut Simulation, args: &OnShieldGainedArgs) {}
+    fn on_heal_received(&self, sim: &mut Simulation, args: &OnHealReceivedArgs) {}
+}
+
+/// `XConfigs[key][field]` from a config module, e.g. `game_config("statuses", "StatusConfigs", "ARMOR_BREAK", "effectivenessReductionPercent")`.
+pub fn game_config(module: &str, table: &str, key: &str, field: &str) -> f64 {
+    crate::data::data().config[module][table][key][field].as_f64().unwrap_or(f64::NAN)
 }
 
 /// Identity comparison for effects (JS `===`).
@@ -354,7 +378,7 @@ macro_rules! closure_effect {
 closure_effect!(OnSpawnEffect, OnSpawn, on_spawn, (entity: Eid, player: Option<usize>, is_spawn: bool));
 closure_effect!(OnDishConsumedEffect, OnDishConsumed, on_dish_consumed, (args: &OnDishConsumedArgs));
 closure_effect!(OnItemGainedEffect, OnItemGained, on_item_gained, (pokemon: Eid, item: Item));
-closure_effect!(OnItemRemovedEffect, OnItemRemoved, on_item_removed, (pokemon: Eid, item: Item));
+closure_effect!(OnItemLostInCombatEffect, OnItemLostInCombat, on_item_lost_in_combat, (pokemon: Eid, item: Item));
 closure_effect!(OnBenchedDuringFightEffect, OnBenchedDuringFight, on_benched_during_fight, (args: &OnBenchedDuringFightArgs));
 closure_effect!(OnSimulationStartEffect, OnSimulationStart, on_simulation_start, (args: &OnSimulationStartArgs));
 closure_effect!(OnKillEffect, OnKill, on_kill, (args: &OnKillArgs));
@@ -369,6 +393,8 @@ closure_effect!(OnAttackReceivedEffect, OnAttackReceived, on_attack_received, (a
 closure_effect!(OnDamageDealtEffect, OnDamageDealt, on_damage_dealt, (args: &OnDamageDealtArgs));
 closure_effect!(OnMoveEffect, OnMove, on_move, (pokemon: Eid, old_x: i32, old_y: i32, new_x: i32, new_y: i32));
 closure_effect!(OnShieldDepletedEffect, OnShieldDepleted, on_shield_depleted, (args: &OnShieldDepletedArgs));
+closure_effect!(OnShieldGainedEffect, OnShieldGained, on_shield_gained, (args: &OnShieldGainedArgs));
+closure_effect!(OnHealReceivedEffect, OnHealReceived, on_heal_received, (args: &OnHealReceivedArgs));
 
 /// An effect whose hook never runs during a fight (OnStageStart, OnItemDropped, ...). Kept so
 /// `effectsSet` contents (and therefore identity/class deletions) match upstream.
@@ -477,7 +503,7 @@ impl Effect for StubEffect {
     fn on_item_gained(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {
         sim.unsupported(self.feature)
     }
-    fn on_item_removed(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {
+    fn on_item_lost_in_combat(&self, sim: &mut Simulation, pokemon: Eid, item: Item) {
         sim.unsupported(self.feature)
     }
     fn on_benched_during_fight(&self, sim: &mut Simulation, args: &OnBenchedDuringFightArgs) {
@@ -527,6 +553,12 @@ impl Effect for StubEffect {
         sim.unsupported(self.feature)
     }
     fn on_shield_depleted(&self, sim: &mut Simulation, args: &OnShieldDepletedArgs) {
+        sim.unsupported(self.feature)
+    }
+    fn on_shield_gained(&self, sim: &mut Simulation, args: &OnShieldGainedArgs) {
+        sim.unsupported(self.feature)
+    }
+    fn on_heal_received(&self, sim: &mut Simulation, args: &OnHealReceivedArgs) {
         sim.unsupported(self.feature)
     }
 }

@@ -1,7 +1,7 @@
 //! port of core/effects/items.ts:ItemEffects[Item.DYNAMAX_BAND]
 use crate::core::simulation::Simulation;
 use crate::effects::items::ItemRegistry;
-use crate::effects::{EffectDecl, OnItemGainedEffect, OnItemRemovedEffect};
+use crate::effects::{EffectDecl, OnItemGainedEffect, OnItemLostInCombatEffect};
 use crate::enums::Item;
 
 pub fn register(r: &mut ItemRegistry) {
@@ -17,7 +17,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             })
         })),
         EffectDecl::Instance(sim.singleton("item:DYNAMAX_BAND/1", || {
-            OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
+            OnItemLostInCombatEffect::new(None, |sim, pokemon, _item| {
                 let v = -2.0 * sim[pokemon].base_hp;
                 pokemon.add_max_hp(sim, v, pokemon, 0.0, false, false);
             })

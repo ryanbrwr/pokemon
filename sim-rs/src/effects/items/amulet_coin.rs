@@ -17,6 +17,9 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                 add_money(sim, player, 1.0, true, Some(attacker));
                 sim[attacker].count.money_count += 1.0;
                 sim[attacker].count.amulet_coin_count += 1.0;
+                if sim[attacker].count.amulet_coin_count >= 5.0 {
+                    crate::effects::passives::add_title(sim, player, "LUCKY");
+                }
             }
         })
     }))]

@@ -1,7 +1,7 @@
 //! port of core/effects/items.ts:ItemEffects[Item.STAR_PIECE]
 use crate::core::simulation::Simulation;
 use crate::effects::items::ItemRegistry;
-use crate::effects::{EffectDecl, OnItemGainedEffect, OnItemRemovedEffect};
+use crate::effects::{EffectDecl, OnItemGainedEffect, OnItemLostInCombatEffect};
 use crate::enums::Item;
 use crate::js;
 
@@ -22,7 +22,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             })
         })),
         EffectDecl::Instance(sim.singleton("item:STAR_PIECE/1", || {
-            OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
+            OnItemLostInCombatEffect::new(None, |sim, pokemon, _item| {
                 sim[pokemon].stars = js::at_least(1.0, sim[pokemon].stars - 1.0);
             })
         })),
