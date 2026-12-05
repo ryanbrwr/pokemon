@@ -190,7 +190,9 @@ pub fn send_reinforcements(g: &mut Game, source: usize, target: usize) {
 // port of game-commands.ts:OnUpdatePhaseCommand.execute
 pub fn on_update_phase(g: &mut Game) {
     g.state.update_phase_needed = false;
-    if g.state.phase == GamePhaseState::TOWN {
+    if g.state.phase_unset {
+        initialize_town_phase(g);
+    } else if g.state.phase == GamePhaseState::TOWN {
         stop_town_phase(g);
         // magikarp is round 1: bump 0 -> 1 to avoid a PVP round 1
         if g.state.stage_level == 0.0 {
@@ -312,6 +314,7 @@ pub fn initialize_picking_phase(g: &mut Game) {
     let stage = g.state.stage_level;
     g.world.room.stage_level = stage;
     g.state.phase = GamePhaseState::PICK;
+    g.state.phase_unset = false;
     g.world.rng.set_policy_phase(g.state.stage_level, g.state.phase as i32);
     let data = game_data();
     g.state.time = data.stage_duration(stage) * 1000.0;
@@ -420,60 +423,8 @@ pub fn update_player_between_stages(g: &mut Game, player: Seat) {
         if let Some(at) = items.iter().position(|i| *i == Item::TREASURE_BOX) {
             items.remove(at);
         }
-        let (rewards, icon) = match g.state.treasure_box_reward_given.as_str() {
-            "sweets" => (
-                pick_n_random_in(&mut g.world.rng, &SWEETS, 5),
-                Some(Item::SWEETS),
-            ),
-            "itemComponents" => (
-                pick_n_random_in(&mut g.world.rng, &ITEM_COMPONENTS, 4),
-                None,
-            ),
-            "componentsAndTickets" => {
-                let mut list = pick_n_random_in(&mut g.world.rng, &ITEM_COMPONENTS, 2);
-                list.extend([Item::RECYCLE_TICKET, Item::EXCHANGE_TICKET]);
-                (list, None)
-            }
-            "craftableItems" => (
-                pick_n_random_in(&mut g.world.rng, &CRAFTABLE_NO_STONES_OR_SCARVES, 2),
-                None,
-            ),
-            "mushrooms" => (
-                vec![Item::TINY_MUSHROOM, Item::BIG_MUSHROOM, Item::BALM_MUSHROOM],
-                Some(Item::MUSHROOMS),
-            ),
-            "goldBow" => (vec![Item::GOLD_BOW], None),
-            _ => (vec![Item::BIG_NUGGET], None),
-        };
-        let icons = icon.map_or_else(
-            || {
-                rewards
-                    .iter()
-                    .map(|i| i.as_str())
-                    .collect::<Vec<_>>()
-                    .join(";")
-            },
-            |it| it.as_str().to_owned(),
-        );
-        model::spawn_wandering_pokemon(
-            g,
-            player,
-            WandererSpawn {
-                pkm: Pkm::XATU,
-                shiny: Some(false),
-                kind: WandererType::DIALOG,
-                behavior: WandererBehavior::SPECTATE,
-                data: Some(icons),
-                delay: Some(3000.0),
-            },
-        );
-        g.clock.set_timeout(10000.0, move |g| {
-            if rewards.first() == Some(&Item::BIG_NUGGET) {
-                model::add_money(g, player, 10.0, true);
-            } else {
-                g.world.players[player].items.extend(rewards);
-            }
-        });
+        let reward = g.state.treasure_box_reward_given.clone();
+        crate::game::atlas::open_treasure_chest(g, player, &reward);
     }
     let p = &mut g.world.players[player];
     for (old, new) in [
@@ -727,15 +678,15 @@ pub fn apply_double_up_round_damage(g: &mut Game) {
         if f.ghost {
             continue;
         }
-        let (loser, team) = if f.sim.winner_id == g.world.players[red].id {
-            (f.blue, Team::RED_TEAM)
+        let (loser, winner, team) = if f.sim.winner_id == g.world.players[red].id {
+            (f.blue, red, Team::RED_TEAM)
         } else if f.sim.winner_id == g.world.players[f.blue].id {
-            (red, Team::BLUE_TEAM)
+            (red, f.blue, Team::BLUE_TEAM)
         } else {
             continue;
         };
         if g.state.players[loser].alive {
-            let amount = room::compute_round_damage(g, idx, team, g.state.stage_level);
+            let amount = room::compute_round_damage(g, idx, team, g.state.stage_level, Some(winner));
             g.world.players[loser].life -= amount;
         }
     }
@@ -772,6 +723,7 @@ pub fn stop_town_phase(g: &mut Game) {
 // port of game-commands.ts:OnUpdatePhaseCommand.initializeTownPhase
 pub fn initialize_town_phase(g: &mut Game) {
     g.state.phase = GamePhaseState::TOWN;
+    g.state.phase_unset = false;
     g.world.rng.set_policy_phase(g.state.stage_level, g.state.phase as i32);
     mini_game::initialize(g);
     let d = game_data();
@@ -815,6 +767,7 @@ pub fn initialize_fighting_phase(g: &mut Game) {
     g.fights.clear();
     fight::clear_pve_pseudo_players(g);
     g.state.phase = GamePhaseState::FIGHT;
+    g.state.phase_unset = false;
     g.world.rng.set_policy_phase(g.state.stage_level, g.state.phase as i32);
     g.state.time = crate::models::status::FIGHTING_PHASE_DURATION;
     g.state.round_time = js::round(g.state.time / 1000.0);
