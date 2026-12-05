@@ -312,7 +312,7 @@ fn calib_pool() -> Option<&'static Vec<GhostBoard>> {
 
 /// Calibration row for the hero's fielded board at `stage`: size, star tiers, full items, and its win rate
 /// against `k` ghosts of that stage drawn from `PAC_GHOST_CALIB_POOL` (both sides of the board).
-pub fn calib_row(g: &crate::game::Game, seat: usize, stage: i32, seed: i64, k: usize) -> serde_json::Value {
+pub fn calib_row(g: &crate::game::Game, seat: usize, stage: i32, seed: i64, k: usize, counts: (u32, u32)) -> serde_json::Value {
     use crate::trace::{FightCase, value_fight};
     let mut side = crate::policy::tactics::capture_side(g, seat);
     side.units.retain(|u| u.y > 0.0);
@@ -360,5 +360,11 @@ pub fn calib_row(g: &crate::game::Game, seat: usize, stage: i32, seed: i64, k: u
         }
         wr = serde_json::json!(wins / n);
     }
-    serde_json::json!({"stage": stage, "n": side.units.len(), "n2": n2, "n3": n3, "can2": can2, "can3": can3, "items": items, "ghost_wr": wr})
+    let bv = crate::worker::resources::side_value(&side);
+    let p = &g.world.players[seat];
+    serde_json::json!({"stage": stage, "n": side.units.len(), "n2": n2, "n3": n3, "can2": can2, "can3": can3, "items": items, "ghost_wr": wr,
+        "units_gold": bv.units_gold, "item_comps": bv.item_comps, "level": p.level, "money": p.money, "life": p.life, "streak": p.streak,
+        "earned": p.total_money_earned, "exp": p.experience, "time": g.state.time, "rolls": counts.0, "xp_buys": counts.1,
+        "bench_gold": crate::policy::tactics::capture_side(g, seat).units.iter().filter(|u| u.y <= 0.0)
+            .filter_map(|u| Pkm::parse(&u.name)).map(crate::worker::resources::unit_value).sum::<f64>()})
 }

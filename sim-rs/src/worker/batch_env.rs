@@ -2805,7 +2805,7 @@ pub fn clustered_ci(games: &[HoldoutGame], keep: impl Fn(&HoldoutGame) -> bool, 
     (stats[draws * 25 / 1000], stats[draws * 975 / 1000])
 }
 
-fn read_board_rows(path: &std::path::Path) -> Result<Vec<serde_json::Value>, String> {
+pub fn read_board_rows(path: &std::path::Path) -> Result<Vec<serde_json::Value>, String> {
     let raw = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
     serde_json::from_slice(&raw).map_err(|e| e.to_string())
 }
@@ -2820,7 +2820,7 @@ pub fn load_training_boards(path: &std::path::Path, max_place: u64) -> Result<Ve
     sides_from_rows(crate::worker::holdout_guard::strip_holdout(read_board_rows(path)?), path, max_place)
 }
 
-fn sides_from_rows(rows: Vec<serde_json::Value>, path: &std::path::Path, max_place: u64) -> Result<Vec<crate::models::player::Side>, String> {
+pub(crate) fn sides_from_rows(rows: Vec<serde_json::Value>, path: &std::path::Path, max_place: u64) -> Result<Vec<crate::models::player::Side>, String> {
     let mut boards = Vec::new();
     for (i, row) in rows.iter().enumerate() {
         if max_place > 0 {
@@ -3249,13 +3249,22 @@ pub fn eval_holdout_boards(
                         slot.g.state.players[seat].route = crate::policy::route::route_enabled();
                         let calib = std::env::var("PAC_GHOST_CALIB").is_ok();
                         let mut calib_rows: Vec<serde_json::Value> = Vec::new();
+                        let mut calib_counts = (0u32, 0u32);
+                        let mut matched_sides: Vec<(i32, crate::models::player::Side)> = Vec::new();
+                        let matched_k: usize = std::env::var("PAC_MATCHED_K").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
                         let mut last_stage = [out.stage; 8];
                         let mut move_budget = [0i32; 8];
                         while out.done == 0 {
                             let s = if has_opp_net { (out.seat as usize).min(7) } else { seat };
                             if out.stage != last_stage[s] {
                                 if calib && s == seat {
-                                    calib_rows.push(crate::worker::ghost::calib_row(&slot.g, seat, last_stage[s], seed, 6));
+                                    calib_rows.push(crate::worker::ghost::calib_row(&slot.g, seat, last_stage[s], seed, 6, calib_counts));
+                                    calib_counts = (0, 0);
+                                }
+                                if matched_k > 0 && s == seat {
+                                    let mut side = capture_side(&slot.g, seat);
+                                    side.units.retain(|u| u.y > 0.0);
+                                    matched_sides.push((last_stage[s], side));
                                 }
                                 move_budget[s] = 0;
                                 last_stage[s] = out.stage;
@@ -3408,6 +3417,13 @@ pub fn eval_holdout_boards(
                                 let a = if t >= 0 && (t as usize) < n_act { t as usize } else { 0 };
                                 (a, out.teacher_steer)
                             };
+                            if calib && s == seat {
+                                match out.action_kind[act] {
+                                    1 => calib_counts.0 += 1,
+                                    2 => calib_counts.1 += 1,
+                                    _ => {}
+                                }
+                            }
                             if max_moves_per_stage > 0 && out.action_kind[act] == 5 {
                                 move_budget[s] += 1;
                             }
@@ -3423,6 +3439,12 @@ pub fn eval_holdout_boards(
                             crate::worker::decision_search::report(fd, score, place, wr);
                         }
                         let mut game = HoldoutGame { seed, seat, place, stage: out.stage, wins: 0.0, dmg: 0.0, bouts: 0 };
+                        if matched_k > 0 {
+                            let mut final_side = capture_side(&slot.g, seat);
+                            final_side.units.retain(|u| u.y > 0.0);
+                            matched_sides.push((out.stage, final_side));
+                            crate::worker::resources::matched_eval(seed, g_idx, place, &matched_sides, matched_k);
+                        }
                         if calib {
                             if let Ok(path) = std::env::var("PAC_GHOST_CALIB") {
                                 use std::io::Write;
