@@ -379,8 +379,11 @@ impl EnvSlot {
                             crate::policy::archetype_commit::shop_toward(&mut self.g, self.seat, a);
                         }
                         crate::policy::spend_down(&mut self.g, self.seat);
+                        let l9_acted = crate::policy::l9roll::apply(&mut self.g, self.seat);
                         crate::policy::mplan::apply(&mut self.g, self.seat, self.mplan);
-                        let should_deploy = if self.macro_fielding {
+                        let should_deploy = if l9_acted {
+                            true
+                        } else if self.macro_fielding {
                             let s = self.seat.min(7);
                             let cur_stage = self.g.state.stage_level as i32;
                             if self.user_fielded_stage[s] != cur_stage {
@@ -415,6 +418,7 @@ impl EnvSlot {
                             crate::policy::archetype_commit::field_toward(&mut self.g, self.seat, a, &pol_copy);
                         }
                         crate::policy::route::field(&mut self.g, self.seat, &pol_copy);
+                        crate::policy::l9roll::field(&mut self.g, self.seat);
                         crate::policy::assemble_meta_items(&mut self.g, self.seat, &pol_copy);
                     }
                     let stage = self.g.state.stage_level;
@@ -617,6 +621,9 @@ impl EnvSlot {
                 Action::Choice { id, index } => picks.iter().all(|(pid, best)| pid.as_str() != id.as_ref() || best == index),
                 _ => true,
             });
+        }
+        if self.g.state.phase == GamePhaseState::PICK && crate::policy::l9roll::saving(&self.g, self.seat) {
+            actions.retain(|a| !matches!(a, Action::Reroll | Action::Xp));
         }
         if crate::policy::item_planner_enabled() && self.macro_only && !self.neural_lineup && self.g.state.phase == GamePhaseState::PICK {
             actions.retain(|a| match a {
