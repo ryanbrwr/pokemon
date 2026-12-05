@@ -1496,6 +1496,31 @@ pub(crate) fn f32_to_f16_bits(v: f32) -> u16 {
     }
 }
 
+#[inline]
+fn f16_bits_to_f32(h: u16) -> f32 {
+    let sign = ((h as u32) & 0x8000) << 16;
+    let exp = ((h >> 10) & 0x1f) as u32;
+    let mant = (h & 0x03ff) as u32;
+    let bits = if exp == 0 {
+        if mant == 0 {
+            sign
+        } else {
+            let mut e = 127 - 15 + 1;
+            let mut m = mant;
+            while m & 0x0400 == 0 {
+                m <<= 1;
+                e -= 1;
+            }
+            sign | (e << 23) | ((m & 0x03ff) << 13)
+        }
+    } else if exp == 31 {
+        sign | 0x7f80_0000 | (mant << 13)
+    } else {
+        sign | ((exp + 127 - 15) << 23) | (mant << 13)
+    };
+    f32::from_bits(bits)
+}
+
 fn write_npy_bytes(
     path: &std::path::Path,
     descr: &str,
@@ -2167,7 +2192,22 @@ struct RlShard {
     placement_sum: u64,
     bq_sum: f64,
     bq_n: usize,
+    stage: Vec<i8>,
+    priv_flat: Vec<u16>,
+    ep_bq: Vec<f32>,
+    pending_bq: f32,
 }
+
+/// Future stages whose opening shop and held items feed the privileged critic (`PAC_PRIV_STAGES`, 0 = off).
+pub fn priv_stages() -> usize {
+    std::env::var("PAC_PRIV_STAGES").ok().and_then(|v| v.parse().ok()).unwrap_or(0)
+}
+
+const PRIV_STATIC: usize = 61;
+const PRIV_ITEMS_AT: usize = 18 + 18 + 10;
+const PRIV_ITEMS: usize = 22;
+/// Per future stage: shop static-descriptor mean and max, held items, present flag.
+pub const PRIV_PER_STAGE: usize = 2 * PRIV_STATIC + PRIV_ITEMS + 1;
 
 impl RlShard {
     fn append_step(
@@ -2210,6 +2250,7 @@ impl RlShard {
         self.move_capped.push(u8::from(move_capped));
         let ck = if (act as usize) < n_act { out.action_kind[act as usize] as i8 } else { 0 };
         self.chosen_kind.push(ck);
+        self.stage.push(out.stage.clamp(0, 127) as i8);
         if !hidden_in.is_empty() {
             self.hidden_dim = hidden_in.len();
             for &v in hidden_in {
@@ -2267,8 +2308,74 @@ impl RlShard {
         }
         self.placement.resize(n, place.clamp(1, 8) as i8);
         self.episode_id.resize(n, ep_id);
+        self.ep_bq.resize(n, self.pending_bq);
+        let k = priv_stages();
+        if k > 0 {
+            self.build_privileged(k);
+        }
         self.episodes = 1;
         self.placement_sum = place.clamp(1, 8) as u64;
+    }
+
+    /// Hindsight features for each step: the opening shop and held items of the next `k` stages
+    /// this seat reaches. Only a critic may read them; the actor never sees them.
+    fn build_privileged(&mut self, k: usize) {
+        let n = self.entity_count.len();
+        let mut ent_off = Vec::with_capacity(n + 1);
+        ent_off.push(0usize);
+        for &c in &self.entity_count {
+            ent_off.push(ent_off.last().unwrap() + c as usize);
+        }
+        let mut openers: Vec<(i8, usize)> = Vec::new();
+        for t in 0..n {
+            if openers.last().map_or(true, |&(s, _)| s != self.stage[t]) {
+                openers.push((self.stage[t], t));
+            }
+        }
+        let mut per_opener = vec![0.0f32; openers.len() * PRIV_PER_STAGE];
+        for (j, &(_, t)) in openers.iter().enumerate() {
+            let row = &mut per_opener[j * PRIV_PER_STAGE..(j + 1) * PRIV_PER_STAGE];
+            let mut cnt = 0usize;
+            for e in ent_off[t]..ent_off[t + 1] {
+                if self.entity_group_flat[e] != 2 {
+                    continue;
+                }
+                cnt += 1;
+                for d in 0..PRIV_STATIC {
+                    let v = f16_bits_to_f32(self.entities_flat[e * ENTITY_DIM + d]);
+                    row[d] += v;
+                    if cnt == 1 || v > row[PRIV_STATIC + d] {
+                        row[PRIV_STATIC + d] = v;
+                    }
+                }
+            }
+            if cnt > 0 {
+                for d in 0..PRIV_STATIC {
+                    row[d] /= cnt as f32;
+                }
+            }
+            let g = &self.global_obs[t * GLOBAL_DIM..(t + 1) * GLOBAL_DIM];
+            row[2 * PRIV_STATIC..2 * PRIV_STATIC + PRIV_ITEMS]
+                .copy_from_slice(&g[PRIV_ITEMS_AT..PRIV_ITEMS_AT + PRIV_ITEMS]);
+            row[PRIV_PER_STAGE - 1] = 1.0;
+        }
+        let dim = k * PRIV_PER_STAGE;
+        self.priv_flat.clear();
+        self.priv_flat.reserve(n * dim);
+        let mut j = 0usize;
+        for t in 0..n {
+            while j + 1 < openers.len() && openers[j + 1].1 <= t {
+                j += 1;
+            }
+            for f in 1..=k {
+                if j + f < openers.len() {
+                    let row = &per_opener[(j + f) * PRIV_PER_STAGE..(j + f + 1) * PRIV_PER_STAGE];
+                    self.priv_flat.extend(row.iter().map(|&v| f32_to_f16_bits(v)));
+                } else {
+                    self.priv_flat.extend(std::iter::repeat(0u16).take(PRIV_PER_STAGE));
+                }
+            }
+        }
     }
 
     fn merge_from(&mut self, other: &RlShard, ep_id_offset: i32) {
@@ -2303,6 +2410,9 @@ impl RlShard {
         self.placement_sum += other.placement_sum;
         self.bq_sum += other.bq_sum;
         self.bq_n += other.bq_n;
+        self.stage.extend_from_slice(&other.stage);
+        self.priv_flat.extend_from_slice(&other.priv_flat);
+        self.ep_bq.extend_from_slice(&other.ep_bq);
     }
 }
 
@@ -2497,6 +2607,7 @@ pub fn rollout_entity_net(
                                             };
                                         }
                                         let bq_wr = wins / n_b as f64;
+                                        sb.pending_bq = bq_wr as f32;
                                         shard.bq_sum += bq_wr;
                                         shard.bq_n += 1;
                                         elite_bonus += board_quality_bonus * (2.0 * bq_wr as f32 - 1.0);
@@ -2592,6 +2703,15 @@ fn write_rl_shard_npy(
         total_bytes += std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
     }
 
+    let k = priv_stages();
+    if k > 0 && merged.priv_flat.len() == n * k * PRIV_PER_STAGE {
+        write_npy_bytes(&out_dir.join("priv.npy"), "<f2", &[n, k * PRIV_PER_STAGE], as_le_bytes(&merged.priv_flat))?;
+        write_npy_bytes(&out_dir.join("stage.npy"), "|i1", &[n], as_le_bytes(&merged.stage))?;
+        write_npy_bytes(&out_dir.join("ep_bq.npy"), "<f4", &[n], as_le_bytes(&merged.ep_bq))?;
+        for f in ["priv.npy", "stage.npy", "ep_bq.npy"] {
+            total_bytes += std::fs::metadata(out_dir.join(f)).map(|m| m.len()).unwrap_or(0);
+        }
+    }
     if merged.bq_n > 0 {
         std::fs::write(out_dir.join("bq.txt"), format!("{} {}", merged.bq_sum, merged.bq_n))
             .map_err(|e| format!("write bq.txt: {e}"))?;
