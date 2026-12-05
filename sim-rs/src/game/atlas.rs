@@ -41,6 +41,16 @@ fn legendary_index(node_id: &str) -> usize {
     node_id.chars().last().and_then(|c| c.to_digit(10)).map(|d| d as usize).unwrap_or(0).wrapping_sub(1)
 }
 
+// port of game-room.ts onMessage(Transfer.ATLAS_NODE) (= TrainingRoom.unlockAtlasNode)
+pub fn unlock_atlas_node(g: &mut Game, player_id: &str, node_id: &str) {
+    if g.state.game_finished || g.state.stage_level < STAGE_ATLAS_UNLOCKED {
+        return;
+    }
+    if let Some(seat) = g.seat_of(player_id) {
+        unlock_node(g, seat, node_id);
+    }
+}
+
 // port of atlas-manager.ts:unlockNode(nodeId, player, room)
 pub fn unlock_node(g: &mut Game, player: Seat, node_id: &str) {
     if can_unlock_node(g, player, node_id) {
