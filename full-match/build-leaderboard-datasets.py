@@ -58,7 +58,7 @@ def sim_names():
 
 
 def strip(row):
-    return {k: row[k] for k in ("recordId", "elo", "place", "timeUtc", "units", "gameMode", "account") if k in row}
+    return {k: row[k] for k in ("recordId", "elo", "place", "timeUtc", "units", "unholdableItems", "gameMode", "account") if k in row}
 
 
 def main():
@@ -67,11 +67,11 @@ def main():
     ap.add_argument("--out-dir", type=Path, required=True)
     ap.add_argument("--cutoff", default=None, help="ISO time; default: newest fixture board time")
     ap.add_argument("--holdout", type=int, default=1000)
-    ap.add_argument("--holdout-mode", default="RANKED")
     ap.add_argument("--holdout-min-elo", type=int, default=1200)
     ap.add_argument("--name", default=None)
     ap.add_argument("--fixed-holdout", type=Path, default=None, help="keep this existing holdout file instead of picking a new one")
     ap.add_argument("--version", default="v6.11.2", help="only boards of this game version (sim-compatible)")
+    ap.add_argument("--mode", default="RANKED", help="only boards of this game mode, for holdout and training alike")
     args = ap.parse_args()
 
     pkm, items = sim_names()
@@ -90,7 +90,7 @@ def main():
                 continue
             seen.add(r["recordId"])
             r.setdefault("gameMode", "RANKED")
-            if r.get("version", "v6.11.2") != args.version:
+            if r.get("version", "v6.11.2") != args.version or r["gameMode"] != args.mode:
                 continue
             rows.append(r)
     ok = lambda r: 5 <= len(r["units"]) <= 10 and all(u["name"] in pkm and all(i in items for i in u["items"]) for u in r["units"])
@@ -100,7 +100,7 @@ def main():
         holdout = json.loads(args.fixed_holdout.read_text())
         cand = []
     else:
-        cand = [r for r in compatible if r["timeUtc"] > cutoff and r["gameMode"] == args.holdout_mode and r["elo"] >= args.holdout_min_elo and key(r) not in fixture_keys]
+        cand = [r for r in compatible if r["timeUtc"] > cutoff and r["elo"] >= args.holdout_min_elo and key(r) not in fixture_keys]
         holdout = []
     cand.sort(key=lambda r: r["timeUtc"], reverse=True)
     hkeys = {key(r) for r in holdout}

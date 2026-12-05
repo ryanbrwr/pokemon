@@ -8,7 +8,7 @@
 #   raw/                    cached API pages (leaderboards per day, player search per ISO week, history per run)
 #   auth/session.json       optional Firebase session read from a logged-in browser (mode 0600, never committed);
 #                           without it the run uses only the public leaderboards
-#   scraped-latest.json     merged boards so far (all modes, `version` v6.11.2 or v7); each run writes
+#   scraped-latest.json     merged RANKED boards so far (`version` v6.11.2 or v7); each run writes
 #                           scraped-YYYYMMDD.json and repoints this link
 #
 # Public mode (no login): set PAC_ACCOUNTS to a JSON list of [{"id": uid}] to crawl alongside the public leaderboards;
@@ -38,7 +38,7 @@ elif [[ -f $data/auth/session.json ]]; then
 fi
 prev=()
 [[ -e $data/scraped-latest.json ]] && prev=(--incremental "$data/scraped-latest.json")
-python3 full-match/scrape-game-history.py --cache "$data/raw" --output "$data/scraped-$day.json" --game-mode ALL \
+python3 full-match/scrape-game-history.py --cache "$data/raw" --output "$data/scraped-$day.json" --game-mode "${PAC_GAME_MODE:-RANKED}" \
   --days 3650 --pages 2000 --rate "${PAC_RATE:-4}" --workers 4 "${accounts[@]}" "${prev[@]}"
 ln -sfn "scraped-$day.json" "$data/scraped-latest.json"
 python3 - "$data/scraped-latest.json" <<'EOF'
