@@ -25,13 +25,14 @@ impl AbilityStrategy for SwallowStrategy {
         // Store power and boosts its DEF and SPE_DEF by 1 up to 3 times.
         // If below 25% HP, swallow instead, restoring [20,SP]% of max HP per stack.
         // If over 3 stacks, spit up, dealing SPECIAL to the 3 cells in front
-        let ult = sim[pokemon].count.ult;
+        sim[pokemon].count.swallow_count += 1.0;
+        let ult = sim[pokemon].count.swallow_count;
         if sim[pokemon].hp < sim[pokemon].max_hp * 0.25 && ult > 0.0 {
             let arr = [0.0, 20.0, 40.0, 60.0];
             let v = if ult >= 0.0 && (ult as usize) < arr.len() && ult.fract() == 0.0 { arr[ult as usize] } else { 60.0 };
             let heal = (v * sim[pokemon].max_hp) / 100.0;
             pokemon.handle_heal(sim, heal, pokemon, 1.0, crit);
-            sim[pokemon].count.ult = 0.0;
+            sim[pokemon].count.swallow_count = 0.0;
         } else if ult >= 3.0 {
             let Some(target) = target else { return };
             let damage = by_stars(&[40.0, 80.0, 150.0, 300.0], sim[pokemon].stars, 300.0);
@@ -43,7 +44,7 @@ impl AbilityStrategy for SwallowStrategy {
                     }
                 }
             }
-            sim[pokemon].count.ult = 0.0;
+            sim[pokemon].count.swallow_count = 0.0;
         } else {
             pokemon.add_defense(sim, 3.0, pokemon, 0.0, false, false);
             pokemon.add_special_defense(sim, 3.0, pokemon, 0.0, false, false);

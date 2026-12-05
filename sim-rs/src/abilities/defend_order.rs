@@ -33,7 +33,7 @@ impl AbilityStrategy for DefendOrderStrategy {
             let team = sim[pokemon].team;
             sim.add_pokemon(combee, c.x, c.y, team, true, false);
         }
-        let shield = by_stars(&[10.0, 20.0, 30.0, 50.0], sim[pokemon].stars, 50.0);
+        let shield = by_stars(&[10.0, 20.0, 30.0, 60.0], sim[pokemon].stars, 60.0);
         let mut nb_combee_allies = 0.0;
         board_for_each(sim, |sim, _x, _y, p| {
             if let Some(p) = p {

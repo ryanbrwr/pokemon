@@ -14,7 +14,7 @@ impl AbilityStrategy for MetalBurstStrategy {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
         let base = by_stars(&[10.0, 20.0, 30.0, 50.0], sim[pokemon].stars, 50.0);
-        let damage = js::floor(base + 3.0 * sim[pokemon].count.fighting_block_count);
+        let damage = js::floor(base + (base / 10.0) * sim[pokemon].count.fighting_block_count);
         target.handle_special_damage(sim, damage, AttackType::TRUE, Some(pokemon), crit, true);
     }
 }

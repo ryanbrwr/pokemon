@@ -13,7 +13,7 @@ impl AbilityStrategy for HighJumpKickStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        let damage = by_stars(&[15.0, 30.0, 60.0, 120.0], sim[pokemon].stars, 120.0);
+        let damage = by_stars(&[15.0, 30.0, 60.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
         let pp_stolen = at_most(40.0, sim[target].pp);
         if !sim[target].items.has(Item::TWIST_BAND) {
             pokemon.add_pp(sim, pp_stolen, pokemon, 0.0, false);

@@ -21,6 +21,24 @@ pub fn add_experience(g: &mut Game, player: Seat, value: f64) -> f64 {
     gained
 }
 
+// port of player.ts:pickZMove(crystal)
+pub fn pick_z_move(g: &mut Game, player: Seat, crystal: Item) {
+    let Some(z_move) = z_moves_by_crystal(crystal) else { return };
+    let holder = g.world.players[player].board.keys().into_iter().find(|pid| {
+        g.world[*pid].items.has(Item::Z_RING) && !Z_MOVES.contains(&g.world[*pid].skill)
+    });
+    if let Some(pid) = holder {
+        if g.world[pid].tm != Ability::DEFAULT {
+            if let Some(tm) = tm_per_ability(g.world[pid].tm) {
+                g.world.players[player].items.push(tm);
+            }
+            g.world[pid].tm = Ability::DEFAULT;
+        }
+        g.world[pid].skill = z_move;
+        g.world[pid].max_pp = crate::game::data::game_data().config["ZMOVE_MAX_PP"].as_f64().unwrap_or(160.0);
+    }
+}
+
 // port of player.ts:addMoney — core port + nothing game-only
 pub fn add_money(g: &mut Game, player: Seat, value: f64, count_total_earned: bool) {
     let p = &mut g.world.players[player];
@@ -104,7 +122,7 @@ fn update_with_choices(g: &mut Game, player: Seat, update: fn(&mut crate::core::
             choices.push(crate::game::state::PlayerChoice {
                 id: id.clone(), kind: PlayerChoiceType::WAND,
                 items: p.fairy_wands_options.get(p.fairy_wands.len() + i).cloned().unwrap_or_default(),
-                pokemons: vec![], costs: vec![],
+                pokemons: vec![], costs: vec![], on_choice: None,
             });
         }
     }
@@ -224,7 +242,7 @@ pub fn update_regional_pool_from(g: &mut Game, player: Seat, map_changed: bool, 
             });
             if has_foreign_cloak {
                 crate::game::evolution::manager::evolve(g, burmys[0], player, crate::game::evolution::manager::EvolveArgs {
-                    evolution_override: Some(Pkm::MOTHIM), ..Default::default()
+                    evolution_override: Some(Pkm::MOTHIM), ..crate::game::evolution::manager::EvolveArgs::of(crate::game::evolution::manager::EvolutionType::ONE_TIME_EFFECT)
                 });
             }
         }
@@ -406,7 +424,7 @@ pub fn init_flower_pots(g: &mut Game, player: Seat) {
 }
 
 // port of player.ts:Set.add (preserve insertion order).
-pub(super) fn insert_string(set: &mut Vec<String>, value: &str) {
+pub(crate) fn insert_string(set: &mut Vec<String>, value: &str) {
     if !set.iter().any(|v| v == value) { set.push(value.to_owned()); }
 }
 

@@ -21,7 +21,7 @@ impl AbilityStrategy for HyperBeamStrategy {
         sim[pokemon].cooldown = 1000.0;
         sim[pokemon].commands.push(SimulationCommand::delayed(
             move |sim| {
-                let damage = by_stars(&[65.0, 130.0, 250.0, 500.0], sim[pokemon].stars, 500.0);
+                let damage = by_stars(&[65.0, 130.0, 250.0, 500.0, 1000.0], sim[pokemon].stars, 1000.0);
                 board::effect_in_line(sim, pokemon, target, |sim, cell| {
                     if let Some(v) = cell.value {
                         if sim[v].team != sim[pokemon].team {

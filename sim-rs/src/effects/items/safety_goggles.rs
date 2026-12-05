@@ -13,12 +13,12 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
     vec![
         EffectDecl::Instance(sim.singleton("item:SAFETY_GOGGLES/0", || {
             OnItemGainedEffect::new(None, |sim, pokemon, _item| {
-                status::trigger_rune_protect(sim, pokemon, 60000.0, Some(pokemon));
+                status::trigger_safeguard(sim, pokemon, 60000.0, Some(pokemon));
             })
         })),
         EffectDecl::Instance(sim.singleton("item:SAFETY_GOGGLES/1", || {
             OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
-                sim[pokemon].status.rune_protect_cooldown = 0.0;
+                sim[pokemon].status.safeguard_cooldown = 0.0;
             })
         })),
     ]

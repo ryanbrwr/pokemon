@@ -50,17 +50,17 @@ impl AbilityStrategy for FeatherDanceStrategy {
                             match feather {
                                 Feather::Health => {
                                     if sign == 1.0 {
-                                        ft.handle_heal(sim, sign * 20.0, ft, 1.0, crit);
+                                        ft.handle_heal(sim, sign * 20.0, pokemon, 1.0, crit);
                                     } else {
                                         ft.handle_special_damage(sim, 20.0, AttackType::SPECIAL, Some(pokemon), crit, true);
                                     }
                                 }
-                                Feather::Muscle => ft.add_attack(sim, sign * 4.0, ft, 1.0, crit, false),
-                                Feather::Resist => ft.add_defense(sim, sign * 4.0, ft, 1.0, crit, false),
-                                Feather::Genius => ft.add_ability_power(sim, sign * 10.0, ft, 1.0, crit, false),
-                                Feather::Clever => ft.add_special_defense(sim, sign * 4.0, ft, 1.0, crit, false),
-                                Feather::Swift => ft.add_speed(sim, sign * 10.0, ft, 1.0, crit, false),
-                                Feather::Pretty => ft.add_luck(sim, sign * 10.0, ft, 1.0, crit, false),
+                                Feather::Muscle => ft.add_attack(sim, sign * 4.0, pokemon, 1.0, crit, false),
+                                Feather::Resist => ft.add_defense(sim, sign * 4.0, pokemon, 1.0, crit, false),
+                                Feather::Genius => ft.add_ability_power(sim, sign * 10.0, pokemon, 1.0, crit, false),
+                                Feather::Clever => ft.add_special_defense(sim, sign * 4.0, pokemon, 1.0, crit, false),
+                                Feather::Swift => ft.add_speed(sim, sign * 10.0, pokemon, 1.0, crit, false),
+                                Feather::Pretty => ft.add_luck(sim, sign * 10.0, pokemon, 1.0, crit, false),
                             }
                         },
                         1000.0,

@@ -30,7 +30,7 @@ impl AbilityStrategy for DrumBeatingStrategy {
                     if m == 0.0 {
                         // give speed to the entire team
                         if sim[entity].team == sim[pokemon].team {
-                            entity.add_speed(sim, v, pokemon, 1.0, crit, false);
+                            entity.add_speed(sim, v, pokemon, 0.0, false, false);
                         }
                     } else if m == 1.0 {
                         // give shield to the entire team

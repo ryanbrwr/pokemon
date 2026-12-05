@@ -23,7 +23,7 @@ impl AbilityStrategy for DoubleIronBashStrategy {
         let damage = js::round(sim[pokemon].atk * damage_multiplier);
         target.handle_special_damage(sim, damage, AttackType::PHYSICAL, Some(pokemon), crit, true);
         target.handle_special_damage(sim, damage, AttackType::PHYSICAL, Some(pokemon), crit, true);
-        status::trigger_flinch_on(sim, target, pokemon, 3000.0, None);
+        status::trigger_flinch(sim, target, 3000.0, Some(pokemon));
     }
 }
 

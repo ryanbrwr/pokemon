@@ -52,8 +52,7 @@ impl AbilityStrategy for GlaiveRushStrategy {
             }
         }
         for enemy in enemies_hit {
-            // upstream: enemy.status.triggerArmorReduction(6000, pokemon)
-            crate::models::status::trigger_armor_reduction_on(sim, enemy, pokemon, 6000.0);
+            status::trigger_armor_reduction(sim, enemy, 6000.0);
             enemy.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
         }
     }

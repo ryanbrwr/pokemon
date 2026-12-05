@@ -28,7 +28,7 @@ impl AbilityStrategy for FlyingPressStrategy {
             let cmd = SimulationCommand::delayed(
                 move |sim: &mut Simulation| {
                     if sim[dt].hp > 0.0 {
-                        let damage_multiplier = by_stars(&[0.5, 0.5, 0.5, 1.0], sim[pokemon].stars, 1.0);
+                        let damage_multiplier = by_stars(&[0.5, 0.5, 0.5, 0.7, 1.0], sim[pokemon].stars, 1.0);
                         let damage = damage_multiplier * sim[pokemon].max_hp;
                         dt.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
                     }

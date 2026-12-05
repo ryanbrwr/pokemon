@@ -19,10 +19,20 @@ impl AbilityStrategy for TrickOrTreatStrategy {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
         if sim[target].items.size() > 0 {
-            let item = sim[target].items.values()[0];
-            target.remove_item(sim, item, false);
-            pokemon.add_item(sim, item, false);
-        } else if Some(sim[pokemon].index) == pkm_index(sim[pokemon].name) {
+            let items: Vec<Item> = sim[target].items.values().into_iter().filter(|i| !ABSORBED_ITEMS.contains(i)).collect();
+            match sim.pick_random_in(&items) {
+                Some(item) => {
+                    let removed = target.remove_item(sim, item, false);
+                    if removed {
+                        pokemon.add_item(sim, item, false);
+                    }
+                }
+                None => sim.unsupported("ability:TRICK_OR_TREAT:removeItem(undefined)"),
+            }
+        } else if Some(sim[target].index) != pkm_index(Pkm::MAGIKARP)
+            && sim[target].passive != Passive::DESTRUCTION
+            && sim[target].passive != Passive::COCOON_OF_DESTRUCTION
+        {
             let original_ability = sim[target].skill;
             let original_attack = sim[target].atk;
             let original_defense = sim[target].def;

@@ -4,9 +4,9 @@
 use crate::core::board::{self, Cell};
 use crate::core::pokemon_entity::{Eid, StateKind, Team};
 use crate::core::simulation::Simulation;
-use crate::data::synergy_tiers;
 use crate::effects::{self, HookKind};
 use crate::enums::*;
+use crate::data::{effect_cfg, status_cfg, synergy_cfg, weather_cfg};
 use crate::js::{self, at_least, at_most};
 use crate::models::status;
 use crate::utils::distance::{distance_c, distance_m};
@@ -38,9 +38,12 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
     let mut attack_type = if sim[pokemon].effects.has(EffectEnum::SPECIAL_ATTACKS) { AttackType::SPECIAL } else { AttackType::PHYSICAL };
 
     let mut crit_chance = sim[pokemon].crit_chance / 100.0;
-    if pokemon.player_has_item(sim, Item::LONG_WAND) && sim[pokemon].types.has(Synergy::FAIRY) && sim[pokemon].range > 1.0 {
+    if pokemon.player_has_item(sim, Item::LONG_WAND) && pokemon.has_synergy(sim, Synergy::FAIRY) && sim[pokemon].range > 1.0 {
         let distance = distance_m(sim[pokemon].position_x, sim[pokemon].position_y, sim[target].position_x, sim[target].position_y);
         crit_chance += 0.01 * distance as f64;
+    }
+    if sim[target].effects.has(EffectEnum::IMMUNITY_CRIT_ATTACKS) {
+        crit_chance = 0.0;
     }
     let crit = sim.chance(crit_chance, Some(pokemon));
     let mut crit_reduction_factor = 1.0;
@@ -51,11 +54,11 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
         if has_crit_negation {
             crit_reduction_factor = 0.0;
         } else if sim[target].effects.has(EffectEnum::BATTLE_ARMOR) {
-            crit_reduction_factor -= 0.3;
+            crit_reduction_factor -= effect_cfg("BATTLE_ARMOR", "critDamageReductionPercent") / 100.0;
         } else if sim[target].effects.has(EffectEnum::MOUTAIN_RESISTANCE) {
-            crit_reduction_factor -= 0.5;
+            crit_reduction_factor -= effect_cfg("MOUTAIN_RESISTANCE", "critDamageReductionPercent") / 100.0;
         } else if sim[target].effects.has(EffectEnum::DIAMOND_STORM) {
-            crit_reduction_factor -= 0.7;
+            crit_reduction_factor -= effect_cfg("DIAMOND_STORM", "critDamageReductionPercent") / 100.0;
         }
         crit_reduction_factor -= 0.1 * nb_black_augurite;
         crit_reduction_factor = at_least(0.0, crit_reduction_factor);
@@ -75,7 +78,7 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
     let mut has_attack_killed = false;
     let mut dodge_chance = sim[target].dodge;
     if sim[pokemon].status.blinded {
-        dodge_chance += 0.5;
+        dodge_chance += status_cfg("BLINDED", "accuracyReductionPercent") / 100.0;
     }
 
     if sim.chance_cap(dodge_chance, Some(target), 0.9)
@@ -96,7 +99,7 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
         damage = 0.0;
     }
 
-    if is_attack_successful && sim[pokemon].types.has(Synergy::FAIRY) {
+    if is_attack_successful && pokemon.has_synergy(sim, Synergy::FAIRY) {
         let r = effects::synergies::apply_wand_effects(sim, pokemon, target, crit);
         total_taken_damage += r.taken_damage;
         if r.death {
@@ -107,7 +110,7 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
     let stars = sim[pokemon].stars;
     let ap = sim[pokemon].ap;
     if sim[pokemon].effects.has(EffectEnum::CHARGE) {
-        let tier_factor = js::by_stars(&[1.0, 1.0, 1.0, 2.0], stars, 2.0);
+        let tier_factor = js::by_stars(&[1.0, 1.0, 1.0, 2.0, 3.0], stars, 3.0);
         let charge_damage = damage * tier_factor * sim[pokemon].count.ult * (1.0 + ap / 100.0);
         special_damage += js::ceil(charge_damage);
     }
@@ -116,16 +119,17 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
     }
 
     let mut true_damage_part = 0.0;
+    let mut additional_true_damage = 0.0;
     {
         let e = &sim[pokemon].effects;
         if e.has(EffectEnum::STEEL_SURGE) {
-            true_damage_part += 0.33;
+            true_damage_part += effect_cfg("STEEL_SURGE", "trueDamagePercent") / 100.0;
         } else if e.has(EffectEnum::STEEL_SPIKE) {
-            true_damage_part += 0.66;
+            true_damage_part += effect_cfg("STEEL_SPIKE", "trueDamagePercent") / 100.0;
         } else if e.has(EffectEnum::CORKSCREW_CRASH) {
-            true_damage_part += 1.0;
+            true_damage_part += effect_cfg("CORKSCREW_CRASH", "trueDamagePercent") / 100.0;
         } else if e.has(EffectEnum::MAX_MELTDOWN) {
-            true_damage_part += 1.25;
+            true_damage_part += effect_cfg("MAX_MELTDOWN", "trueDamagePercent") / 100.0;
         }
     }
     if sim[pokemon].items.has(Item::RED_ORB) {
@@ -135,24 +139,21 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
         true_damage_part += 0.1;
     }
     if sim[pokemon].effects.has(EffectEnum::LOCK_ON) {
-        true_damage_part += js::by_stars(&[2.0, 2.0, 2.0, 5.0], stars, 5.0) * (1.0 + ap / 100.0);
+        additional_true_damage += sim[pokemon].atk * js::by_stars(&[2.0, 2.0, 2.0, 5.0], stars, 5.0) * (1.0 + ap / 100.0);
         sim[pokemon].effects.delete(EffectEnum::LOCK_ON);
+    }
+    if sim[pokemon].effects.has(EffectEnum::RAINBOW_BEAN_STEEL) {
+        true_damage_part += 0.1;
     }
 
     let crit_power = sim[pokemon].crit_power;
-    if sim[pokemon].effects.has(EffectEnum::TELEPORT_NEXT_ATTACK) {
-        let ability_crit = sim[pokemon].effects.has(EffectEnum::ABILITY_CRIT) && crit;
-        // upstream indexes [15, 30, 60, 120][stars - 1] without a default
-        let base = js::by_stars(&[15.0, 30.0, 60.0, 120.0], stars, f64::NAN);
-        special_damage += js::ceil(base * (1.0 + ap / 100.0) * if ability_crit { 1.0 + (crit_power - 1.0) * crit_reduction_factor } else { 1.0 });
-        sim[pokemon].effects.delete(EffectEnum::TELEPORT_NEXT_ATTACK);
-    }
-
     if true_damage_part > 0.0 {
         // Apply true damage part
         true_damage = damage * true_damage_part * if crit { crit_power } else { 1.0 };
         damage = at_least(0.0, damage * (1.0 - true_damage_part));
     }
+    true_damage += additional_true_damage * if crit { crit_power } else { 1.0 };
+
     if crit {
         // apply crit reduction AFTER true damage has been applied
         damage *= 1.0 + (crit_power - 1.0) * crit_reduction_factor;
@@ -166,7 +167,8 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
         let stone_edge_mult = js::by_stars(&[1.0, 1.0, 2.0, 4.0], stars, 4.0);
         physical_damage += sim[pokemon].def * (stone_edge_mult + ap / 100.0);
     }
-    if sim[pokemon].items.has(Item::PUNCHING_GLOVE) {
+    // Punching Glove is ON_HIT, so it needs the attack to land
+    if is_attack_successful && sim[pokemon].items.has(Item::PUNCHING_GLOVE) {
         physical_damage += 0.08 * sim[target].max_hp;
     }
 
@@ -212,6 +214,7 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
             total_damage,
             total_taken_damage,
             crit,
+            is_attack_successful,
             is_triple_attack,
             has_attack_killed,
         },
@@ -222,7 +225,7 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
 }
 
 // port of pokemon-state.ts:handleHeal
-pub fn handle_heal(sim: &mut Simulation, pokemon: Eid, heal: f64, caster: Eid, ap_boost: f64, crit: bool) -> HealResult {
+pub fn handle_heal(sim: &mut Simulation, pokemon: Eid, heal: f64, origin: effects::HealOrigin, ap_boost: f64, crit: bool) -> HealResult {
     let mut heal = heal;
     if sim[pokemon].status.wound {
         if sim.weather == Weather::BLOODMOON && pokemon.player_has_item(sim, Item::BLOOD_STONE) {
@@ -234,23 +237,24 @@ pub fn handle_heal(sim: &mut Simulation, pokemon: Eid, heal: f64, caster: Eid, a
         return HealResult::default();
     }
     if sim[pokemon].hp > 0.0 && !sim[pokemon].status.protect {
-        if ap_boost > 0.0 {
-            heal *= 1.0 + (ap_boost * sim[caster].ap) / 100.0;
+        let caster = origin.caster();
+        if let (true, Some(c)) = (ap_boost > 0.0, caster) {
+            heal *= 1.0 + (ap_boost * sim[c].ap) / 100.0;
         }
-        if crit {
-            heal *= sim[caster].crit_power;
+        if let (true, Some(c)) = (crit, caster) {
+            heal *= sim[c].crit_power;
         }
         if sim[pokemon].effects.has(EffectEnum::BUFF_HEAL_RECEIVED) {
             heal *= 1.3;
         }
         if sim[pokemon].status.burn {
-            heal *= 0.5;
+            heal *= 1.0 - status_cfg("BURN", "reductionPercent") / 100.0;
         }
         if sim[pokemon].status.enraged {
-            heal *= 0.5;
+            heal *= 1.0 - status_cfg("RAGE", "reductionPercent") / 100.0;
         }
         if sim.weather == Weather::ZENITH {
-            heal *= 1.2;
+            heal *= 1.0 + weather_cfg("ZENITH", "healingBonusPercent") / 100.0;
         }
         heal = js::round(heal);
         let missing_hp = sim[pokemon].max_hp - sim[pokemon].hp;
@@ -258,11 +262,20 @@ pub fn handle_heal(sim: &mut Simulation, pokemon: Eid, heal: f64, caster: Eid, a
         let overheal = at_least(0.0, heal - missing_hp);
         sim[pokemon].hp += heal_received;
         if heal_received > 0.0 {
-            // broadcastToSpectators(POKEMON_HEAL) dropped (visual)
-            sim[caster].heal_done += heal_received;
+            // broadcastToSpectators(POKEMON_HEAL) dropped (visual); environmental dps meter dropped
+            if let Some(c) = caster {
+                sim[c].heal_done += heal_received;
+            }
         }
         if overheal > 0.0 && pokemon.has_synergy_effect(sim, Synergy::GRASS) {
-            pokemon.add_max_hp(sim, 0.4 * overheal, pokemon, 0.0, false, false);
+            let overheal_factor = synergy_cfg("GRASS", "overhealConversionPercent") / 100.0;
+            pokemon.add_max_hp(sim, overheal_factor * overheal, pokemon, 0.0, false, false);
+        }
+        if heal_received > 0.0 {
+            let args = effects::OnHealReceivedArgs { pokemon, heal_received, origin };
+            for effect in pokemon.get_effects(sim, HookKind::OnHealReceived) {
+                effect.on_heal_received(sim, &args);
+            }
         }
         return HealResult { heal_received, overheal };
     }
@@ -281,8 +294,9 @@ pub fn add_shield(sim: &mut Simulation, pokemon: Eid, shield: f64, caster: Eid, 
     if crit {
         shield *= sim[caster].crit_power;
     }
+    let shield_factor = 1.0 - status_cfg("RAGE", "reductionPercent") / 100.0;
     if sim[pokemon].status.enraged && shield > 0.0 {
-        shield *= 0.5;
+        shield *= shield_factor;
     }
     shield = js::round(shield);
     let p = &mut sim[pokemon];
@@ -293,6 +307,12 @@ pub fn add_shield(sim: &mut Simulation, pokemon: Eid, shield: f64, caster: Eid, 
         let args = effects::OnShieldDepletedArgs { pokemon, attacker: Some(caster), damage: -shield };
         for effect in pokemon.get_effects(sim, HookKind::OnShieldDepleted) {
             effect.on_shield_depleted(sim, &args);
+        }
+    }
+    if shield > 0.0 {
+        let args = effects::OnShieldGainedArgs { pokemon, shield_amount_gained: shield };
+        for effect in pokemon.get_effects(sim, HookKind::OnShieldGained) {
+            effect.on_shield_gained(sim, &args);
         }
     }
 }
@@ -320,6 +340,11 @@ pub fn handle_damage(
     }
     if let Some(a) = attacker {
         if sim[a].status.enraged {
+            damage *= status_cfg("RAGE", "damageMultiplier");
+        }
+    }
+    if let Some(a) = attacker {
+        if sim[a].effects.has(EffectEnum::DOUBLE_DAMAGE) {
             damage *= 2.0;
         }
     }
@@ -330,38 +355,40 @@ pub fn handle_damage(
     } else {
         if let Some(a) = attacker {
             let s = &sim[a].status;
-            if s.electric_field {
-                damage *= 1.2;
+            let (ef, pf, gf, ff) = (s.electric_field, s.psychic_field, s.grass_field, s.fairy_field);
+            if ef {
+                damage *= 1.0 + status_cfg("ELECTRIC_FIELD", "damageBonusPercent") / 100.0;
             }
-            if s.psychic_field {
-                damage *= 1.2;
+            if pf {
+                damage *= 1.0 + status_cfg("PSYCHIC_FIELD", "damageBonusPercent") / 100.0;
             }
-            if s.grass_field {
-                damage *= 1.2;
+            if gf {
+                damage *= 1.0 + status_cfg("GRASS_FIELD", "damageBonusPercent") / 100.0;
             }
-            if s.fairy_field {
-                damage *= 1.2;
+            if ff {
+                damage *= 1.0 + status_cfg("FAIRY_FIELD", "damageBonusPercent") / 100.0;
             }
             if sim[a].passive == Passive::HISUIAN_TYPHLOSION && (sim[pokemon].status.burn || sim[pokemon].status.silence) {
                 damage *= 1.2;
             }
         }
         if sim.weather == Weather::MISTY && attack_type == AttackType::SPECIAL {
-            damage *= 1.2;
+            damage *= 1.0 + weather_cfg("MISTY", "specialDamageBonusPercent") / 100.0;
         }
         if sim.weather == Weather::BLOODMOON && attack_type == AttackType::PHYSICAL {
-            damage *= 1.2;
+            damage *= 1.0 + weather_cfg("BLOODMOON", "physicalDamageBonusPercent") / 100.0;
         }
         if sim[pokemon].status.freeze {
             if let Some(a) = attacker {
                 if sim[a].effects.has(EffectEnum::SHEER_COLD) {
-                    damage *= 1.3;
+                    damage *= 1.0 + effect_cfg("SHEER_COLD", "frozenDamageBonusPercent") / 100.0;
                 }
             }
         }
 
-        let mut def = if sim[pokemon].status.armor_reduction { js::round(sim[pokemon].def / 2.0) } else { sim[pokemon].def };
-        let mut spe_def = if sim[pokemon].status.armor_reduction { js::round(sim[pokemon].spe_def / 2.0) } else { sim[pokemon].spe_def };
+        let armor_factor = 1.0 - status_cfg("ARMOR_BREAK", "effectivenessReductionPercent") / 100.0;
+        let mut def = if sim[pokemon].status.armor_reduction { js::round(sim[pokemon].def * armor_factor) } else { sim[pokemon].def };
+        let mut spe_def = if sim[pokemon].status.armor_reduction { js::round(sim[pokemon].spe_def * armor_factor) } else { sim[pokemon].spe_def };
         if sim[pokemon].effects.has(EffectEnum::WONDER_ROOM) {
             std::mem::swap(&mut def, &mut spe_def);
         }
@@ -370,7 +397,7 @@ pub fn handle_damage(
             if let Some(a) = attacker {
                 if !sim[a].items.has(Item::PROTECTIVE_PADS) && !is_retaliation {
                     let reflect_crit = sim[pokemon].effects.has(EffectEnum::ABILITY_CRIT) && sim.chance(sim[pokemon].crit_chance / 100.0, Some(pokemon));
-                    let reflect_factor = js::by_stars(&[0.5, 0.75, 1.0, 1.5], sim[pokemon].stars, 1.5);
+                    let reflect_factor = js::by_stars(&[0.5, 0.75, 1.0, 1.5, 2.0], sim[pokemon].stars, 2.0);
                     let reflect_damage =
                         js::round(reflect_factor * damage * (1.0 + sim[pokemon].ap / 100.0) * if reflect_crit { sim[pokemon].crit_power } else { 1.0 });
                     a.handle_damage(sim, reflect_damage, AttackType::SPECIAL, Some(pokemon), true, true);
@@ -397,15 +424,18 @@ pub fn handle_damage(
             }
             let e = &sim[pokemon].effects;
             if e.has(EffectEnum::GUTS) || e.has(EffectEnum::STURDY) || e.has(EffectEnum::DEFIANT) || e.has(EffectEnum::COACHING) {
-                let damage_blocked = if e.has(EffectEnum::COACHING) {
-                    12.0
+                let mut damage_blocked = if e.has(EffectEnum::COACHING) {
+                    effect_cfg("COACHING", "damageBlocked")
                 } else if e.has(EffectEnum::DEFIANT) {
-                    9.0
+                    effect_cfg("DEFIANT", "damageBlocked")
                 } else if e.has(EffectEnum::STURDY) {
-                    6.0
+                    effect_cfg("STURDY", "damageBlocked")
                 } else {
-                    3.0
+                    effect_cfg("GUTS", "damageBlocked")
                 };
+                if e.has(EffectEnum::RAINBOW_BEAN_FIGHTING) {
+                    damage_blocked += 1.0;
+                }
                 reduced_damage -= damage_blocked;
                 sim[pokemon].count.fighting_block_count += 1.0;
             }
@@ -430,15 +460,17 @@ pub fn handle_damage(
         if sim[pokemon].shield > 0.0 {
             let mut damage_on_shield;
             if sim[pokemon].status.flinch {
-                damage_on_shield = js::ceil(reduced_damage * 0.5);
-                residual_damage = js::ceil(reduced_damage * 0.5);
+                let bypass_factor = status_cfg("FLINCH", "shieldBypassPercent") / 100.0;
+                damage_on_shield = js::ceil(reduced_damage * (1.0 - bypass_factor));
+                residual_damage = js::ceil(reduced_damage * bypass_factor);
             } else {
                 damage_on_shield = reduced_damage;
                 residual_damage = 0.0;
             }
             if let Some(a) = attacker {
                 if sim[a].items.has(Item::PROTECTIVE_PADS) && pokemon != a {
-                    damage_on_shield *= 2.0; // double damage on shield
+                    // double damage on shield, bonus damage capped at 50% of the shield value
+                    damage_on_shield += at_most(js::round(sim[pokemon].shield / 2.0), damage_on_shield);
                 }
             }
             if damage_on_shield >= sim[pokemon].shield {
@@ -457,6 +489,28 @@ pub fn handle_damage(
 
         taken_damage += js::min(residual_damage, sim[pokemon].hp);
 
+        for effect in pokemon.get_effects(sim, HookKind::BeforeTakingDamage) {
+            let args = effects::BeforeTakingDamageArgs {
+                pokemon,
+                attacker,
+                residual_damage,
+                taken_damage,
+                damage_before_reduction: damage,
+                attack_type: Some(attack_type),
+                is_retaliation,
+            };
+            let r = effect.before_taking_damage(sim, &args);
+            if let Some(d) = r.new_death {
+                death = d;
+            }
+            if let Some(t) = r.new_taken_damage {
+                taken_damage = t;
+            }
+            if let Some(rd) = r.new_residual_damage {
+                residual_damage = rd;
+            }
+        }
+
         if sim[pokemon].items.has(Item::SHINY_CHARM) && sim[pokemon].hp - residual_damage < 0.3 * sim[pokemon].max_hp {
             death = false;
             taken_damage = 0.0;
@@ -464,32 +518,6 @@ pub fn handle_damage(
             pokemon.add_pp(sim, 50.0, pokemon, 0.0, false);
             status::trigger_protect(sim, pokemon, 1500.0);
             pokemon.remove_item(sim, Item::SHINY_CHARM, false);
-        }
-
-        if pokemon.has_synergy_effect(sim, Synergy::FOSSIL) && sim[pokemon].hp - residual_damage <= 0.3 * sim[pokemon].max_hp {
-            let e = &sim[pokemon].effects;
-            let factor = if e.has(EffectEnum::FORGOTTEN_POWER) {
-                1.0
-            } else if e.has(EffectEnum::ELDER_POWER) {
-                0.7
-            } else {
-                0.4
-            };
-            let shield = js::round(sim[pokemon].max_hp * factor);
-            let attack_bonus = factor;
-            pokemon.add_shield(sim, shield, pokemon, 0.0, false);
-            // the received shield takes a maximum initial damage equal to 50% of the shield amount
-            let damage_on_shield = at_most(0.5 * shield, residual_damage);
-            sim[pokemon].shield_damage_taken += damage_on_shield;
-            taken_damage += damage_on_shield;
-            sim[pokemon].shield -= damage_on_shield;
-            residual_damage = 0.0;
-            let base_atk = sim[pokemon].base_atk;
-            pokemon.add_attack(sim, base_atk * attack_bonus, pokemon, 0.0, false, false);
-            pokemon.reset_cooldown(sim, 500.0, None);
-            for e in synergy_tiers(Synergy::FOSSIL) {
-                sim[pokemon].effects.delete(*e);
-            }
         }
 
         if sim[pokemon].hp - residual_damage <= 0.0 && !sim[pokemon].items.has(Item::COVER_BAND) {
@@ -509,6 +537,9 @@ pub fn handle_damage(
 
         let p = &mut sim[pokemon];
         p.hp = js::max(0.0, p.hp - residual_damage);
+        if sim[pokemon].passive == Passive::DESTRUCTION && residual_damage > 0.0 && sim[pokemon].hp > 0.0 && sim[pokemon].hp < 0.2 * sim[pokemon].max_hp {
+            crate::effects::passives::transform_to_cocoon(sim, pokemon);
+        }
 
         if should_target_gain_mana {
             pokemon.add_pp(sim, js::ceil(residual_damage / 10.0), pokemon, 0.0, false);
@@ -523,9 +554,9 @@ pub fn handle_damage(
                 if pokemon != a {
                     // do not count self damage
                     match attack_type {
-                        AttackType::PHYSICAL => sim[a].physical_damage += taken_damage,
-                        AttackType::SPECIAL => sim[a].special_damage += taken_damage,
-                        AttackType::TRUE => sim[a].true_damage += taken_damage,
+                        AttackType::PHYSICAL => sim[a].physical_damage = at_most(65535.0, sim[a].physical_damage + taken_damage),
+                        AttackType::SPECIAL => sim[a].special_damage = at_most(65535.0, sim[a].special_damage + taken_damage),
+                        AttackType::TRUE => sim[a].true_damage = at_most(65535.0, sim[a].true_damage + taken_damage),
                         _ => {}
                     }
                 }
@@ -666,14 +697,14 @@ pub fn update(sim: &mut Simulation, pokemon: Eid, dt: f64, player: Option<usize>
         if sim[pokemon].grass_heal_cooldown - dt <= 0.0 {
             let e = &sim[pokemon].effects;
             let heal = if e.has(EffectEnum::SPORE) || e.has(EffectEnum::OVERGROW) {
-                25.0
+                effect_cfg("SPORE", "heal")
             } else if e.has(EffectEnum::GROWTH) {
-                15.0
+                effect_cfg("GROWTH", "heal")
             } else {
-                5.0
+                effect_cfg("INGRAIN", "heal")
             };
             pokemon.handle_heal(sim, heal, pokemon, 0.0, false);
-            sim[pokemon].grass_heal_cooldown = 2000.0;
+            sim[pokemon].grass_heal_cooldown = synergy_cfg("GRASS", "healIntervalSeconds") * 1000.0;
         } else {
             sim[pokemon].grass_heal_cooldown -= dt;
         }
@@ -683,13 +714,13 @@ pub fn update(sim: &mut Simulation, pokemon: Eid, dt: f64, player: Option<usize>
         sim[pokemon].sandstorm_damage_timer -= dt;
         if sim[pokemon].sandstorm_damage_timer <= 0.0 && !sim.finished {
             sim[pokemon].sandstorm_damage_timer = 1000.0;
-            let mut sandstorm_damage = 5.0;
+            let mut sandstorm_damage = weather_cfg("SANDSTORM", "damagePerSecond");
             let nb_smooth_rocks = player.map(|p| sim.players[p].items.iter().filter(|i| **i == Item::SMOOTH_ROCK).count() as f64).unwrap_or(0.0);
             if nb_smooth_rocks > 0.0 {
-                sandstorm_damage -= nb_smooth_rocks;
+                sandstorm_damage = at_least(0.0, sandstorm_damage - nb_smooth_rocks);
                 pokemon.add_speed(sim, nb_smooth_rocks, pokemon, 0.0, false, false);
             }
-            if !sim[pokemon].types.has(Synergy::GROUND) && !sim[pokemon].items.has(Item::SAFETY_GOGGLES) {
+            if !pokemon.has_synergy(sim, Synergy::GROUND) && !sim[pokemon].effects.has(EffectEnum::IMMUNITY_WEATHER) {
                 pokemon.handle_damage(sim, sandstorm_damage, AttackType::SPECIAL, None, false, false);
             }
         }
@@ -717,19 +748,19 @@ pub fn update(sim: &mut Simulation, pokemon: Eid, dt: f64, player: Option<usize>
 pub fn update_each_second(sim: &mut Simulation, pokemon: Eid) {
     let mut passive_pp_gain = 10.0;
     if sim.weather == Weather::RAIN {
-        passive_pp_gain += 3.0;
+        passive_pp_gain += weather_cfg("RAIN", "ppPerSecond");
     } else if sim.weather == Weather::DROUGHT {
-        passive_pp_gain -= 3.0;
+        passive_pp_gain -= weather_cfg("DROUGHT", "ppPerSecond");
     }
     pokemon.add_pp(sim, passive_pp_gain, pokemon, 0.0, false);
     if sim[pokemon].effects.has(EffectEnum::RAIN_DANCE) {
-        pokemon.add_pp(sim, 4.0, pokemon, 0.0, false);
+        pokemon.add_pp(sim, effect_cfg("RAIN_DANCE", "ppPerSecond"), pokemon, 0.0, false);
     }
     if sim[pokemon].effects.has(EffectEnum::DRIZZLE) {
-        pokemon.add_pp(sim, 8.0, pokemon, 0.0, false);
+        pokemon.add_pp(sim, effect_cfg("DRIZZLE", "ppPerSecond"), pokemon, 0.0, false);
     }
     if sim[pokemon].effects.has(EffectEnum::PRIMORDIAL_SEA) {
-        pokemon.add_pp(sim, 12.0, pokemon, 0.0, false);
+        pokemon.add_pp(sim, effect_cfg("PRIMORDIAL_SEA", "ppPerSecond"), pokemon, 0.0, false);
     }
     if sim.weather == Weather::RAIN {
         let nb_damp_rocks = pokemon.player_item_count(sim, Item::DAMP_ROCK);
@@ -752,32 +783,42 @@ pub fn update_each_second(sim: &mut Simulation, pokemon: Eid) {
     {
         let e = &sim[pokemon].effects;
         if e.has(EffectEnum::LIGHT_PULSE) || e.has(EffectEnum::ETERNAL_LIGHT) || e.has(EffectEnum::MAX_ILLUMINATION) {
-            pokemon.add_pp(sim, 8.0, pokemon, 0.0, false);
+            pokemon.add_pp(sim, effect_cfg("LIGHT_PULSE", "ppPerSecond"), pokemon, 0.0, false);
         }
     }
     if sim[pokemon].items.has(Item::METRONOME) {
         pokemon.add_pp(sim, 5.0, pokemon, 0.0, false);
     }
-    let boots = |sim: &Simulation| sim[pokemon].items.has(Item::HEAVY_DUTY_BOOTS);
-    if sim[pokemon].effects.has(EffectEnum::STEALTH_ROCKS) && !sim[pokemon].types.has(Synergy::ROCK) && !boots(sim) {
-        pokemon.handle_damage(sim, 10.0, AttackType::PHYSICAL, None, true, false);
-        status::trigger_wound(sim, pokemon, 1000.0, None);
+    let immune = |sim: &Simulation| sim[pokemon].effects.has(EffectEnum::IMMUNITY_BOARD_EFFECTS);
+    if sim[pokemon].effects.has(EffectEnum::STEALTH_ROCKS) && !pokemon.has_synergy(sim, Synergy::ROCK) && !immune(sim) {
+        let (dps, dur) = (effect_cfg("STEALTH_ROCKS", "damagePerSecond"), effect_cfg("STEALTH_ROCKS", "durationSeconds"));
+        pokemon.handle_damage(sim, dps, AttackType::PHYSICAL, None, true, false);
+        status::trigger_wound(sim, pokemon, dur * 1000.0, None);
     }
-    if sim[pokemon].effects.has(EffectEnum::SPIKES) && !sim[pokemon].types.has(Synergy::FLYING) && !sim[pokemon].types.has(Synergy::STEEL) && !boots(sim) {
-        pokemon.handle_damage(sim, 10.0, AttackType::TRUE, None, true, false);
-        status::trigger_armor_reduction(sim, pokemon, 1000.0);
+    if sim[pokemon].effects.has(EffectEnum::SPIKES) && !pokemon.has_synergy(sim, Synergy::FLYING) && !pokemon.has_synergy(sim, Synergy::STEEL) && !immune(sim) {
+        let (dps, dur) = (effect_cfg("SPIKES", "damagePerSecond"), effect_cfg("SPIKES", "durationSeconds"));
+        pokemon.handle_damage(sim, dps, AttackType::TRUE, None, true, false);
+        status::trigger_armor_reduction(sim, pokemon, dur * 1000.0);
     }
-    if sim[pokemon].effects.has(EffectEnum::TOXIC_SPIKES) && !sim[pokemon].types.has(Synergy::POISON) && !boots(sim) {
-        status::trigger_poison(sim, pokemon, 1000.0, None);
+    if sim[pokemon].effects.has(EffectEnum::TOXIC_SPIKES) && !pokemon.has_synergy(sim, Synergy::POISON) && !immune(sim) {
+        let duration = effect_cfg("TOXIC_SPIKES", "durationSeconds") * 1000.0;
+        status::trigger_poison(sim, pokemon, duration, None);
     }
-    if sim[pokemon].effects.has(EffectEnum::HAIL) && !sim[pokemon].types.has(Synergy::ICE) && !boots(sim) {
-        pokemon.handle_damage(sim, 10.0, AttackType::SPECIAL, None, true, false);
-        status::trigger_freeze(sim, pokemon, 1000.0, None);
+    if sim[pokemon].effects.has(EffectEnum::HAIL) && !pokemon.has_synergy(sim, Synergy::ICE) && !immune(sim) {
+        let (damage, dur) = (effect_cfg("HAIL", "damage"), effect_cfg("HAIL", "durationSeconds"));
+        pokemon.handle_damage(sim, damage, AttackType::SPECIAL, None, true, false);
+        status::trigger_freeze(sim, pokemon, dur * 1000.0, None);
         sim[pokemon].effects.delete(EffectEnum::HAIL);
     }
-    if sim[pokemon].effects.has(EffectEnum::EMBER) && !(sim[pokemon].types.has(Synergy::FIRE) || sim[pokemon].types.has(Synergy::FLYING)) && !boots(sim) {
-        pokemon.handle_damage(sim, 10.0, AttackType::SPECIAL, None, true, false);
-        status::trigger_burn(sim, pokemon, 2200.0, None);
+    if sim[pokemon].effects.has(EffectEnum::EMBER) && !(pokemon.has_synergy(sim, Synergy::FIRE) || pokemon.has_synergy(sim, Synergy::FLYING)) && !immune(sim) {
+        let (dps, dur) = (effect_cfg("EMBER", "damagePerSecond"), effect_cfg("EMBER", "durationSeconds"));
+        pokemon.handle_damage(sim, dps, AttackType::SPECIAL, None, true, false);
+        status::trigger_burn(sim, pokemon, dur * 1000.0, None);
+    }
+    if let Some(p) = pokemon.player(sim) {
+        if sim.players[p].atlas_has_node("ludicolo") {
+            pokemon.add_speed(sim, 1.0, pokemon, 0.0, false, false);
+        }
     }
 }
 
@@ -934,7 +975,8 @@ pub fn get_nearest_available_place_coordinates(sim: &mut Simulation, pokemon: Ei
 pub fn get_target_when_confused(sim: &mut Simulation, pokemon: Eid) -> Option<Eid> {
     let mut distance = sim[pokemon].range + 1.0;
     let mut candidates: Vec<Eid> = vec![];
-    let chance_to_bypass_confusion = sim.chance(0.5, Some(pokemon));
+    let bypass_chance_percent = status_cfg("CONFUSION", "bypassChancePercent");
+    let chance_to_bypass_confusion = sim.chance(bypass_chance_percent / 100.0, Some(pokemon));
     let should_also_target_allies = !chance_to_bypass_confusion;
     let (px, py) = (sim[pokemon].position_x, sim[pokemon].position_y);
     for c in sim.board.for_each_cell() {

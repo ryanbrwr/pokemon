@@ -23,6 +23,8 @@ pub struct GameState {
     /// `roundTime` (uint8 seconds shown to clients; written by OnUpdateCommand)
     pub round_time: f64,
     pub phase: GamePhaseState,
+    /// v7: `phase` is `null` until startGame dispatches the first OnUpdatePhaseCommand
+    pub phase_unset: bool,
     /// game-only part of `state.players`, MapSchema insertion order == seat index
     pub players: Vec<GamePlayer>,
     /// `avatars` / `floatingItems` / `portals` / `symbols` MapSchemas (insertion order; key = `.id`)
@@ -68,6 +70,7 @@ impl Default for GameState {
             after_game_id: String::new(),
             round_time: 0.0,
             phase: GamePhaseState::TOWN,
+            phase_unset: true,
             players: vec![],
             avatars: vec![],
             floating_items: vec![],
@@ -131,6 +134,15 @@ pub struct PlayerChoice {
     pub items: Vec<Item>,
     pub pokemons: Vec<PkmProposition>,
     pub costs: Vec<f64>,
+    /// v7 `onChoice` closure (not schema)
+    pub on_choice: Option<OnChoice>,
+}
+
+/// The `onChoice` closures upstream attaches to a PlayerChoice (items.ts form changes).
+#[derive(Clone, Debug)]
+pub enum OnChoice {
+    /// `if (player.board.has(pokemon.id)) player.transformPokemon(pokemon, forms[choiceIndex])`
+    FormChange { pokemon: Pid, forms: Vec<Pkm> },
 }
 
 /// models/colyseus-models/wanderer.ts

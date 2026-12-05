@@ -19,26 +19,67 @@ use std::rc::{Rc, Weak};
 pub struct FissureStrategy;
 
 impl AbilityStrategy for FissureStrategy {
+    fn requires_target(&self) -> bool {
+        false
+    }
     // port of fissure.ts:FissureStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, true);
-        let number_of_rifts = by_stars(&[2.0, 3.0, 4.0, 6.0], sim[pokemon].stars, 6.0);
-        let damage = by_stars(&[25.0, 50.0, 75.0, 100.0], sim[pokemon].stars, 100.0);
-        let mut i = 0.0;
-        while i < number_of_rifts {
-            let x = sim.random_between(0.0, (crate::core::simulation::BOARD_WIDTH - 1) as f64) as i32;
-            let y = sim.random_between(0.0, (crate::core::simulation::BOARD_HEIGHT - 1) as f64) as i32;
-            let mut cells = sim.board.get_adjacent_cells(x, y, false);
-            cells.push(board::Cell { x, y, value: sim.board.get_entity_on_cell(x, y) });
-            for cell in cells {
-                if let Some(v) = cell.value {
-                    if sim[v].team != sim[pokemon].team {
-                        v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+        let damage = by_stars(&[30.0, 60.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
+        let team = sim[pokemon].team;
+        let mut enemies: Vec<Eid> = sim
+            .board
+            .get_cells_in_radius(sim[pokemon].position_x, sim[pokemon].position_y, 2.0, false)
+            .into_iter()
+            .filter_map(|c| c.value)
+            .filter(|e| sim[*e].team != team && sim[*e].hp > 0.0)
+            .collect();
+        // Keep the search local unless the two-tile radius is empty.
+        if enemies.is_empty() {
+            enemies = sim.board.cells.iter().flatten().copied().filter(|e| sim[*e].team != team && sim[*e].hp > 0.0).collect();
+        }
+        enemies.sort_by(|a, b| {
+            let (ma, mb) = (a.can_be_moved(sim), b.can_be_moved(sim));
+            if ma != mb {
+                return if ma { std::cmp::Ordering::Less } else { std::cmp::Ordering::Greater };
+            }
+            (sim[*b].pp - sim[*a].pp).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let Some(&enemy) = enemies.first() else { return };
+        // Resolve the impact after the projectile's 800 ms travel time.
+        sim[pokemon].commands.push(SimulationCommand::delayed(
+            move |sim| {
+                if sim[enemy].hp <= 0.0 {
+                    return;
+                }
+                let is_pulling = sim[enemy].range >= 2.0;
+                let bw = crate::core::simulation::BOARD_WIDTH;
+                let bh = crate::core::simulation::BOARD_HEIGHT;
+                // Red's player board is vertically mirrored relative to the battle board.
+                let blue_hole_index = (sim[enemy].position_y * bw + sim[enemy].position_x) as usize;
+                let red_hole_index = ((bh - 1 - sim[enemy].position_y) * bw + sim[enemy].position_x) as usize;
+                let max_depth = crate::data::data().config["synergies"]["SynergyConfigs"]["GROUND"]["maxDepth"].as_f64().unwrap_or(f64::NAN);
+                let has_fully_dug_hole = sim.blue_player.and_then(|p| sim.players[p].ground_holes.get(blue_hole_index).copied()) == Some(max_depth)
+                    || sim.red_player.and_then(|p| sim.players[p].ground_holes.get(red_hole_index).copied()) == Some(max_depth);
+                if enemy.can_be_moved(sim) {
+                    let (ex, ey) = (sim[enemy].position_x, sim[enemy].position_y);
+                    let (px, py) = (sim[pokemon].position_x, sim[pokemon].position_y);
+                    let orientation = if is_pulling {
+                        board::orientation(sim, ex, ey, px, py, enemy, None)
+                    } else {
+                        board::orientation(sim, px, py, ex, ey, pokemon, None)
+                    };
+                    let place = sim.board.get_knock_back_place(ex, ey, orientation);
+                    if let Some((x, y)) = place {
+                        enemy.move_to(sim, x, y, false);
                     }
                 }
-            }
-            i += 1.0;
-        }
+                let d = damage * if has_fully_dug_hole { 2.0 } else { 1.0 };
+                enemy.handle_special_damage(sim, d, AttackType::SPECIAL, Some(pokemon), crit, true);
+                status::trigger_locked(sim, enemy, 2000.0);
+            },
+            800.0,
+        ));
     }
 }
 

@@ -16,11 +16,17 @@ use crate::enums::*;
 use crate::game::{Game, Seat};
 use crate::models::pokemon::Pid;
 
+// port of synergies.ts:hasSynergy(pokemon, synergy) (= pokemon.hasSynergy)
+pub fn has_synergy(g: &Game, pid: Pid, synergy: Synergy) -> bool {
+    let types = &p(g, pid).types;
+    types.has(synergy) || types.has(Synergy::STELLAR)
+}
+
 fn p(g: &Game, pid: Pid) -> &crate::models::pokemon::Pokemon {
     &g.world.pokemons[pid.0 as usize]
 }
 
-// port of pokemon.ts:Pokemon.final (excluded from shops when obtained)
+// port of evolution-manager.ts:EvolutionManager.isFinal (excluded from shops when obtained)
 pub fn is_final(g: &Game, pid: Pid) -> bool {
     let pk = p(g, pid);
     if pk.passive == Passive::CORSOLA || pk.passive == Passive::AVALUGG {
@@ -49,6 +55,7 @@ pub fn can_eat(g: &Game, pid: Pid) -> bool {
     let pk = p(g, pid);
     pk.passive != Passive::INANIMATE
         && !UNOWNS.contains(&pk.name)
+        && !TATSUGIRIS.contains(&pk.name)
         && (pk.dishes.size() == 0 || (pk.items.has(Item::BIG_EATER_BELT) && pk.dishes.size() == 1))
 }
 

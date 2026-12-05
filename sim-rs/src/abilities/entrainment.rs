@@ -4,7 +4,7 @@ use crate::abilities::ability_strategy::{default_process, AbilityStrategy};
 use crate::abilities::registry::AbilityRegistry;
 use crate::core::pokemon_entity::Eid;
 use crate::core::simulation::Simulation;
-use crate::enums::Ability;
+use crate::enums::{Ability, Passive};
 use crate::js::by_stars;
 use crate::utils::distance::distance_c;
 
@@ -21,6 +21,9 @@ impl AbilityStrategy for EntrainmentStrategy {
         default_process(sim, pokemon, Some(target), crit, prevent);
         let pp_gained = by_stars(&[10.0, 10.0, 10.0, 30.0], sim[pokemon].stars, 30.0);
         pokemon.add_pp(sim, pp_gained, pokemon, 1.0, crit);
+        if sim[target].passive == Passive::DESTRUCTION || sim[target].passive == Passive::COCOON_OF_DESTRUCTION {
+            return;
+        }
         if sim[target].skill != Ability::ENTRAINMENT {
             sim[target].skill = Ability::ENTRAINMENT;
         } else {
@@ -30,7 +33,7 @@ impl AbilityStrategy for EntrainmentStrategy {
                 .for_each_cell()
                 .into_iter()
                 .filter_map(|c| c.value.map(|v| (c.x, c.y, v)))
-                .filter(|(_, _, e)| sim[*e].team != team && sim[*e].hp > 0.0 && sim[*e].skill != Ability::ENTRAINMENT)
+                .filter(|(_, _, e)| sim[*e].team != team && sim[*e].hp > 0.0 && sim[*e].passive != Passive::DESTRUCTION && sim[*e].passive != Passive::COCOON_OF_DESTRUCTION && sim[*e].skill != Ability::ENTRAINMENT)
                 .collect();
             let (px, py) = (sim[pokemon].position_x, sim[pokemon].position_y);
             potential.sort_by_key(|(x, y, _)| distance_c(px, py, *x, *y));

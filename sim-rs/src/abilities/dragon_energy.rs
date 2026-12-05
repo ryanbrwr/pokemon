@@ -19,10 +19,13 @@ use std::rc::{Rc, Weak};
 pub struct DragonEnergyStrategy;
 
 impl AbilityStrategy for DragonEnergyStrategy {
+    fn requires_target(&self) -> bool {
+        false
+    }
     // port of dragon-energy.ts:DragonEnergyStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
-        default_process(sim, pokemon, target, crit, prevent);
-        let Some(target) = target else { return };
+        let Some(target) = pokemon_state::get_nearest_target_at_sight(sim, pokemon).map(|t| t.target) else { return };
+        default_process(sim, pokemon, Some(target), crit, prevent);
         let damage_multiplier = by_stars(&[1.0, 1.0, 1.0, 1.5], sim[pokemon].stars, 1.5);
         let dmg = sim[pokemon].hp * damage_multiplier;
         target.handle_special_damage(sim, dmg, AttackType::SPECIAL, Some(pokemon), crit, true);

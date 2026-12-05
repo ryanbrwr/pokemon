@@ -21,12 +21,12 @@ impl AbilityStrategy for InfestationStrategy {
         default_process(sim, pokemon, target, crit, false);
         let Some(target) = target else { return };
         let team = sim[pokemon].team;
-        let number_of_bug_allies = sim.board.cells.iter().flatten().filter(|e| sim[**e].team == team && sim[**e].types.has(Synergy::BUG)).count() as f64;
+        let number_of_bug_allies = sim.board.cells.iter().flatten().filter(|e| sim[**e].team == team && e.has_synergy(sim, Synergy::BUG)).count() as f64;
         let damage = number_of_bug_allies * by_stars(&[10.0, 10.0, 10.0, 20.0], sim[pokemon].stars, 20.0);
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
         if let Some(p) = pokemon.player(sim) {
             if sim[pokemon].count.ult == 1.0 {
-                let bugs_on_bench: Vec<crate::models::pokemon::Pid> = sim.players[p].board.keys().into_iter().filter(|pid| sim[*pid].types.has(Synergy::BUG) && sim[*pid].position_y == 0).collect();
+                let bugs_on_bench: Vec<crate::models::pokemon::Pid> = sim.players[p].board.keys().into_iter().filter(|pid| (sim[*pid].types.has(Synergy::BUG) || sim[*pid].types.has(Synergy::STELLAR)) && sim[*pid].position_y == 0).collect();
                 let most_powerful_bug = get_strongest_pokemon(sim, &bugs_on_bench);
                 if let Some(bug) = most_powerful_bug {
                     let delay = crate::utils::distance::distance_m(sim[pokemon].position_x, sim[pokemon].position_y, sim[bug].position_x, sim[bug].position_y) as f64 * 150.0 - 30.0;

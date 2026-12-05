@@ -183,7 +183,7 @@ pub(crate) fn room_state(g: &Game) -> Value {
     let items = object(s.floating_items.iter().map(|a| (&a.id,json!({"id":a.id,"name":a.name.as_str(),"x":number(a.x),"y":number(a.y),"avatarId":a.avatar_id,"index":number(a.index)}))));
     let portals = object(s.portals.iter().map(|a| (&a.id,json!({"id":a.id,"x":number(a.x),"y":number(a.y),"avatarId":a.avatar_id,"map":a.map,"index":number(a.index)}))));
     let symbols = object(s.symbols.iter().map(|a| (&a.id,json!({"id":a.id,"x":number(a.x),"y":number(a.y),"synergy":a.synergy.as_str(),"portalId":a.portal_id,"index":number(a.index)}))));
-    record!("roundTime":number(s.round_time),"phase":s.phase as i32,"avatars":avatars,"floatingItems":items,"portals":portals,
+    record!("roundTime":number(s.round_time),"phase":if s.phase_unset { serde_json::Value::Null } else { serde_json::json!(s.phase as i32) },"avatars":avatars,"floatingItems":items,"portals":portals,
         "symbols":symbols,"additionalPokemons":names!(s.additional_pokemons),"stageLevel":number(s.stage_level),"weather":s.weather.as_str(),
         "shinyEncounter":s.shiny_encounter,"gameMode":s.game_mode.as_str(),"lightX":number(s.light_x),"lightY":number(s.light_y),
         "specialGameRule":s.special_game_rule.map(|r|r.as_str()),"townEncounter":s.town_encounter.map(|p|p.as_str()),

@@ -21,10 +21,11 @@ for (const [key, stage] of Object.entries<any>(PVEStages)) {
       try {
         const p = {board: sample ? [{name: "CHARCADET"}, {name: "ZACIAN"}] : [],
           pokemonsTrainingInDojo: [], synergies: new Map([["PSYCHIC",sample === 2 ? 3 : 0]]),
-          randomComponentsGiven: ["MYSTIC_WATER"]}
+          randomComponentsGiven: ["MYSTIC_WATER"],
+          atlasManager: {unlockedNodes: new Set(sample === 2 ? ["root", "marowak"] : ["root"])}}
         const rewards = stage.getRewards?.(p, shiny) ?? []
         const offers = stage.getRewardsPropositions?.(p, shiny) ?? []
-        const board = [...Factory.makePveBoard(stage, shiny, sample ? "MAROWAK" : null).values()].map(p =>
+        const board = [...Factory.makePveBoard(stage, shiny, sample > 0).values()].map(p =>
           [p.name,p.id,p.positionX,p.positionY,p.hp,p.maxHP,p.atk,p.def,p.speDef,p.ap,p.speed,p.pp,p.shiny,p.emotion,[...p.items]])
         fixtures.push({seed,stage:Number(key),shiny,sample,calls,uuid,rewards,offers,given:p.randomComponentsGiven,board})
       } finally { Math.random = rng; crypto.randomUUID = id }

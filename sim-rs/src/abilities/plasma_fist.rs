@@ -23,7 +23,7 @@ impl AbilityStrategy for PlasmaFistStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        let damage = by_stars(&[60.0, 90.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
+        let damage = by_stars(&[60.0, 90.0, 120.0, 180.0, 360.0], sim[pokemon].stars, 360.0);
         let taken_damage = target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true).taken_damage;
         if taken_damage > 0.0 {
             pokemon.handle_heal(sim, js::round(taken_damage * 0.3), pokemon, 0.0, false);

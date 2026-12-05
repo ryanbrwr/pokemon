@@ -373,7 +373,7 @@ impl GameHandle {
                 let before = (g.state.phase, g.state.stage_level, g.state.game_finished);
                 execute(g, ev, &mut self.literal)?;
                 self.events += 1;
-                if matches!(tag, "P" | "D" | "V" | "G")
+                if matches!(tag, "P" | "D" | "V" | "G" | "A")
                     || before != (g.state.phase, g.state.stage_level, g.state.game_finished)
                 {
                     emit(snapshot(g, ""));

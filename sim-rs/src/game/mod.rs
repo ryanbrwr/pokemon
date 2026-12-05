@@ -28,6 +28,8 @@ pub mod matchmaking;
 pub mod mini_game;
 pub mod models;
 pub mod pokemon;
+pub mod pools;
+pub mod atlas;
 pub mod precomputed;
 pub mod pve;
 pub mod room;
@@ -85,6 +87,8 @@ pub struct RoomFields {
     pub additional_rare_pool: Vec<crate::enums::Pkm>,
     pub additional_epic_pool: Vec<crate::enums::Pkm>,
     pub mini_game: mini_game::MiniGame,
+    /// `pendingGivingInProgress` (recursion guard of givePendingPokemons)
+    pub pending_giving_in_progress: Vec<Seat>,
 }
 
 impl Game {

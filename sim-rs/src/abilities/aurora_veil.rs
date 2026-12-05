@@ -25,14 +25,14 @@ impl AbilityStrategy for AuroraVeilStrategy {
     // port of aurora-veil.ts:AuroraVeilStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
-        let rune_protect_duration = 1000.0;
+        let safeguard_duration = 1000.0;
         let shield = by_stars(&[5.0, 10.0, 20.0, 50.0], sim[pokemon].stars, 50.0);
         for y in 0..sim.board.rows {
             for x in 0..sim.board.columns {
                 if let Some(tg) = sim.board.get_entity_on_cell(x, y) {
                     if sim[pokemon].team == sim[tg].team {
                         tg.add_shield(sim, shield, pokemon, 1.0, crit);
-                        status::trigger_rune_protect(sim, tg, rune_protect_duration, Some(pokemon));
+                        status::trigger_safeguard(sim, tg, safeguard_duration, Some(pokemon));
                     }
                 }
             }

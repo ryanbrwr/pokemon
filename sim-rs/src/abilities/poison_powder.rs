@@ -37,7 +37,7 @@ impl AbilityStrategy for PoisonPowderStrategy {
         }
         for enemy in targets_hit {
             let d = by_stars(&[3000.0, 3000.0, 3000.0, 6000.0], sim[pokemon].stars, 6000.0);
-            status::trigger_poison_on(sim, enemy, target, d, Some(pokemon));
+            status::trigger_poison(sim, enemy, d, Some(pokemon));
             enemy.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
         }
     }
