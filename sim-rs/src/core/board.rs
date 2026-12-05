@@ -301,6 +301,36 @@ impl Board {
         candidates.first().copied()
     }
 
+    // port of board.ts:getBestLine
+    pub fn get_best_line(&self, x: i32, y: i32, matches: impl Fn(&Cell) -> bool, preferred: Option<&dyn Fn(&Cell) -> bool>) -> Vec<Cell> {
+        let mut best_line: Vec<Cell> = vec![];
+        let mut best_count = 0usize;
+        let mut best_has_preferred = false;
+        for end_y in 0..self.rows {
+            for end_x in 0..self.columns {
+                let is_outward_edge = (end_x == 0 && end_x < x)
+                    || (end_x == self.columns - 1 && end_x > x)
+                    || (end_y == 0 && end_y < y)
+                    || (end_y == self.rows - 1 && end_y > y);
+                if !is_outward_edge {
+                    continue;
+                }
+                let line = self.get_cells_between(x, y, end_x, end_y);
+                let matching: Vec<&Cell> = line.iter().filter(|c| matches(c)).collect();
+                let has_preferred = match preferred {
+                    Some(p) => matching.iter().any(|c| p(c)),
+                    None => false,
+                };
+                if matching.len() > best_count || (matching.len() == best_count && has_preferred && !best_has_preferred) {
+                    best_count = matching.len();
+                    best_has_preferred = has_preferred;
+                    best_line = line;
+                }
+            }
+        }
+        best_line
+    }
+
     // port of board.ts:getKnockBackPlace
     pub fn get_knock_back_place(&self, x: i32, y: i32, knock_back_orientation: Orientation) -> Option<(i32, i32)> {
         for o in orientation_knockback(knock_back_orientation) {

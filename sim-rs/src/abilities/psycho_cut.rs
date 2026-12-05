@@ -20,7 +20,7 @@ impl AbilityStrategy for PsychoCutStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, _prevent: bool) {
         default_process(sim, pokemon, target, crit, false);
         let Some(target) = target else { return };
-        let damage = by_stars(&[10.0, 20.0, 40.0, 80.0], sim[pokemon].stars, 80.0);
+        let damage = by_stars(&[10.0, 20.0, 40.0, 80.0, 160.0], sim[pokemon].stars, 160.0);
         crate::core::board::effect_in_orientation(sim, pokemon, Ok(target), None, |sim, cell| {
             if let Some(v) = cell.value {
                 if sim[v].team != sim[pokemon].team {

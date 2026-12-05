@@ -13,9 +13,9 @@ impl AbilityStrategy for MysticalFireStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        let damage = by_stars(&[20.0, 40.0, 80.0, 160.0], sim[pokemon].stars, 160.0);
+        let damage = by_stars(&[20.0, 40.0, 80.0, 150.0, 300.0], sim[pokemon].stars, 300.0);
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-        let v = -by_stars(&[15.0, 20.0, 25.0, 50.0], sim[pokemon].stars, 50.0);
+        let v = -by_stars(&[15.0, 20.0, 25.0, 50.0, 100.0], sim[pokemon].stars, 100.0);
         target.add_ability_power(sim, v, pokemon, 1.0, crit, false);
     }
 }

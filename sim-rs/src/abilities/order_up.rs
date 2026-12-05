@@ -22,19 +22,34 @@ impl AbilityStrategy for OrderUpStrategy {
         let Some(target) = target else { return };
         let damage = by_stars(&[30.0, 60.0, 100.0, 200.0], sim[pokemon].stars, 200.0);
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-        if let Some(p) = pokemon.player(sim) {
+
+        let team = sim[pokemon].team;
+        let mut pokemons_eating: crate::js::OrderedSet<Eid> =
+            sim.board.cells.iter().flatten().copied().filter(|e| sim[*e].team == team && sim[*e].effects.has(EffectEnum::RICE)).collect();
+        pokemons_eating.add(pokemon);
+
+        if sim[pokemon].items.has(Item::TATSUGIRI_CURLY) {
+            for p in pokemons_eating.values() {
+                p.add_max_hp(sim, 50.0, p, 0.0, false, false);
+                p.add_attack(sim, 8.0, p, 0.0, false, false);
+            }
+        } else if sim[pokemon].items.has(Item::TATSUGIRI_DROOPY) {
+            for p in pokemons_eating.values() {
+                p.add_max_hp(sim, 50.0, p, 0.0, false, false);
+                p.add_defense(sim, 8.0, p, 0.0, false, false);
+            }
+        } else if sim[pokemon].items.has(Item::TATSUGIRI_STRETCHY) {
+            for p in pokemons_eating.values() {
+                p.add_max_hp(sim, 50.0, p, 0.0, false, false);
+                p.add_speed(sim, 25.0, p, 0.0, false, false);
+            }
+        } else if let Some(p) = pokemon.player(sim) {
             let tatsugiri_on_board = sim.players[p].board.keys().into_iter().map(|pid| sim[pid].name).find(|n| get_base_alt_form(*n) == Pkm::TATSUGIRI_CURLY);
-            match tatsugiri_on_board {
-                None => {
-                    // room.spawnOnBench(player, form, "fishing") (a no-op in the combat oracle's room)
-                    let forms = [Pkm::TATSUGIRI_CURLY, Pkm::TATSUGIRI_DROOPY, Pkm::TATSUGIRI_STRETCHY];
-                    let form = forms[(sim.stage_level % 3.0) as usize];
-                    crate::core::room_hooks::with_hooks(sim, (), |h, sim| h.spawn_on_bench(sim, p, Some(form), crate::core::room_hooks::SpawnAnim::Fishing));
-                }
-                Some(Pkm::TATSUGIRI_CURLY) => pokemon.add_attack(sim, 8.0, pokemon, 1.0, crit, false),
-                Some(Pkm::TATSUGIRI_DROOPY) => pokemon.add_defense(sim, 8.0, pokemon, 1.0, crit, false),
-                Some(Pkm::TATSUGIRI_STRETCHY) => pokemon.add_speed(sim, 25.0, pokemon, 1.0, crit, false),
-                Some(_) => {}
+            if tatsugiri_on_board.is_none() {
+                // room.spawnOnBench(player, form, "fishing") (a no-op in the combat oracle's room)
+                let forms = [Pkm::TATSUGIRI_CURLY, Pkm::TATSUGIRI_DROOPY, Pkm::TATSUGIRI_STRETCHY];
+                let form = forms[(sim.stage_level % 3.0) as usize];
+                crate::core::room_hooks::with_hooks(sim, (), |h, sim| h.spawn_on_bench(sim, p, Some(form), crate::core::room_hooks::SpawnAnim::Fishing));
             }
         }
     }

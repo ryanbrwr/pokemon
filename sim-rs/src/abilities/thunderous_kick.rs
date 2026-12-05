@@ -58,7 +58,7 @@ impl AbilityStrategy for ThunderousKickStrategy {
 
         for enemy in enemies_hit {
             // upstream: enemy.status.triggerFlinch(4000, pokemon)
-            crate::models::status::trigger_flinch_on(sim, enemy, pokemon, 4000.0, None);
+            crate::models::status::trigger_flinch(sim, enemy, 4000.0, Some(pokemon));
             enemy.add_defense(sim, -defense_debuff, pokemon, 1.0, crit, false);
             enemy.handle_special_damage(sim, damage, AttackType::PHYSICAL, Some(pokemon), crit, true);
         }

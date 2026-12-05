@@ -14,7 +14,7 @@ impl AbilityStrategy for SheerColdStrategy {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
         let mut execute_chance = by_stars(&[0.1, 0.2, 0.3, 0.6], sim[pokemon].stars, 0.6) * (1.0 + at_least(0.0, (sim[pokemon].hp - sim[target].hp) / sim[target].hp));
-        if sim[target].types.has(Synergy::ICE) {
+        if target.has_synergy(sim, Synergy::ICE) {
             execute_chance = 0.0;
         } else if sim[target].status.freeze {
             execute_chance = 1.0;

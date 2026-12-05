@@ -15,7 +15,7 @@ impl AbilityStrategy for PlayRoughStrategy {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
         status::trigger_charm(sim, target, 2500.0, Some(pokemon), false);
-        let damage = by_stars(&[30.0, 60.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
+        let damage = by_stars(&[30.0, 60.0, 120.0, 240.0, 480.0], sim[pokemon].stars, 480.0);
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
     }
 }

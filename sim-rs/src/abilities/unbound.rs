@@ -24,6 +24,8 @@ impl AbilityStrategy for UnboundStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         sim[pokemon].index = pkm_index(Pkm::HOOPA_UNBOUND).unwrap_or("");
+        sim[pokemon].name = Pkm::HOOPA_UNBOUND;
+        sim[pokemon].stars += 1.0;
         transform_to_hoopa_unbound(sim, pokemon);
         let e = OnResurrectionEffect::new(Some(Origin::Ability(Ability::UNBOUND)), |sim, args| {
             transform_to_hoopa_unbound(sim, args.pokemon);

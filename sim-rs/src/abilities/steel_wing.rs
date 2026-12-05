@@ -5,7 +5,7 @@ use crate::core::pokemon_entity::Eid;
 use crate::core::simulation::Simulation;
 use crate::core::board;
 use crate::enums::{Ability, AttackType, Item};
-use crate::js::by_stars;
+use crate::js::{self, by_stars};
 
 pub struct SteelWingStrategy;
 
@@ -14,7 +14,8 @@ impl AbilityStrategy for SteelWingStrategy {
     #[allow(unused_variables)]
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, true);
-        let damage = by_stars(&[10.0, 20.0, 40.0, 80.0], sim[pokemon].stars, 80.0) + 2.0 * sim[pokemon].def;
+        let base_damage = by_stars(&[10.0, 20.0, 40.0, 80.0], sim[pokemon].stars, 80.0);
+        let damage = js::round(base_damage * (1.0 + sim[pokemon].ap / 100.0) + 2.0 * sim[pokemon].def);
         let farthest_coordinate = board::get_farthest_target_coordinate_available_place(sim, pokemon, false);
         let mut targets_hit: Vec<Eid> = vec![]; // Set (insertion order)
         if let Some(fc) = farthest_coordinate {
@@ -38,7 +39,7 @@ impl AbilityStrategy for SteelWingStrategy {
                 pokemon.add_defense(sim, 1.0, pokemon, 0.0, false, false);
                 enemy.add_defense(sim, -1.0, pokemon, 0.0, false, false);
             }
-            enemy.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+            enemy.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, false);
         }
     }
 }

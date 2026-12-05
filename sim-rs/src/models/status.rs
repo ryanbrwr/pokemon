@@ -184,6 +184,10 @@ impl Status {
             || self.locked
             || self.blinded
             || self.possessed
+            || self.curse_vulnerability
+            || self.curse_weakness
+            || self.curse_torment
+            || self.curse_fate
     }
 
     /// The trace's status bit field (same order as oracle.ts STATUS_BITS).

@@ -24,15 +24,17 @@ impl AbilityStrategy for ShadowCloneStrategy {
             let p = crate::models::pokemon_factory::create_pokemon_from_name_custom(sim, name, shiny, &emotion);
             let mut item_stolen: Option<Item> = None;
             if sim[target].items.size() > 0 {
-                let items = sim[target].items.values();
+                let items: Vec<Item> = sim[target].items.values().into_iter().filter(|i| !ABSORBED_ITEMS.contains(i)).collect();
                 item_stolen = sim.pick_random_in(&items);
                 if let Some(it) = item_stolen {
                     target.remove_item(sim, it, false);
+                } else {
+                    sim.unsupported("ability:SHADOW_CLONE:removeItem(undefined)");
                 }
             }
             let team = sim[pokemon].team;
             let clone = sim.add_pokemon(p, sp.x, sp.y, team, true, false);
-            let hp_pct = by_stars(&[0.5, 0.5, 0.9, 1.0], sim[pokemon].stars, 1.0);
+            let hp_pct = by_stars(&[0.5, 0.5, 0.9, 1.2], sim[pokemon].stars, 1.2);
             sim[clone].max_hp = at_least(
                 1.0,
                 js::ceil(hp_pct * sim[pokemon].max_hp * (1.0 + sim[pokemon].ap / 100.0) * if crit { sim[pokemon].crit_power } else { 1.0 }),

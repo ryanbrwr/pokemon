@@ -25,7 +25,7 @@ impl AbilityStrategy for SearingShotStrategy {
             if let Some(v) = cell.value {
                 if sim[pokemon].team != sim[v].team {
                     v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-                    status::trigger_burn_on(sim, v, target, burn_duration, Some(pokemon));
+                    status::trigger_burn(sim, v, burn_duration, Some(pokemon));
                 }
             }
         }
