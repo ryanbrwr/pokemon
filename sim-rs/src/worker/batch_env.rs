@@ -2219,6 +2219,7 @@ struct RlShard {
     priv_flat: Vec<u16>,
     ep_bq: Vec<f32>,
     pending_bq: f32,
+    board_value: Vec<f32>,
 }
 
 /// Future stages whose opening shop and held items feed the privileged critic (`PAC_PRIV_STAGES`, 0 = off).
@@ -2302,7 +2303,10 @@ impl RlShard {
             // Round feedback arrives on the step AFTER combat; attribute shaping to step t.
             let next_hp = if t + 1 < n { self.round_hp_delta[t + 1] } else { 0.0 };
             let next_res = if t + 1 < n { self.round_result[t + 1] as f32 } else { 0.0 };
-            let shp = shape_scale * (0.003 * next_hp.clamp(-30.0, 30.0) + 0.01 * next_res);
+            let mut shp = shape_scale * (0.003 * next_hp.clamp(-30.0, 30.0) + 0.01 * next_res);
+            if self.board_value.len() == n && t + 1 < n {
+                shp += crate::worker::resources::value_shape() * (self.board_value[t + 1] - self.board_value[t]) / 100.0;
+            }
             let pen = if step_penalty > 0.0 {
                 match self.chosen_kind[t] {
                     4 | 5 => -step_penalty,
@@ -2536,6 +2540,9 @@ pub fn rollout_entity_net(
                                 let net_out = net.forward(&out, &mut hiddens[s], stateless, mask_move, &mut scratch);
                                 let (a, lp) = sample_action(&scratch.joint_log_probs, n_act, false, temperature, &mut rng);
                                 seat_bufs[s].append_step(&out, a as i16, lp, net_out.value, mask_move, &h_prev[..d_model]);
+                                if crate::worker::resources::value_shape() > 0.0 {
+                                    seat_bufs[s].board_value.push(crate::worker::resources::fielded_gold(&slot.g, s) as f32);
+                                }
                                 (a, net_out.steer)
                             } else {
                                 let on = opp_net.as_ref().unwrap();

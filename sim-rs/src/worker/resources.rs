@@ -161,3 +161,16 @@ pub fn matched_eval(seed: i64, g_idx: usize, place: i32, sides: &[(i32, crate::m
         }
     }
 }
+
+/// Gold value of the units `seat` has fielded (`position_y > 0`), read straight from the game.
+pub fn fielded_gold(g: &crate::game::Game, seat: usize) -> f64 {
+    let p = &g.world.players[seat];
+    p.board.keys().iter().map(|id| &g.world[*id]).filter(|u| u.position_y > 0).map(|u| unit_value(u.name)).sum()
+}
+
+/// Potential-based board-value shaping weight (`PAC_VALUE_SHAPE`, 0 = off): each step earns
+/// `w * (V_{t+1} - V_t) / 100` where `V` is the fielded unit gold, so an episode earns `w * V_final / 100`.
+pub fn value_shape() -> f32 {
+    static W: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *W.get_or_init(|| std::env::var("PAC_VALUE_SHAPE").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0))
+}

@@ -505,6 +505,7 @@ def main() -> None:
     parser.add_argument("--league-seed-pacnets", type=str, default="", help="Comma-separated initial .pacnet paths to seed into the league pool.")
     parser.add_argument("--opp-temperature", type=float, default=0.5, help="Sampling temperature for frozen .pacnet league opponents.")
     parser.add_argument("--board-quality-bonus", type=float, default=0.0, help="Terminal reward weight * (2*wr - 1), wr = final-board combat win rate vs 8 deduped elite top-4 boards.")
+    parser.add_argument("--value-shape", type=float, default=0.0, help="Boat workers' PAC_VALUE_SHAPE: potential-based reward w * delta(fielded unit gold) / 100 per step.")
     parser.add_argument("--elite-board-bonus", type=float, default=0.0, help="Terminal reward bonus * combat WR vs public-elite-boards.json (top-4 human boards).")
     parser.add_argument("--macro-mode", type=int, default=2, help="PAC_MACRO_ONLY mode published to Boat workers (1=macro-only, 2=macro+fielding).")
     parser.add_argument("--threads", type=int, default=32)
@@ -677,6 +678,7 @@ def main() -> None:
             f"OPP_TEMP={args.opp_temperature}\n"
             f"ELITE_BONUS={args.elite_board_bonus}\n"
             f"BQ_BONUS={args.board_quality_bonus}\n"
+            f"VALUE_SHAPE={args.value_shape}\n"
             f"MACRO_MODE={args.macro_mode}\n"
             f"META_DEPLOY={os.environ.get('PAC_META_DEPLOY', '0')}\n"
             f"GAMMA={args.gamma}\n"
