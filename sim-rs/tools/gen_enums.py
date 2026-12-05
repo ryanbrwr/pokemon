@@ -22,7 +22,9 @@ LISTS = {  # (module, export) -> element enum
     ("Item", "ItemComponentsNoFossilOrScarf"): "Item", ("Item", "SynergyGemsBuried"): "Item", ("Item", "ToolsBuried"): "Item",
     ("Item", "TMsBronze"): "Item", ("Item", "TMsSilver"): "Item", ("Item", "TMsGold"): "Item", ("Synergy", "SynergyArray"): "Synergy",
     ("FlowerPot", "FlowerPots"): "FlowerPot", ("Item", "SpecialItems"): "Item", ("Item", "UnholdableItems"): "Item",
-    ("Item", "FossilStones"): "Item", ("Item", "ItemComponentsSingleFossil"): "Item", ("ZMoves", "ZMoves"): "Ability",
+    ("Item", "BuriedTrash"): "Item", ("Item", "FossilStones"): "Item", ("Item", "TeraShards"): "Item",
+    ("Item", "ZCrystals"): "Item", ("Item", "AtlasItems"): "Item",
+    ("Item", "ItemComponentsSingleFossil"): "Item", ("ZMoves", "ZMoves"): "Ability",
 }
 # (module, export, rust fn name, key enum, value enum or "str"); plain objects or {$map: [...]} exports
 MAPS = [
