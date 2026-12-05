@@ -1164,3 +1164,62 @@ mod tests {
         }
     }
 }
+
+// port of the parts of player.ts:updateChefsHats that read `pokemon.cook`, queued by the core
+// update_synergies (crate::models::player::ChefEvent) in the order they happened.
+pub fn drain_chef_events(g: &mut Game, player: Seat) {
+    use crate::models::player::ChefEvent;
+    let events = std::mem::take(&mut g.world.players[player].chef_events);
+    for event in events {
+        match event {
+            ChefEvent::HatUnequipped(chef) => {
+                on_item_unequipped(g, chef, Item::CHEF_HAT, player);
+                let Some(cook) = g.state.cooks.get(&chef).filter(|c| !c.dishes_made.is_empty()).cloned() else { continue };
+                // chef lost its hat, remove all dishes made
+                for (i, dish) in cook.dishes_made.iter().copied().enumerate() {
+                    if DISHES_GOING_TO_INVENTORY.contains(&dish) && g.world.players[player].items.contains(&dish) {
+                        remove(&mut g.world.players[player].items, dish);
+                    } else if cook.fed_pokemons_id.get(i).is_some() {
+                        // upstream reads fedPokemonsId[1] here, whatever i is
+                        if let Some(&eating) = cook.fed_pokemons_id.get(1).filter(|&&e| g.world.players[player].board.has(e)) {
+                            g.world[eating].dishes.delete(dish);
+                            g.world[eating].action = "Idle".to_owned();
+                        }
+                    }
+                }
+            }
+            ChefEvent::DishesTier { previous, new, holders } => {
+                let previous_nb = nb_dishes_per_gourmet_synergy(previous, 0);
+                let new_nb = nb_dishes_per_gourmet_synergy(new, 0);
+                for chef in holders {
+                    let Some(cook) = g.state.cooks.get(&chef).filter(|c| !c.dishes_made.is_empty()).cloned() else { continue };
+                    if new_nb == 1 && cook.dishes_made.len() == 2 {
+                        // if after cooking, gourmet goes from 4 to 3, needs to remove one of the two dishes
+                        let dish = cook.dishes_made[1];
+                        if DISHES_GOING_TO_INVENTORY.contains(&dish) && g.world.players[player].items.contains(&dish) {
+                            remove(&mut g.world.players[player].items, dish);
+                        } else if cook.fed_pokemons_id.len() == 2 {
+                            let eating = cook.fed_pokemons_id[1];
+                            if g.world.players[player].board.has(eating) {
+                                g.world[eating].dishes.delete(dish);
+                                g.world[eating].action = "Idle".to_owned();
+                            }
+                        }
+                    } else if previous_nb == 1 && new_nb == 2 && cook.dishes_made.len() == 2 {
+                        // if going back to 4 gourmet after removing a dish, needs to give back the dish
+                        let dish = cook.dishes_made[1];
+                        if DISHES_GOING_TO_INVENTORY.contains(&dish) {
+                            g.world.players[player].items.push(dish);
+                        } else if cook.fed_pokemons_id.len() == 2 {
+                            let eating = cook.fed_pokemons_id[1];
+                            if g.world.players[player].board.has(eating) && pokemon::can_eat(g, eating) {
+                                g.world[eating].dishes.add(dish);
+                                g.world[eating].action = "Eat".to_owned();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
