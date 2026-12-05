@@ -12,6 +12,7 @@
 // Boundary: every top-level entry into the engine made on the live room, in order:
 //   dispatcher.dispatch(command, payload)  (player commands and OnUpdateCommand ticks)
 //   GameRoom.prototype.pickChoice(...)     (the lab picks prompts by calling the room method)
+//   TrainingRoom.unlockAtlasNode(id, node)  (v7 Atlas; the Transfer.ATLAS_NODE message handler)
 //   room.miniGame.applyVector(id, x, y)    (carousel steering)
 //   room.clock.tick()                      (the simulated clock; fires room timers)
 //   writes of state.time made outside the engine (TrainingRoom.tick's advance, preparation timers)
@@ -89,6 +90,12 @@ if (dir) {
       return pick.apply(this, args as any)
     }
     return runEvent(["P", ...normalizePick(args)], () => pick.apply(this, args as any))
+  }
+
+  const atlas = TrainingRoom.prototype.unlockAtlasNode
+  TrainingRoom.prototype.unlockAtlasNode = function (this: any, playerId: string, nodeId: any) {
+    if (!game?.ready || depth > 0 || this !== game.room) return atlas.call(this, playerId, nodeId)
+    return runEvent(["A", playerId, nodeId], () => atlas.call(this, playerId, nodeId))
   }
 
   const vector = MiniGame.prototype.applyVector
@@ -212,7 +219,7 @@ function runEvent<T>(ev: Event, run: () => T): T {
     const kind = ev[0] === "D" ? ev[1] as string : ev[0] as string
     g.commands[kind] = (g.commands[kind] ?? 0) + 1
     const transition = before[0] !== state.phase || before[1] !== state.stageLevel || before[2] !== state.gameFinished
-    const command = ev[0] === "D" || ev[0] === "P" || ev[0] === "V" || ev[0] === "G"
+    const command = ev[0] === "D" || ev[0] === "P" || ev[0] === "V" || ev[0] === "G" || ev[0] === "A"
     if (transition || command && hashMode === "all") {
       g.events.push(["H", hashOf(snapshot(g.room)), m.n, uuid.n])
       g.stats.hashes++

@@ -640,7 +640,7 @@ async function worker() {
     pickChoice(playerId: string, choiceId: string, choiceIndex: number, bypassLackOfSpace = false) {
       if (this.cappedCraftChoice?.playerId === playerId) {
         if (this.cappedCraftChoice.accept({ type: "choice", id: choiceId, index: choiceIndex })) {
-          return super.pickChoice(playerId, choiceId, choiceIndex, bypassLackOfSpace)
+          return super.pickChoice(playerId, choiceId, choiceIndex)
         }
         return
       }
@@ -648,7 +648,7 @@ async function worker() {
       if (audit) {
         const finish = this.auditCraftAction(audit, { type: "choice", id: choiceId, index: choiceIndex })
         try {
-          return super.pickChoice(playerId, choiceId, choiceIndex, bypassLackOfSpace)
+          return super.pickChoice(playerId, choiceId, choiceIndex)
         } finally {
           finish?.()
         }
@@ -663,7 +663,7 @@ async function worker() {
           if (choices.length >= 2) {
             const action = this.choose(player, [{ type: "advance" }, ...choices])
             if (action.type === "choice") {
-              super.pickChoice(playerId, choiceId, action.index!, bypassLackOfSpace)
+              super.pickChoice(playerId, choiceId, action.index!)
               this.draftBranchFailed = player.choices.some(choice => choice.id === choiceId)
               return
             }
@@ -685,13 +685,13 @@ async function worker() {
             const selected = legal[this.actors.get(playerId)!(observation(this, player), options).index].index!
             this.recordDraft.get(playerId)?.(selected !== choiceIndex)
             if (selected !== choiceIndex) {
-              super.pickChoice(playerId, choiceId, selected, bypassLackOfSpace)
+              super.pickChoice(playerId, choiceId, selected)
               if (!player.choices.some(entry => entry.id === choiceId)) return
             }
           }
         }
       }
-      return super.pickChoice(playerId, choiceId, choiceIndex, bypassLackOfSpace)
+      return super.pickChoice(playerId, choiceId, choiceIndex)
     }
 
     craftParityModels = new Map<string, Learner>()

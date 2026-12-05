@@ -18,6 +18,7 @@ import { WebSocketTransport } from "@colyseus/ws-transport"
 import GameRoom from "../../.full-upstream/app/rooms/game-room"
 import Simulation from "../../.full-upstream/app/core/simulation"
 import { OnUpdateCommand } from "../../.full-upstream/app/rooms/commands/game-commands"
+import type { AtlasNodeId } from "../../.full-upstream/app/config/game/atlas"
 import { activeRooms, TrainingRoom } from "../../full-match/room"
 import {
   installHarness, rng, uuid, clock, seeded, commandClasses, decodePayload, expand, snapshot, hashOf, placements, diff,
@@ -33,7 +34,7 @@ let nestedOrdinal = 0
 let inEvent = false
 
 class ReplayRoom extends TrainingRoom {
-  pickChoice(playerId: string, choiceId: string, choiceIndex: number, bypassLackOfSpace = false) {
+  pickChoice(playerId: string, choiceId: string, choiceIndex: number) {
     if (inEvent) {
       const supers = nestedPlan?.get(nestedOrdinal++)
       if (supers) {
@@ -41,7 +42,7 @@ class ReplayRoom extends TrainingRoom {
         return
       }
     }
-    return GameRoom.prototype.pickChoice.call(this, playerId, choiceId, choiceIndex, bypassLackOfSpace)
+    return GameRoom.prototype.pickChoice.call(this, playerId, choiceId, choiceIndex)
   }
 }
 
@@ -182,7 +183,8 @@ export async function replay(file: string, traceOut?: string, quiet = false, che
           room.dispatcher.dispatch(new Command(), decodePayload(ev[2]))
           break
         }
-        case "P": GameRoom.prototype.pickChoice.call(room, ev[1] as string, ev[2] as string, ev[3] as number, ev[4] as boolean); break
+        case "P": GameRoom.prototype.pickChoice.call(room, ev[1] as string, ev[2] as string, ev[3] as number); break
+        case "A": room.unlockAtlasNode(ev[1] as string, ev[2] as AtlasNodeId); break
         case "G": room.applyPolicyGrant(state.players.get(ev[1]), ev[2]); break
         case "V": room.miniGame.applyVector(ev[1], ev[2], ev[3]); break
         default: throw new Error("unknown event " + JSON.stringify(ev))
@@ -234,7 +236,7 @@ export async function replay(file: string, traceOut?: string, quiet = false, che
       timing.events++
       lastKind = ev[0] === "D" ? ev[1] as string : ev[0] as string
       const transition = before0 !== state.phase || before1 !== state.stageLevel || before2 !== state.gameFinished
-      const command = ev[0] === "D" || ev[0] === "P" || ev[0] === "V" || ev[0] === "G"
+      const command = ev[0] === "D" || ev[0] === "P" || ev[0] === "V" || ev[0] === "G" || ev[0] === "A"
       if (gz && (transition || command)) {
         const t1 = performance.now()
         const cur = snapshot(room)

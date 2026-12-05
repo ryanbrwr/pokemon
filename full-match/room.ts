@@ -25,6 +25,7 @@ import type { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokem
 import { canSell } from "../.full-upstream/app/core/pokemon-entity"
 import { EvolutionManager } from "../.full-upstream/app/core/evolution-logic/evolution-manager"
 import { isMegaPokemon } from "../.full-upstream/app/core/evolution-logic/mega-evolution"
+import { AtlasTree, STAGE_ATLAS_UNLOCKED, type AtlasNodeId } from "../.full-upstream/app/config/game/atlas"
 import PokemonFactory from "../.full-upstream/app/models/pokemon-factory"
 import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { ItemRecipe } from "../.full-upstream/app/types/enum/Item"
@@ -376,7 +377,7 @@ export class TrainingRoom extends TrainingRoomBase {
 
   pickChoice(playerId: string, choiceId: string, index: number, bypassLackOfSpace = false) {
     if (this.rustGame) return this.rustGame.pick(playerId, choiceId, index, bypassLackOfSpace)
-    return super.pickChoice(playerId, choiceId, index, bypassLackOfSpace)
+    return super.pickChoice(playerId, choiceId, index)
   }
 
   fakeClient(playerId: string) {
@@ -593,7 +594,28 @@ export class TrainingRoom extends TrainingRoomBase {
 
   protected combatLineupSelector(_player: Player): LineupSelector | undefined { return undefined }
 
+  // Lab Atlas policy (v7, stage >= 20): spend every Emera on the first unlockable node in AtlasTree.nodes
+  // declaration order. Deterministic and policy-independent; documented in sim-rs/game-parity/README.md.
+  atlasChoice(player: Player): AtlasNodeId | undefined {
+    if (this.state.gameFinished || this.state.stageLevel < STAGE_ATLAS_UNLOCKED) return
+    return (Object.keys(AtlasTree.nodes) as AtlasNodeId[]).find(nodeId => player.atlasManager.canUnlockNode(nodeId, player))
+  }
+
+  spendAtlas(player: Player) {
+    for (let nodeId = this.atlasChoice(player); nodeId; nodeId = this.atlasChoice(player)) this.unlockAtlasNode(player.id, nodeId)
+  }
+
+  // Same as GameRoom's Transfer.ATLAS_NODE message handler.
+  unlockAtlasNode(playerId: string, nodeId: AtlasNodeId) {
+    if (this.state.gameFinished || this.state.stageLevel < STAGE_ATLAS_UNLOCKED) return
+    const player = this.state.players.get(playerId)
+    if (!player) return
+    try { player.atlasManager.unlockNode(nodeId, player, this as unknown as GameRoom) }
+    catch (error) { console.error(error) }
+  }
+
   prepareOpponents() {
+    if (!this.rustGame) for (const player of this.opponents()) this.spendAtlas(player)
     const players = this.scriptedOpponents()
     for (const player of players) {
       try { this.prepareOpponent(player, this.plans.get(player.id)!) }
