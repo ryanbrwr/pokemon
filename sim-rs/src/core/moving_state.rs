@@ -6,7 +6,6 @@ use crate::core::move_speed::get_move_speed;
 use crate::core::pokemon_entity::Eid;
 use crate::core::pokemon_state;
 use crate::core::simulation::Simulation;
-use crate::effects::HookKind;
 use crate::enums::*;
 use crate::js;
 use crate::utils::distance::distance_c;
@@ -56,7 +55,7 @@ pub fn update(sim: &mut Simulation, pokemon: Eid, dt: f64, player: Option<usize>
 // port of moving-state.ts:move
 pub fn move_(sim: &mut Simulation, pokemon: Eid, cx: i32, cy: i32) {
     let p = &sim[pokemon];
-    if p.types.has(Synergy::DARK) && p.range == 1.0 && p.passive != Passive::GUZZLORD && !p.status.locked {
+    if pokemon.has_synergy(sim, Synergy::DARK) && p.range == 1.0 && p.passive != Passive::GUZZLORD && !p.status.locked && !p.status.charm {
         // dark jump
         if let Some(f) = board::get_farthest_target_coordinate_available_place(sim, pokemon, false) {
             let (x, y) = (f.x, f.y);
@@ -67,8 +66,9 @@ pub fn move_(sim: &mut Simulation, pokemon: Eid, cx: i32, cy: i32) {
                 crate::effects::passives::parting_shot(sim, pokemon, f.target, x, y);
             }
             let (old_x, old_y) = (sim[pokemon].position_x, sim[pokemon].position_y);
+            let o = board::orientation_of(sim, old_x, old_y, x, y, Some(pokemon));
+            sim[pokemon].orientation = o;
             board::swap_cells(sim, old_x, old_y, x, y);
-            on_move(sim, pokemon, old_x, old_y, x, y);
         }
     } else {
         // Using pathfinding to get optimal path
@@ -87,18 +87,10 @@ pub fn move_(sim: &mut Simulation, pokemon: Eid, cx: i32, cy: i32) {
         if let Some((x, y)) = next {
             let (old_x, old_y) = start;
             sim[pokemon].action = "WALK";
+            let o = board::orientation_of(sim, old_x, old_y, x, y, Some(pokemon));
+            sim[pokemon].orientation = o;
             board::swap_cells(sim, old_x, old_y, x, y);
-            on_move(sim, pokemon, old_x, old_y, x, y);
         }
-    }
-}
-
-// port of moving-state.ts:onMove
-pub fn on_move(sim: &mut Simulation, pokemon: Eid, old_x: i32, old_y: i32, new_x: i32, new_y: i32) {
-    let o = board::orientation(sim, old_x, old_y, new_x, new_y, pokemon, None);
-    sim[pokemon].orientation = o;
-    for effect in pokemon.get_effects(sim, HookKind::OnMove) {
-        effect.on_move(sim, pokemon, old_x, old_y, new_x, new_y);
     }
 }
 

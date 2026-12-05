@@ -9,7 +9,14 @@ use crate::enums::*;
 pub fn update(sim: &mut Simulation, pokemon: Eid, dt: f64, player: Option<usize>) {
     pokemon_state::update(sim, pokemon, dt, player);
     let p = &sim[pokemon];
-    if p.status.tree && p.max_pp > 0.0 && p.pp >= p.max_pp {
+    if p.passive == Passive::COCOON_OF_DESTRUCTION && p.pp >= p.max_pp {
+        let has_cooldown = sim[pokemon].commands.iter().any(|c| c.is_dark_aura_cooldown());
+        let s = &sim[pokemon].status;
+        if !has_cooldown && !s.freeze && !s.sleep && !s.resurrecting {
+            let skill = sim[pokemon].skill;
+            cast_ability(sim, skill, pokemon, None, true, false);
+        }
+    } else if p.status.tree && p.max_pp > 0.0 && p.pp >= p.max_pp {
         sim[pokemon].status.tree = false;
     } else if p.passive == Passive::INANIMATE && p.max_pp > 0.0 && p.pp >= p.max_pp {
         // CAST ABILITY FOR INANIMATE ENTITIES THAT HAVE A PP BAR

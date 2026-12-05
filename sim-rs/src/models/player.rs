@@ -72,6 +72,8 @@ pub struct PlayerState {
     pub is_bot: Option<bool>,
     pub shop_free_rolls: Option<f64>,
     pub team: Option<f64>,
+    /// v7 `player.atlasManager.unlockedNodes`
+    pub atlas_unlocked_nodes: Option<Vec<String>>,
 }
 
 /// `types.ts:Side` (+ the oracle's optional playerState)
@@ -377,6 +379,11 @@ impl Player {
     }
 
     // port of synergies.ts:hasSynergyActive
+    /// `player.atlasManager.unlockedNodes.has(node)`
+    pub fn atlas_has_node(&self, node: &str) -> bool {
+        self.atlas.has(node)
+    }
+
     pub fn has_synergy_active(&self, t: Synergy) -> bool {
         self.synergies.get(t).unwrap_or(0.0) >= synergy_thresholds(t)[0]
     }
@@ -591,6 +598,9 @@ fn apply_player_state(sim: &mut Simulation, idx: usize, s: &PlayerState) {
     }
     if let Some(v) = s.team {
         p.team = v;
+    }
+    if let Some(v) = &s.atlas_unlocked_nodes {
+        p.atlas.unlocked_nodes = v.clone();
     }
     if let Some(v) = &s.ground_holes {
         p.ground_holes = v.clone();
@@ -947,18 +957,63 @@ pub fn carry_over_permanent_stats(sim: &mut Simulation, evolved: Pid, before: &[
         let total: f64 = before.iter().map(|p| get(&sim.pokemons[p.0 as usize]) - b).sum();
         apply_stat_board(sim, evolved, stat, total);
     }
-    let tms: Vec<Ability> = before.iter().map(|p| sim.pokemons[p.0 as usize].tm).filter(|t| *t != Ability::DEFAULT).collect();
-    if !tms.is_empty() {
-        let tm = sim.pick_random_in(&tms).unwrap();
+}
+
+// port of evolution-handler.ts:carryOverChangedAbilities (TMs and Z-Moves)
+pub fn carry_over_changed_abilities(sim: &mut Simulation, evolved: Pid, before: &[Pid], player: usize) {
+    let mut existing_tms: Vec<Ability> = before.iter().map(|p| sim.pokemons[p.0 as usize].tm).filter(|t| *t != Ability::DEFAULT).collect();
+    let existing_z_moves: Vec<Ability> = before.iter().map(|p| sim.pokemons[p.0 as usize].skill).filter(|s| Z_MOVES.contains(s)).collect();
+    if !existing_z_moves.is_empty() {
+        let skill = sim.pick_random_in(&existing_z_moves).unwrap_or(Ability::DEFAULT);
+        let max_pp = data().config["items"]["ZMOVE_MAX_PP"].as_f64().unwrap_or(f64::NAN);
+        let e = &mut sim.pokemons[evolved.0 as usize];
+        e.skill = skill;
+        e.max_pp = max_pp;
+        if !existing_tms.is_empty() {
+            sim.pokemons[evolved.0 as usize].tm = Ability::DEFAULT;
+            for tm_ability in existing_tms {
+                if let Some(tm) = tm_per_ability(tm_ability) {
+                    sim.players[player].items.push(tm);
+                }
+            }
+        }
+    } else if !existing_tms.is_empty() {
+        let tm = sim.pick_random_in(&existing_tms).unwrap_or(Ability::DEFAULT);
+        sim.pokemons[evolved.0 as usize].tm = tm;
+        if let Some(at) = existing_tms.iter().position(|t| *t == tm) {
+            existing_tms.remove(at);
+        }
+        for t in &existing_tms {
+            if let Some(item) = tm_per_ability(*t) {
+                sim.players[player].items.push(item);
+            }
+        }
         let skill = if tm == Ability::SKILL_SWAP {
             before.iter().find(|p| sim.pokemons[p.0 as usize].tm == Ability::SKILL_SWAP).map(|p| sim.pokemons[p.0 as usize].skill).unwrap_or(Ability::SKILL_SWAP)
         } else {
             tm
         };
         let e = &mut sim.pokemons[evolved.0 as usize];
-        e.tm = tm;
         e.skill = skill;
         e.max_pp = 100.0;
+    }
+}
+
+// port of evolution-handler.ts:carryOverTeraShards
+pub fn carry_over_tera_shards(sim: &mut Simulation, evolved: Pid, before: &[Pid]) {
+    let mut tera_types = vec![];
+    for p in before {
+        let p = &sim.pokemons[p.0 as usize];
+        let types_given_by_items: Vec<Synergy> = p.items.values().into_iter().filter(|i| SYNERGY_ITEMS.contains(i)).filter_map(synergy_given_by_item).collect();
+        let base_types = crate::data::get_pokemon_data(p.name).types;
+        for t in p.types.values() {
+            if !base_types.contains(&t) && !types_given_by_items.contains(&t) {
+                tera_types.push(t);
+            }
+        }
+    }
+    for t in tera_types {
+        sim.pokemons[evolved.0 as usize].types.add(t);
     }
 }
 
@@ -969,6 +1024,8 @@ pub fn transform_pokemon(sim: &mut Simulation, player: usize, pokemon: Pid, new_
     }
     let new_pokemon = create_pokemon_from_name(sim, new_entry);
     carry_over_permanent_stats(sim, new_pokemon, &[pokemon]);
+    carry_over_changed_abilities(sim, new_pokemon, &[pokemon], player);
+    carry_over_tera_shards(sim, new_pokemon, &[pokemon]);
     let (dishes, x, y) = {
         let p = &sim.pokemons[pokemon.0 as usize];
         (p.dishes.clone(), p.position_x, p.position_y)
@@ -1002,11 +1059,11 @@ pub fn on_acquired(sim: &mut Simulation, _player: usize, pid: Pid) {
         Pkm::COSMOEM => {
             p.stacks = -1.0;
             p.hp -= 10.0;
-            p.hp -= 80.0;
+            p.hp -= 100.0;
             p.max_hp = p.hp;
         }
         Pkm::SOLGALEO | Pkm::LUNALA => {
-            p.hp -= 80.0;
+            p.hp -= 100.0;
             p.max_hp = p.hp;
         }
         Pkm::NAGANADEL => p.atk -= 10.0,
@@ -1306,7 +1363,8 @@ pub fn get_hatch_time(sim: &Simulation, player: usize, pid: Pid) -> f64 {
     let et = |k: &str| data().config["pokemons"]["EvolutionTime"][k].as_f64().unwrap_or(f64::NAN);
     if sim.pokemons[pid.0 as usize].name == Pkm::EGG {
         let fx = &sim.players[player].effects;
-        return if fx.has(EffectEnum::BREEDER) || fx.has(EffectEnum::GOLDEN_EGGS) { et("EGG_HATCH") - 1.0 } else { et("EGG_HATCH") };
+        let earlier = data().config["effects"]["EffectConfigs"]["BREEDER"]["hatchStagesEarlier"].as_f64().unwrap_or(f64::NAN);
+        return if fx.has(EffectEnum::BREEDER) || fx.has(EffectEnum::GOLDEN_EGGS) { et("EGG_HATCH") - earlier } else { et("EGG_HATCH") };
     }
     et("EVOLVE_HATCH")
 }

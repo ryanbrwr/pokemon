@@ -179,6 +179,7 @@ pub fn drum_beat(sim: &mut Simulation, pokemon: Eid) {
         total_damage: 0.0,
         total_taken_damage: 0.0,
         crit: false,
+        is_attack_successful: false,
         is_triple_attack: false,
         has_attack_killed: false,
     };
@@ -622,4 +623,33 @@ mod tests {
             assert!(!in_fight || registry().contains_key(&p), "{} not ported", k);
         }
     }
+}
+
+// port of passives/destruction.ts:transformToCocoon (cross-area: core calls it from handleDamage)
+pub fn transform_to_cocoon(sim: &mut Simulation, pokemon: Eid) {
+    sim[pokemon].max_pp = 10.0;
+    sim[pokemon].pp = 0.0;
+    sim[pokemon].skill = Ability::DARK_AURA;
+    set_name_and_index(sim, pokemon, Pkm::YVELTAL_COCOON);
+    pokemon.change_passive(sim, Passive::COCOON_OF_DESTRUCTION);
+    sim[pokemon].status.tree = true;
+    pokemon.to_idle_state(sim);
+    if let Some(p) = pokemon.player(sim) {
+        let name = Pkm::YVELTAL_COCOON.as_str().to_string();
+        if !sim.players[p].pokemons_played.contains(&name) {
+            sim.players[p].pokemons_played.push(name);
+        }
+    }
+}
+
+// port of passives/destruction.ts:restoreYveltal
+pub fn restore_yveltal(sim: &mut Simulation, pokemon: Eid) {
+    sim[pokemon].max_pp = 100.0;
+    sim[pokemon].pp = 0.0;
+    sim[pokemon].skill = Ability::OBLIVION_WING;
+    set_name_and_index(sim, pokemon, Pkm::YVELTAL);
+    pokemon.change_passive(sim, Passive::DESTRUCTION);
+    sim[pokemon].status.tree = false;
+    pokemon.to_moving_state(sim);
+    sim[pokemon].cooldown = 0.0;
 }
