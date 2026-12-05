@@ -4,7 +4,6 @@
 use crate::core::board::{self, Cell};
 use crate::core::pokemon_entity::{Eid, StateKind, Team};
 use crate::core::simulation::Simulation;
-use crate::data::synergy_tiers;
 use crate::effects::{self, HookKind};
 use crate::enums::*;
 use crate::data::{effect_cfg, status_cfg, synergy_cfg, weather_cfg};

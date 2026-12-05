@@ -32,7 +32,7 @@ impl AbilityStrategy for DreamEaterStrategy {
             candidates.extend(sim.board.entities().into_iter().filter(|e| sim[*e].team != team));
             let target_that_can_sleep = candidates.into_iter().find(|e| {
                 let s = &sim[*e].status;
-                !s.rune_protect && !s.skydiving && !sim[*e].effects.has(EffectEnum::IMMUNITY_SLEEP) && s.cc_cooldown <= 0.0
+                !s.safeguard && !s.skydiving && !sim[*e].effects.has(EffectEnum::IMMUNITY_SLEEP) && s.cc_cooldown <= 0.0
             });
             if let Some(t) = target_that_can_sleep {
                 let duration = js::round(by_stars(&[3000.0, 4000.0, 5000.0, 6000.0], sim[pokemon].stars, 6000.0) * (1.0 + sim[pokemon].ap / 100.0));

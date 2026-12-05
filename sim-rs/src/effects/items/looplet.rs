@@ -104,7 +104,7 @@ fn on_gained(sim: &mut Simulation, pokemon: Eid) {
         sim[pokemon].effects_set.add(e);
     }
     if pink_buff && red_buff && gold_buff && green_buff && blue_buff {
-        status::trigger_rune_protect(sim, pokemon, 5000.0, Some(pokemon)); // triggerSafeguard
+        status::trigger_safeguard(sim, pokemon, 5000.0, Some(pokemon));
     }
 }
 
