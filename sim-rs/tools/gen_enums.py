@@ -27,6 +27,7 @@ LISTS = {  # (module, export) -> element enum
     ("Pokemon", "Tatsugiris"): "Pkm", ("ZMoves", "ZMoves"): "Ability", ("Item", "SynergyItems"): "Item", ("Item", "ItemComponentsSingleFossil"): "Item",
     ("Item", "DubiousGadgets"): "Item", ("Item", "Mushrooms"): "Item", ("Item", "SynergyItemsNoSpecial"): "Item", ("Item", "MissionOrders"): "Item",
     ("Item", "ItemComponentsNoScarf"): "Item", ("Item", "Gifts"): "Item", ("Item", "DishesGoingToInventory"): "Item", ("Pokemon", "Eeveelutions"): "Pkm",
+    ("GiftShop", "GiftsTier1"): "Item", ("GiftShop", "GiftsTier2"): "Item", ("GiftShop", "GiftsTier3"): "Item",
 }
 # (module, export, rust fn name, key enum, value enum or "str"); plain objects or {$map: [...]} exports
 MAPS = [
