@@ -27,8 +27,7 @@ impl AbilityStrategy for MindBlownStrategy {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
         const FIREWORK_COLORS: [Firework; 4] = [Firework::Pink, Firework::Blue, Firework::Yellow, Firework::White];
-        // `[3, 4, 5, 8][stars - 1] ?? 8 * (1 + ap / 100)` (the AP factor only applies to the fallback)
-        let nb_fireworks = js::floor(by_stars(&[3.0, 4.0, 5.0, 8.0], sim[pokemon].stars, 8.0 * (1.0 + sim[pokemon].ap / 100.0)));
+        let nb_fireworks = js::floor(by_stars(&[3.0, 4.0, 5.0, 8.0], sim[pokemon].stars, 8.0) * (1.0 + sim[pokemon].ap / 100.0));
         let mut i = 0.0;
         while i < nb_fireworks {
             let color = sim.pick_random_in(&FIREWORK_COLORS).unwrap();

@@ -20,7 +20,7 @@ impl AbilityStrategy for NightSlashStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, _prevent: bool) {
         default_process(sim, pokemon, target, crit, false);
         let Some(target) = target else { return };
-        let damage = by_stars(&[15.0, 30.0, 60.0, 120.0], sim[pokemon].stars, 120.0);
+        let damage = by_stars(&[15.0, 30.0, 60.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
     }
 }

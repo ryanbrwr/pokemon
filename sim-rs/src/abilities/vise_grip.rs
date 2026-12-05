@@ -21,14 +21,15 @@ impl AbilityStrategy for ViseGripStrategy {
         status::trigger_locked(sim, target, 4000.0);
         status::trigger_locked(sim, pokemon, 4000.0);
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-        let def_gain = sim[target].def * 1.0;
-        let spedef_gain = sim[target].spe_def * 1.0;
-        pokemon.add_defense(sim, def_gain, pokemon, 1.0, crit, false);
-        pokemon.add_special_defense(sim, spedef_gain, pokemon, 1.0, crit, false);
+        let boost = (1.0 + sim[pokemon].ap / 100.0) * if crit { sim[pokemon].crit_power } else { 1.0 };
+        let def_gain = js::round(sim[target].def * boost);
+        let spedef_gain = js::round(sim[target].spe_def * boost);
+        pokemon.add_defense(sim, def_gain, pokemon, 0.0, false, false);
+        pokemon.add_special_defense(sim, spedef_gain, pokemon, 0.0, false, false);
         let cmd = SimulationCommand::delayed(
             move |sim: &mut Simulation| {
-                pokemon.add_defense(sim, -def_gain, pokemon, 1.0, crit, false);
-                pokemon.add_special_defense(sim, -spedef_gain, pokemon, 1.0, crit, false);
+                pokemon.add_defense(sim, -def_gain, pokemon, 0.0, false, false);
+                pokemon.add_special_defense(sim, -spedef_gain, pokemon, 0.0, false, false);
             },
             4000.0,
         );

@@ -14,7 +14,7 @@ impl AbilityStrategy for RoarStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        let damage = by_stars(&[20.0, 40.0, 80.0, 160.0], sim[pokemon].stars, 160.0);
+        let damage = by_stars(&[20.0, 40.0, 80.0, 160.0, 320.0], sim[pokemon].stars, 320.0);
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
         let mut farthest_empty_cell: Option<Cell> = None;
         board::effect_in_orientation(sim, pokemon, Ok(target), None, |sim, cell| {

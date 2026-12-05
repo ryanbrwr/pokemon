@@ -18,7 +18,7 @@ impl AbilityStrategy for ReturnStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, _prevent: bool) {
         default_process(sim, pokemon, target, crit, false);
         let Some(target) = target else { return };
-        let damage = by_stars(&[20.0, 40.0, 80.0, 160.0], sim[pokemon].stars, 160.0);
+        let damage = by_stars(&[20.0, 40.0, 80.0, 160.0, 320.0], sim[pokemon].stars, 320.0);
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
         pokemon.add_ability_power(sim, 2.0, pokemon, 0.0, false, true);
     }

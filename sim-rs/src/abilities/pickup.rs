@@ -22,8 +22,10 @@ impl AbilityStrategy for PickupStrategy {
         let damage = by_stars(&[30.0, 60.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
         if sim[target].items.size() > 0 && sim[pokemon].items.size() < 3 {
             if let Some(item) = sim[target].items.values().first().copied() {
-                target.remove_item(sim, item, false);
-                pokemon.add_item(sim, item, false);
+                let removed = target.remove_item(sim, item, false);
+                if removed {
+                    pokemon.add_item(sim, item, false);
+                }
             }
         } else if let Some(tp) = target.player(sim) {
             let money_stolen = js::at_most(sim.players[tp].money, sim[pokemon].stars);

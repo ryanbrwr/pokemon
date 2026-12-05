@@ -18,7 +18,7 @@ impl AbilityStrategy for VenoshockStrategy {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
         let mut damage = by_stars(&[30.0, 60.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
-        if sim[pokemon].status.poison_stacks > 0.0 {
+        if sim[target].status.poison_stacks > 0.0 {
             damage *= 2.0;
         }
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);

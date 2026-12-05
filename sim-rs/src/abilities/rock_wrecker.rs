@@ -19,7 +19,7 @@ impl AbilityStrategy for RockWreckerStrategy {
         let Some(target) = target else { return };
         let damage = by_stars(&[80.0, 160.0, 320.0, 640.0], sim[pokemon].stars, 640.0);
         // upstream: target.status.triggerFlinch(2000, pokemon)
-        crate::models::status::trigger_flinch_on(sim, target, pokemon, 2000.0, None);
+        crate::models::status::trigger_flinch(sim, target, 2000.0, Some(pokemon));
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
         status::trigger_fatigue(sim, pokemon, 4000.0, Some(pokemon), false);
     }

@@ -13,7 +13,7 @@ impl AbilityStrategy for ReflectStrategy {
     // port of reflect.ts:ReflectStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
-        let duration = by_stars(&[3000.0, 3000.0, 3000.0, 5000.0], sim[pokemon].stars, 5000.0);
+        let duration = by_stars(&[3000.0, 3000.0, 3000.0, 5000.0, 6000.0], sim[pokemon].stars, 6000.0);
         status::trigger_reflect(sim, pokemon, duration);
     }
 }
