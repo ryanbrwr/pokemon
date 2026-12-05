@@ -91,7 +91,7 @@ export type Trace = {
   error?: string
 }
 
-const STATUS_BITS = ["burn", "silence", "fatigue", "freeze", "protect", "sleep", "confusion", "wound", "resurrection", "resurrecting", "paralysis", "pokerus", "possessed", "locked", "blinded", "armorReduction", "runeProtect", "charm", "flinch", "electricField", "psychicField", "grassField", "fairyField", "spikeArmor", "magicBounce", "reflect", "light", "curse", "enraged", "skydiving", "tree"] as const
+const STATUS_BITS = ["burn", "silence", "fatigue", "freeze", "protect", "sleep", "confusion", "wound", "resurrection", "resurrecting", "paralysis", "pokerus", "possessed", "locked", "blinded", "armorReduction", "safeguard", "charm", "flinch", "electricField", "psychicField", "grassField", "fairyField", "spikeArmor", "magicBounce", "reflect", "light", "curse", "enraged", "skydiving", "tree"] as const
 
 function statusBits(status: Record<string, unknown>) {
   let bits = 0
@@ -164,7 +164,8 @@ export function runCase(fc: FightCase, tickMs = fc.tickMs ?? TICK_MS, recordFram
     if (!fc.pve) room.state.players.set(red.id, red)
     const weather = getWeather(blue, fc.pve ? null : red, red.board, fc.ghost)
     const rngBeforeSetup = rngCalls
-    const sim = new Simulation("parity", room, blue, red, fc.stage, weather, fc.ghost)
+    // v7 initializeFightingPhase passes a PvE opponent as { id: "pve", board } instead of a Player.
+    const sim = new Simulation("parity", room, blue, fc.pve ? { id: "pve", board: red.board } : red, fc.stage, weather, fc.ghost)
     if (onSetup) onSetup(sim, rngCalls - rngBeforeSetup)
     sim.start()
     const snapshot = () => {

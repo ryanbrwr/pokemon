@@ -6,7 +6,7 @@ import { Transfer, type IDragDropItemMessage } from "../.full-upstream/app/types
 import { ExpTable, SynergyTiersThresholds } from "../.full-upstream/app/config"
 import { getMaxTeamSize } from "../.full-upstream/app/utils/board"
 import { getBuyPrice } from "../.full-upstream/app/models/shop"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import PokemonFactory from "../.full-upstream/app/models/pokemon-factory"
 import { EvolutionManager } from "../.full-upstream/app/core/evolution-logic/evolution-manager"
 import { captureSide } from "../replays"
@@ -26,10 +26,10 @@ export function upgradeInShop(room: TrainingRoom, player: Player, index?: number
     const cost = getBuyPrice(name, room.state.specialGameRule)
     if (player.money < cost) continue
     const copy = PokemonFactory.createPokemonFromName(name)
-    if (copy.evolutionRule?.type !== EvolutionRuleType.COUNT || !EvolutionManager.canEvolveIfGettingOne(copy, player)) continue
-    const unit = units.find(p => p.positionY > 0 && p.name === name && !p.items.has(Item.EVIOLITE))
+    if (copy.evolutionRule?.type !== EvolutionType.COUNT || !EvolutionManager.canEvolveIfGettingOne(copy, player)) continue
+    const unit = units.find(p => p.positionY > 0 && p.name === name)
     if (unit) return { name, unit: unit.name, cost }
-    const replaces = copy.evolution !== Pkm.DEFAULT && units.find(p => p.positionY > 0 && !p.items.has(Item.EVIOLITE) && PkmFamily[p.name] === PkmFamily[name] && p.stars === copy.stars)
+    const replaces = copy.evolution !== Pkm.DEFAULT && units.find(p => p.positionY > 0 && PkmFamily[p.name] === PkmFamily[name] && p.stars === copy.stars)
     if (replaces) return { name, unit: replaces.name, cost }
   }
 }

@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.full.json", "include": ["sim-rs/parity/*.ts","sim-rs/game-parity/*.ts","sim-rs/node/*.ts",".full-upstream/app/**/*"] }
