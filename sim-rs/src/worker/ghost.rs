@@ -51,6 +51,10 @@ impl Default for Schedule {
 
 pub struct GhostCfg {
     pub boards: Vec<GhostBoard>,
+    /// Board indices by finishing place (1..=8).
+    pub by_place: Vec<Vec<usize>>,
+    /// `PAC_GHOST_STRATIFY=1`: one ghost per finishing place, like a human lobby.
+    pub stratify: bool,
     pub schedule: Schedule,
     pub frac: f64,
     pub seats: usize,
@@ -64,7 +68,12 @@ pub fn config() -> Option<&'static GhostCfg> {
         let schedule = schedule_from_env();
         let frac = std::env::var("PAC_GHOST_FRAC").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0);
         let seats = std::env::var("PAC_GHOST_SEATS").ok().and_then(|v| v.parse().ok()).unwrap_or(7usize).min(7);
-        Some(GhostCfg { boards, schedule, frac, seats })
+        let mut by_place = vec![Vec::new(); 9];
+        for (i, b) in boards.iter().enumerate() {
+            by_place[b.place as usize].push(i);
+        }
+        let stratify = std::env::var("PAC_GHOST_STRATIFY").as_deref() == Ok("1");
+        Some(GhostCfg { boards, by_place, schedule, frac, seats, stratify })
     })
     .as_ref()
 }
@@ -260,6 +269,19 @@ pub fn draw(cfg: &GhostCfg, seed: i64, hero: usize) -> Option<Vec<(usize, usize)
     }
     let others: Vec<usize> = (0..8).filter(|&s| s != hero).collect();
     let seats = &others[others.len() - cfg.seats..];
+    if cfg.stratify {
+        // A human lobby: one board per finishing place, with one place left for the hero.
+        let skip = (next() % 8) as u8 + 1;
+        let mut places: Vec<u8> = (1..=8).filter(|&p| p != skip).collect();
+        let mut out = Vec::with_capacity(seats.len());
+        for &s in seats {
+            let p = places.remove(0);
+            let pool = &cfg.by_place[p as usize];
+            let b = if pool.is_empty() { (next() % cfg.boards.len() as u64) as usize } else { pool[(next() % pool.len() as u64) as usize] };
+            out.push((s, b));
+        }
+        return Some(out);
+    }
     Some(seats.iter().map(|&s| (s, (next() % cfg.boards.len() as u64) as usize)).collect())
 }
 
