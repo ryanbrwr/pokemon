@@ -1,7 +1,7 @@
 //! port of core/effects/items.ts:ItemEffects[Item.GREEN_ORB] (+ class GreenOrbEffect)
 use crate::core::simulation::Simulation;
 use crate::effects::items::ItemRegistry;
-use crate::effects::{Effect, EffectDecl, OnItemGainedEffect, OnItemRemovedEffect, Origin, PeriodicEffect};
+use crate::effects::{Effect, EffectDecl, OnItemGainedEffect, OnItemLostInCombatEffect, Origin, PeriodicEffect};
 use crate::enums::Item;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -43,7 +43,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             })
         })),
         EffectDecl::Instance(sim.singleton("item:GREEN_ORB/1", || {
-            OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
+            OnItemLostInCombatEffect::new(None, |sim, pokemon, _item| {
                 for effect in sim[pokemon].effects_set.values() {
                     if effect.class_name() == "GreenOrbEffect" {
                         sim[pokemon].effects_set.delete(&effect);

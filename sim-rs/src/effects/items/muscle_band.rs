@@ -1,7 +1,7 @@
 //! port of core/effects/items.ts:ItemEffects[Item.MUSCLE_BAND]
 use crate::core::simulation::Simulation;
 use crate::effects::items::ItemRegistry;
-use crate::effects::{EffectDecl, OnDamageReceivedEffect, OnItemRemovedEffect};
+use crate::effects::{EffectDecl, OnDamageReceivedEffect, OnItemLostInCombatEffect};
 use crate::enums::Item;
 use crate::js;
 
@@ -25,7 +25,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             })
         })),
         EffectDecl::Instance(sim.singleton("item:MUSCLE_BAND/1", || {
-            OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
+            OnItemLostInCombatEffect::new(None, |sim, pokemon, _item| {
                 let stacks = js::floor(sim[pokemon].count.muscle_band_count / 2.0);
                 pokemon.add_attack(sim, -stacks, pokemon, 0.0, false, false);
                 pokemon.add_defense(sim, -2.0 * stacks, pokemon, 0.0, false, false);

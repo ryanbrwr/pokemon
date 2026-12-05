@@ -12,7 +12,7 @@ pub fn register(r: &mut DishRegistry) {
 fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
     vec![EffectDecl::Instance(sim.singleton("dish:BALM_MUSHROOM/0", || {
         OnSpawnEffect::new(None, |sim, entity, _player, _is_spawn| {
-            status::trigger_rune_protect(sim, entity, 30000.0, Some(entity));
+            status::trigger_safeguard(sim, entity, 30000.0, Some(entity));
             entity.add_speed(sim, 30.0, entity, 0.0, false, false);
             sim[entity].effects.add(EffectEnum::BALM_MUSHROOM);
             let e = PeriodicEffect::new(Some(Origin::Item(Item::BALM_MUSHROOM)), 1000.0, |sim, entity, _this| {

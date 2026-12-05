@@ -116,6 +116,8 @@ pub fn initialize(g: &mut Game) {
                 0.0,
             )
         })
+        // disable stage 0 encounters in scribble to not overlap with special rules
+        .filter(|_| !(stage == 0.0 && g.state.special_game_rule.is_some()))
         .filter(|p| festival || !g.state.town_encounters.contains(p));
     if let Some(encounter) = g.state.town_encounter {
         if !g.state.town_encounters.contains(&encounter) {
@@ -353,38 +355,6 @@ pub fn update(g: &mut Game, dt: f64) {
 
 // port of mini-game.ts:pickRandomItems(state)
 pub fn pick_random_items(g: &mut Game) -> Vec<Item> {
-    // port of Item.ts:SynergyItemsNoSpecial (MemoryDiscs are excluded for Kecleon).
-    const SYNERGY_ITEMS: &[Item] = &[
-        Item::OLD_AMBER,
-        Item::DAWN_STONE,
-        Item::WATER_STONE,
-        Item::THUNDER_STONE,
-        Item::FIRE_STONE,
-        Item::MOON_STONE,
-        Item::DUSK_STONE,
-        Item::LEAF_STONE,
-        Item::ICE_STONE,
-        Item::MACHO_BRACE,
-        Item::LIGHT_BALL,
-        Item::DRAGON_SCALE,
-        Item::POKERUS_VIAL,
-        Item::METRONOME,
-        Item::METAL_COAT,
-        Item::AIR_BALLOON,
-        Item::PROTECTOR,
-        Item::ELECTIRIZER,
-        Item::MAGMARIZER,
-        Item::EXPLORER_KIT,
-        Item::SPELL_TAG,
-        Item::SHINY_STONE,
-        Item::SHED_SHELL,
-        Item::COOKING_POT,
-        Item::RUNNING_SHOES,
-        Item::BERSERK_GENE,
-        Item::SURFBOARD,
-        Item::INCENSE,
-        Item::FRIEND_BOW,
-    ];
     let mut items = Vec::new();
     let mut count = (g.room.mini_game.alive_players.len() + 3).clamp(5, 9);
     let mut max_copies = 2;
@@ -400,13 +370,10 @@ pub fn pick_random_items(g: &mut Game) -> Vec<Item> {
             let synergies: Vec<_> = (0..g.seats())
                 .flat_map(|i| models::synergies::get_top_synergies(g, i, Some(3)))
                 .collect();
-            filtered = SYNERGY_ITEMS
+            filtered = SYNERGY_ITEMS_NO_SPECIAL
                 .iter()
                 .copied()
-                .filter(|i| {
-                    *i != Item::SHINY_STONE
-                        && synergy_given_by_item(*i).is_some_and(|s| synergies.contains(&s))
-                })
+                .filter(|i| synergy_given_by_item(*i).is_some_and(|s| synergies.contains(&s)))
                 .collect();
             set = &filtered;
             max_copies = 2;
@@ -422,6 +389,10 @@ pub fn pick_random_items(g: &mut Game) -> Vec<Item> {
         Some(Pkm::CHANSEY) => {
             set = &[Item::EGG_FOR_SELL];
             count = g.room.mini_game.alive_players.len();
+            max_copies = 99;
+        }
+        Some(Pkm::CELEBI) => {
+            set = &[Item::EMERA];
             max_copies = 99;
         }
         Some(Pkm::DUSKULL) => items.extend([Item::GIMMIGHOUL_COIN; 4]),
@@ -440,6 +411,7 @@ pub fn pick_random_items(g: &mut Game) -> Vec<Item> {
             count -= 1;
         }
         Some(Pkm::SABLEYE) => items.extend(pick_n_random_in(&mut g.world.rng, &SYNERGY_GEMS, 4)),
+        Some(Pkm::OMANYTE) => items.extend(pick_n_random_in(&mut g.world.rng, &FOSSIL_STONES, 4)),
         _ => {}
     }
     for _ in 0..count {
@@ -455,7 +427,7 @@ pub fn pick_random_items(g: &mut Game) -> Vec<Item> {
         }
     }
     if set == CRAFTABLE_ITEMS_NO_SCARVES {
-        while items.iter().filter(|i| SYNERGY_STONES.contains(i)).count() > 4 {
+        while items.iter().filter(|i| SYNERGY_STONES.contains(i)).count() > 3 {
             if let Some(slot) = items.iter_mut().find(|i| SYNERGY_STONES.contains(i)) {
                 if let Some(item) =
                     pick_random_in(&mut g.world.rng, &CRAFTABLE_NO_STONES_OR_SCARVES)
@@ -466,7 +438,9 @@ pub fn pick_random_items(g: &mut Game) -> Vec<Item> {
         }
     } else if set == ITEM_COMPONENTS_NO_FOSSIL_OR_SCARF && chance(&mut g.world.rng, 0.8, None, 1.0)
     {
-        items.push(Item::FOSSIL_STONE);
+        if let Some(stone) = pick_random_in(&mut g.world.rng, &FOSSIL_STONES) {
+            items.push(stone);
+        }
     }
     shuffle_array(&mut g.world.rng, &mut items);
     items
@@ -476,9 +450,10 @@ pub fn pick_random_items(g: &mut Game) -> Vec<Item> {
 pub fn pick_random_synergy_symbols(g: &mut Game) {
     let stage_level = g.state.stage_level;
     if stage_level == 0.0 {
+        let usable: Vec<Synergy> = SYNERGY_ARRAY.into_iter().filter(|s| *s != Synergy::STELLAR).collect();
         let selected = pick_n_random_in(
             &mut g.world.rng,
-            &SYNERGY_ARRAY,
+            &usable,
             3 * (g.state.avatars.len() + 1),
         );
         for (i, synergy) in selected.into_iter().enumerate() {
@@ -492,9 +467,9 @@ pub fn pick_random_synergy_symbols(g: &mut Game) {
             g.state.symbols.push(symbol);
         }
     } else {
-        let usable: Vec<_> = Synergy::ALL
+        let usable: Vec<_> = SYNERGY_ARRAY
             .into_iter()
-            .filter(|s| stage_level != 20.0 || *s != Synergy::BABY)
+            .filter(|s| *s != Synergy::STELLAR && (stage_level != 20.0 || *s != Synergy::BABY))
             .collect();
         for (i, seat) in g
             .room
@@ -720,6 +695,9 @@ pub fn stop(g: &mut Game) {
                 .collect();
             if !remaining.is_empty() {
                 a.item_id = pick_random_in(&mut g.world.rng, &remaining).unwrap_or_default();
+                if let Some(item) = g.state.floating_items.iter_mut().find(|i| i.id == a.item_id) {
+                    item.avatar_id = a.id.clone();
+                }
             }
         }
         if a.portal_id.is_empty() {
@@ -749,6 +727,8 @@ pub fn stop(g: &mut Game) {
         {
             if item == Item::EGG_FOR_SELL {
                 side::eggs::give_random_egg(g, seat, false);
+            } else if item == Item::EMERA {
+                g.world.players[seat].atlas.emera += 1.0;
             } else if item == Item::GIMMIGHOUL_COIN {
                 g.world.players[seat].items.push(item);
                 models::player::add_money(g, seat, 5.0, true);
@@ -765,6 +745,9 @@ pub fn stop(g: &mut Game) {
                 models::player::update_synergies(g, seat);
             } else {
                 g.world.players[seat].items.push(item);
+                if item == Item::SILK_SCARF {
+                    g.world.players[seat].extra_scarves += 1.0;
+                }
             }
         }
         if game_data()
@@ -809,8 +792,12 @@ pub fn stop(g: &mut Game) {
                     g.world.players[seat].board.set(pid, ());
                     crate::game::pokemon::hooks::on_acquired(g, pid, seat);
                 }
+            } else if Some(&g.state.stage_level) == game_data().portal_carousel_stages.get(2) {
+                crate::game::atlas::assign_legendaries(g, seat, &synergies);
+            } else if Some(&g.state.stage_level) == game_data().portal_carousel_stages.get(1) {
+                crate::game::pools::assign_unique_propositions(g, seat, &synergies);
             } else {
-                shop::assign_unique_propositions(g, seat, &synergies);
+                crate::game::pools::assign_starters(g, seat, &synergies);
             }
         }
     }
@@ -818,15 +805,9 @@ pub fn stop(g: &mut Game) {
     g.state.portals.clear();
     g.state.symbols.clear();
     if encounter == Some(Pkm::WIGGLYTUFF) {
-        let candidates: Vec<_> = [
-            Item::MISSION_ORDER_PINK,
-            Item::MISSION_ORDER_RED,
-            Item::MISSION_ORDER_BLUE,
-            Item::MISSION_ORDER_GREEN,
-            Item::MISSION_ORDER_GOLD,
-        ]
+        let candidates: Vec<_> = MISSION_ORDERS
         .into_iter()
-        .filter(|i| !g.state.shiny_encounter || *i != Item::MISSION_ORDER_GOLD)
+        .filter(|i| *i != Item::MISSION_ORDER_BLACK && (!g.state.shiny_encounter || *i != Item::MISSION_ORDER_GOLD))
         .collect();
         for seat in g.room.mini_game.alive_players.clone() {
             let items = pick_n_random_in(&mut g.world.rng, &candidates, 3);
@@ -839,6 +820,9 @@ pub fn stop(g: &mut Game) {
             );
             g.state.players[seat].choices.push(choice);
         }
+    }
+    if g.state.stage_level == 17.0 && encounter == Some(Pkm::GROVYLE) {
+        g.state.stage_level += 2.0;
     }
 }
 

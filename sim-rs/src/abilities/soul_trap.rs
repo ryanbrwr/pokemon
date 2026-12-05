@@ -34,6 +34,7 @@ impl AbilityStrategy for SoulTrapStrategy {
         for enemy in enemies {
             enemy.add_pp(sim, -pp_loss, pokemon, 1.0, crit);
             status::trigger_fatigue(sim, enemy, fatigue_duration, Some(pokemon), false);
+            enemy.set_target(sim, Some(pokemon));
         }
     }
 }

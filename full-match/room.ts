@@ -5,7 +5,7 @@ import Player from "../.full-upstream/app/models/colyseus-models/player"
 import {
   OnBuyPokemonCommand, OnDragDropPokemonCommand, OnDragDropItemCommand,
   OnDragDropCombineCommand, OnJoinCommand, OnLevelUpCommand, OnSellPokemonCommand,
-  OnShopRerollCommand, OnUpdateCommand, OnLockCommand, OnPickBerryCommand, OnPokemonCatchCommand, OnRemoveFromShopCommand, OnSwitchBenchAndBoardCommand
+  OnShopRerollCommand, OnUpdateCommand, OnUpdatePhaseCommand, OnLockCommand, OnPickBerryCommand, OnPokemonCatchCommand, OnRemoveFromShopCommand, OnSwitchBenchAndBoardCommand
 } from "../.full-upstream/app/rooms/commands/game-commands"
 import { GameMode, GamePhaseState } from "../.full-upstream/app/types/enum/Game"
 import { NonPkm, Pkm, PkmDuos, PkmFamily, type PkmDuo } from "../.full-upstream/app/types/enum/Pokemon"
@@ -15,7 +15,7 @@ import { Role, Transfer, type IDragDropItemMessage } from "../.full-upstream/app
 import { getFreeSpaceOnBench, getMaxTeamSize, getFirstAvailablePositionInBench, getFirstAvailablePositionOnBoard } from "../.full-upstream/app/utils/board"
 import { getPokemonData } from "../.full-upstream/app/models/precomputed/precomputed-pokemon-data"
 import { WandererType } from "../.full-upstream/app/types/enum/Wanderer"
-import { getSynergyTier } from "../.full-upstream/app/models/colyseus-models/synergies"
+import { getSynergyTier } from "../.full-upstream/app/core/synergies"
 import { FlowerPotMons, getFlowerPotsUnlocked } from "../.full-upstream/app/core/flower-pots"
 import { getLevelUpCost } from "../.full-upstream/app/models/colyseus-models/experience-manager"
 import { Passive } from "../.full-upstream/app/types/enum/Passive"
@@ -24,8 +24,10 @@ import { AbilityStrategies } from "../.full-upstream/app/core/abilities/abilitie
 import type { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokemon"
 import { canSell } from "../.full-upstream/app/core/pokemon-entity"
 import { EvolutionManager } from "../.full-upstream/app/core/evolution-logic/evolution-manager"
+import { isMegaPokemon } from "../.full-upstream/app/core/evolution-logic/mega-evolution"
+import { AtlasTree, STAGE_ATLAS_UNLOCKED, type AtlasNodeId } from "../.full-upstream/app/config/game/atlas"
 import PokemonFactory from "../.full-upstream/app/models/pokemon-factory"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { ItemRecipe } from "../.full-upstream/app/types/enum/Item"
 import { getBuyPrice } from "../.full-upstream/app/models/shop"
 import { askCodex } from "./coach.mjs"
@@ -101,15 +103,14 @@ function specialItemDrop(item: Item, unit: Pokemon, player: Player): boolean | u
     case Item.SOOTHE_BELL:
     case Item.LAPRAS_PASSPORT: return true
     case Item.CHEF_HAT: if (!unit.types.has(Synergy.GOURMET)) return false; break
-    case Item.EVIOLITE: if (!unit.hasEvolution) return false; break
     case Item.PICNIC_SET: return unit.canEat
     case Item.MALICIOUS_ARMOR:
     case Item.AUSPICIOUS_ARMOR: if (unit.passive !== Passive.CHARCADET) return false; break
     case Item.SCROLL_OF_DARKNESS:
     case Item.SCROLL_OF_WATERS: if (unit.passive !== Passive.KUBFU) return false; break
     case Item.RARE_CANDY: {
-      const evolution = EvolutionManager.getEvolution(unit, player)
-      return !!evolution && evolution !== Pkm.DEFAULT && !unit.items.has(Item.EVIOLITE) && unit.items.size < 3
+      const evolution = EvolutionManager.getEvolution(unit, player, { type: EvolutionType.ONE_TIME_EFFECT })
+      return !!evolution && evolution !== Pkm.DEFAULT && !isMegaPokemon(evolution) && unit.items.size < 3
     }
     case Item.AMAZE_MULCH: return FlowerPotMons.includes(unit.name)
     case Item.SHINY_STONE: if (unit.passive === Passive.PRISM || unit.passive === Passive.BLOSSOM) return true; break
@@ -260,7 +261,7 @@ export class TrainingRoom extends TrainingRoomBase {
     }
   }
 
-  async onAuth(_client: Client, options: { trainingKey?: string }) {
+  async onAuth(_client: Client, options: { trainingKey?: string }): Promise<any> {
     if (options?.trainingKey !== this.trainingKey) throw new Error("Invalid local match key")
     return { uid: this.humanId, displayName: "You" }
   }
@@ -281,13 +282,15 @@ export class TrainingRoom extends TrainingRoomBase {
   async onDispose() {
     this.disposed = true
     activeRooms.delete(this.roomId)
-    if (!this.rustGame) this.presence.unsubscribe("room-deleted", this.onRoomDeleted)
+    if (!this.rustGame) this.presence.unsubscribe("room-deleted", (this as any).onRoomDeleted)
   }
 
   startGame() {
     if (this.state.gameLoaded) return
     this.state.gameLoaded = true
-    this.miniGame.initialize(this.state, this)
+    // v7 GameRoom.startGame: the first OnUpdatePhaseCommand (phase null) runs initializeTownPhase,
+    // which initializes the mini game.
+    this.dispatcher.dispatch(new OnUpdatePhaseCommand())
     this.setSimulationInterval(dt => {
       if (this.disposed) return
       try { this.settleRating() }
@@ -376,7 +379,7 @@ export class TrainingRoom extends TrainingRoomBase {
 
   pickChoice(playerId: string, choiceId: string, index: number, bypassLackOfSpace = false) {
     if (this.rustGame) return this.rustGame.pick(playerId, choiceId, index, bypassLackOfSpace)
-    return super.pickChoice(playerId, choiceId, index, bypassLackOfSpace)
+    return super.pickChoice(playerId, choiceId, index)
   }
 
   fakeClient(playerId: string) {
@@ -437,7 +440,7 @@ export class TrainingRoom extends TrainingRoomBase {
     const canAcquire = (names: readonly Pkm[]) => {
       if (benchSpace >= names.length) return true
       const copy = PokemonFactory.createPokemonFromName(names[0], p)
-      return copy.evolutionRule.type === EvolutionRuleType.COUNT && EvolutionManager.canEvolveIfGettingOne(copy, p)
+      return copy.evolutionRule.type === EvolutionType.COUNT && EvolutionManager.canEvolveIfGettingOne(copy, p)
     }
     for (const [id, wanderer] of p.wanderers) {
       if (wanderer.type === WandererType.OUTLAW || wanderer.type === WandererType.CATCHABLE && canAcquire([wanderer.pkm])) {
@@ -544,7 +547,7 @@ export class TrainingRoom extends TrainingRoomBase {
   observe(includeActions = true) {
     const player = this.state.players.get(this.humanId)!
     return {
-      stage: this.state.stageLevel, phase: GamePhaseState[this.state.phase], time: this.state.roundTime,
+      stage: this.state.stageLevel, phase: this.state.phase === null ? "LOADING" : GamePhaseState[this.state.phase], time: this.state.roundTime,
       gameFinished: this.state.gameFinished, alive: player.alive, policy: this.policy, pending: this.generating,
       player: this.snapshot(player),
       actions: includeActions ? this.legalActions(player) : undefined,
@@ -593,7 +596,28 @@ export class TrainingRoom extends TrainingRoomBase {
 
   protected combatLineupSelector(_player: Player): LineupSelector | undefined { return undefined }
 
+  // Lab Atlas policy (v7, stage >= 20): spend every Emera on the first unlockable node in AtlasTree.nodes
+  // declaration order. Deterministic and policy-independent; documented in sim-rs/game-parity/README.md.
+  atlasChoice(player: Player): AtlasNodeId | undefined {
+    if (this.state.gameFinished || this.state.stageLevel < STAGE_ATLAS_UNLOCKED) return
+    return (Object.keys(AtlasTree.nodes) as AtlasNodeId[]).find(nodeId => player.atlasManager.canUnlockNode(nodeId, player))
+  }
+
+  spendAtlas(player: Player) {
+    for (let nodeId = this.atlasChoice(player); nodeId; nodeId = this.atlasChoice(player)) this.unlockAtlasNode(player.id, nodeId)
+  }
+
+  // Same as GameRoom's Transfer.ATLAS_NODE message handler.
+  unlockAtlasNode(playerId: string, nodeId: AtlasNodeId) {
+    if (this.state.gameFinished || this.state.stageLevel < STAGE_ATLAS_UNLOCKED) return
+    const player = this.state.players.get(playerId)
+    if (!player) return
+    try { player.atlasManager.unlockNode(nodeId, player, this as unknown as GameRoom) }
+    catch (error) { console.error(error) }
+  }
+
   prepareOpponents() {
+    if (!this.rustGame) for (const player of this.opponents()) this.spendAtlas(player)
     const players = this.scriptedOpponents()
     for (const player of players) {
       try { this.prepareOpponent(player, this.plans.get(player.id)!) }
@@ -723,7 +747,7 @@ export class TrainingRoom extends TrainingRoomBase {
       case "berry": return this.dispatcher.dispatch(new OnPickBerryCommand(), { playerId: p.id, berryIndex: action.index! })
       case "catch": return this.dispatcher.dispatch(new OnPokemonCatchCommand(), { client, playerId: p.id, id: action.id! })
       case "reroll": return this.dispatcher.dispatch(new OnShopRerollCommand(), p.id)
-      case "xp": return this.dispatcher.dispatch(new OnLevelUpCommand(), p.id)
+      case "xp": return this.dispatcher.dispatch(new OnLevelUpCommand(), p.id as any)
       case "sell":
         if (!action.id || !p.board.has(action.id)) throw new Error("Unknown unit.")
         return this.dispatcher.dispatch(new OnSellPokemonCommand(), { client, pokemonId: action.id })

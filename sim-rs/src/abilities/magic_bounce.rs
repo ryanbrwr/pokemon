@@ -15,7 +15,8 @@ impl AbilityStrategy for MagicBounceStrategy {
     // port of magic-bounce.ts:MagicBounceStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
-        status::trigger_magic_bounce(sim, pokemon, 5000.0);
+        status::trigger_magic_bounce(sim, pokemon, 4000.0);
+        status::trigger_silence(sim, pokemon, 4000.0, Some(pokemon));
     }
 }
 

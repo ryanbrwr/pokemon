@@ -14,10 +14,8 @@ case "$suite" in
 esac
 scratch=${TMPDIR:-/tmp}/pac-game-parity-selfplay-$suite
 mkdir -p $gp/.build $data/logs $data/traces
-esbuild=.full-upstream/node_modules/.bin/esbuild
 for entry in recorder game-oracle; do
-  $esbuild $gp/$entry.ts --bundle --platform=node --format=cjs --packages=external \
-    --tsconfig=tsconfig.full.json --outfile=$gp/.build/$entry.cjs --log-level=warning
+  node sim-rs/tools/bundle.mjs $gp/$entry.ts $gp/.build/$entry.cjs
 done
 export NODE_PATH="$PWD/.full-upstream/node_modules"
 run() { # label seed games candidate [opponent]

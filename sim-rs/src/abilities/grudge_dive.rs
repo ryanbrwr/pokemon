@@ -20,7 +20,7 @@ impl AbilityStrategy for GrudgeDiveStrategy {
         let nb_fallen_allies = board::get_fallen_allies_count(sim, pokemon);
         target.handle_special_damage(sim, damage + nb_fallen_allies * damage_per_fallen_ally, AttackType::SPECIAL, Some(pokemon), crit, true);
         if !sim[pokemon].items.has(Item::PROTECTIVE_PADS) {
-            pokemon.handle_special_damage(sim, recoil, AttackType::PHYSICAL, Some(pokemon), crit, true);
+            pokemon.handle_special_damage(sim, recoil, AttackType::PHYSICAL, Some(pokemon), false, false);
         }
     }
 }

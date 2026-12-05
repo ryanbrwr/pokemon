@@ -22,11 +22,11 @@ impl AbilityStrategy for StaticShockStrategy {
         let shield = by_stars(&[10.0, 20.0, 30.0, 60.0], sim[pokemon].stars, 60.0);
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
         let adjacent_cells = sim.board.get_adjacent_cells(sim[pokemon].position_x, sim[pokemon].position_y, false);
-        let fairy_count = adjacent_cells.iter().filter(|c| c.value.map(|v| sim[v].types.has(Synergy::FAIRY)).unwrap_or(false)).count() as f64;
+        let fairy_count = adjacent_cells.iter().filter(|c| c.value.map(|v| v.has_synergy(sim, Synergy::FAIRY)).unwrap_or(false)).count() as f64;
         if fairy_count > 0.0 {
             pokemon.handle_heal(sim, heal * fairy_count, pokemon, 1.0, crit);
         }
-        let electric_count = adjacent_cells.iter().filter(|c| c.value.map(|v| sim[v].types.has(Synergy::ELECTRIC)).unwrap_or(false)).count() as f64;
+        let electric_count = adjacent_cells.iter().filter(|c| c.value.map(|v| v.has_synergy(sim, Synergy::ELECTRIC)).unwrap_or(false)).count() as f64;
         if electric_count > 0.0 {
             pokemon.add_shield(sim, shield * electric_count, pokemon, 1.0, crit);
         }

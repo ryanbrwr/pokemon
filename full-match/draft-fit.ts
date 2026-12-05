@@ -2,7 +2,7 @@ import { SetSchema } from "../.full-upstream/node_modules/@colyseus/schema"
 import { ItemStats, SynergyTiersThresholds } from "../.full-upstream/app/config"
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
 import type { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokemon"
-import { computeSynergies } from "../.full-upstream/app/models/colyseus-models/synergies"
+import { previewSynergies } from "./synergy-preview"
 import type { IPokemon } from "../.full-upstream/app/types"
 import { Ability } from "../.full-upstream/app/types/enum/Ability"
 import { Stat } from "../.full-upstream/app/types/enum/Game"
@@ -89,7 +89,7 @@ export function chooseRoleAwareDraft(player: Player, slots: number, options: rea
   const spareEquipment = [Math.max(0, ...supply.map(item => item.tank)), Math.max(0, ...supply.map(item => item.damage))]
   const score = (team: readonly Profile[]) => {
     const units = team.concat(permanent)
-    const counts = computeSynergies(units.map(preview), player.bonusSynergies, player.specialGameRule)
+    const counts = previewSynergies(units.map(preview), player.bonusSynergies, player.specialGameRule)
     let traits = 0
     for (const [trait, count] of counts) {
       const level = SynergyTiersThresholds[trait].filter(n => count >= n).length

@@ -19,8 +19,11 @@ impl AbilityStrategy for GlaciateStrategy {
         let damage = by_stars(&[30.0, 40.0, 50.0, 100.0], stars, 100.0) + ice_synergy_level * by_stars(&[10.0, 10.0, 10.0, 20.0], stars, 20.0);
         sim[pokemon].commands.push(SimulationCommand::delayed(
             move |sim| {
-                let (x, y) = (sim[target].position_x, sim[target].position_y);
-                for cell in sim.board.get_adjacent_cells(x, y, true) {
+                let target_x = sim[target].position_x;
+                let target_y = sim[target].position_y;
+                let cells = sim.board.get_adjacent_cells(target_x, target_y, true);
+                // targets list only feeds the GLACIATE_HIT broadcast (visual)
+                for cell in cells {
                     if let Some(v) = cell.value {
                         if sim[v].team != sim[pokemon].team {
                             v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
@@ -28,7 +31,7 @@ impl AbilityStrategy for GlaciateStrategy {
                     }
                 }
             },
-            300.0,
+            crate::data::cfg("abilities", "AbilityConfigs", &["GLACIATE", "impactDelay"]),
         ));
     }
 }

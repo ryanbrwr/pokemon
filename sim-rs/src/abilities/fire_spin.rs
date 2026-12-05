@@ -30,7 +30,7 @@ impl AbilityStrategy for FireSpinStrategy {
                 if sim[pokemon].team != sim[v].team {
                     v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
                     // upstream: cell.value.status.triggerBurn(3000, target, pokemon)
-                    crate::models::status::trigger_burn_on(sim, v, target, 3000.0, Some(pokemon));
+                    crate::models::status::trigger_burn(sim, v, 3000.0, Some(pokemon));
                 }
             }
         }

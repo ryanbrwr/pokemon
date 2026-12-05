@@ -8753,6 +8753,28 @@ pub const SYNERGY_ARRAY: [Synergy; 32] = [Synergy::NORMAL, Synergy::FLYING, Syne
 pub const FLOWER_POTS: [FlowerPot; 5] = [FlowerPot::PINK, FlowerPot::YELLOW, FlowerPot::WHITE, FlowerPot::BLUE, FlowerPot::ORANGE];
 pub const SPECIAL_ITEMS: [Item; 107] = [Item::TREASURE_BOX, Item::AMULET_COIN, Item::GIMMIGHOUL_COIN, Item::EXCHANGE_TICKET, Item::RECYCLE_TICKET, Item::BRONZE_DOJO_TICKET, Item::SILVER_DOJO_TICKET, Item::GOLD_DOJO_TICKET, Item::MISSION_ORDER_PINK, Item::MISSION_ORDER_RED, Item::MISSION_ORDER_BLUE, Item::MISSION_ORDER_GREEN, Item::MISSION_ORDER_GOLD, Item::AQUA_MONICA, Item::FIERY_DRUM, Item::GRASS_CORNET, Item::ICY_FLUTE, Item::ROCK_HORN, Item::SKY_MELODICA, Item::TERRA_CYMBAL, Item::EGG_FOR_SELL, Item::PICNIC_SET, Item::WANTED_NOTICE, Item::LEADERS_CREST, Item::LAPRAS_PASSPORT, Item::SOOTHE_BELL, Item::SHINY_STONE, Item::ARMOR_FOSSIL, Item::CLAW_FOSSIL, Item::DOME_FOSSIL, Item::HELIX_FOSSIL, Item::JAW_FOSSIL, Item::PLUME_FOSSIL, Item::ROOT_FOSSIL, Item::SAIL_FOSSIL, Item::SKULL_FOSSIL, Item::COIN, Item::NUGGET, Item::BIG_NUGGET, Item::TRASH, Item::CELL_BATTERY, Item::OLD_ROD, Item::GOOD_ROD, Item::SUPER_ROD, Item::CHEF_HAT, Item::RICH_MULCH, Item::AMAZE_MULCH, Item::ROTOM_CATALOG, Item::TEAL_MASK, Item::WELLSPRING_MASK, Item::CORNERSTONE_MASK, Item::HEARTHFLAME_MASK, Item::ZYGARDE_CUBE, Item::METEORITE, Item::AUSPICIOUS_ARMOR, Item::MALICIOUS_ARMOR, Item::MYSTERY_BOX, Item::RUSTED_SWORD, Item::SCROLL_OF_WATERS, Item::SCROLL_OF_DARKNESS, Item::MEMORY_DISCS, Item::FIRE_MEMORY, Item::FOSSIL_MEMORY, Item::PSYCHIC_MEMORY, Item::WATER_MEMORY, Item::ELECTRIC_MEMORY, Item::FAIRY_MEMORY, Item::DARK_MEMORY, Item::GRASS_MEMORY, Item::ICE_MEMORY, Item::FIGHTING_MEMORY, Item::POISON_MEMORY, Item::SOUND_MEMORY, Item::STEEL_MEMORY, Item::FLYING_MEMORY, Item::ROCK_MEMORY, Item::GROUND_MEMORY, Item::FIELD_MEMORY, Item::GHOST_MEMORY, Item::LIGHT_MEMORY, Item::NORMAL_MEMORY, Item::BUG_MEMORY, Item::GOURMET_MEMORY, Item::MONSTER_MEMORY, Item::AQUATIC_MEMORY, Item::DRAGON_MEMORY, Item::FLORA_MEMORY, Item::COMFEY, Item::TATSUGIRI_CURLY, Item::TATSUGIRI_DROOPY, Item::TATSUGIRI_STRETCHY, Item::BALL, Item::VANILLA_FLAVOR, Item::RUBY_FLAVOR, Item::MATCHA_FLAVOR, Item::MINT_FLAVOR, Item::LEMON_FLAVOR, Item::SALTED_FLAVOR, Item::RUBY_SWIRL_FLAVOR, Item::CARAMEL_SWIRL_FLAVOR, Item::RAINBOW_SWIRL_FLAVOR, Item::RED_NECTAR, Item::PURPLE_NECTAR, Item::YELLOW_NECTAR, Item::PINK_NECTAR, Item::RED_SCALE, Item::EXP_SHARE];
 pub const UNHOLDABLE_ITEMS: [Item; 223] = [Item::SUN_STONE, Item::HEAT_ROCK, Item::DAMP_ROCK, Item::ICY_ROCK, Item::SMOOTH_ROCK, Item::BLACK_AUGURITE, Item::FLOAT_STONE, Item::ELECTRIC_QUARTZ, Item::MIST_STONE, Item::BLOOD_STONE, Item::SMELLY_CLAY, Item::ODD_KEYSTONE, Item::SUPER_ROD, Item::GOOD_ROD, Item::OLD_ROD, Item::BLAST_WAND, Item::HP_SWAP_WAND, Item::SPIRIT_WAND, Item::LONG_WAND, Item::CONFUSE_WAND, Item::PETRIFY_WAND, Item::SLOW_WAND, Item::SLUMBER_WAND, Item::GUIDING_WAND, Item::SURROUND_WAND, Item::POUNCE_WAND, Item::TWO_EDGED_WAND, Item::WARP_WAND, Item::SWITCHER_WAND, Item::WHIRLWIND_WAND, Item::TUNNEL_WAND, Item::TM_RAGE, Item::TM_RETURN, Item::TM_COUNTER, Item::TM_DISABLE, Item::TM_BULK_UP, Item::TM_CHARGE, Item::TM_REFLECT, Item::TM_PAYDAY, Item::TM_FOCUS_PUNCH, Item::TM_HYPER_BEAM, Item::TM_SUBSTITUTE, Item::TM_SKILL_SWAP, Item::VANILLA_FLAVOR, Item::RUBY_FLAVOR, Item::MATCHA_FLAVOR, Item::MINT_FLAVOR, Item::LEMON_FLAVOR, Item::SALTED_FLAVOR, Item::RUBY_SWIRL_FLAVOR, Item::CARAMEL_SWIRL_FLAVOR, Item::RAINBOW_SWIRL_FLAVOR, Item::OLIVE_OIL, Item::RAGE_CANDY_BAR, Item::ROCK_SALT, Item::TEA, Item::CURRY, Item::POFFIN, Item::CASTELIACONE, Item::WHIPPED_DREAM, Item::TART_APPLE, Item::SWEET_APPLE, Item::SIRUPY_APPLE, Item::LEFTOVERS, Item::HERBA_MYSTICA, Item::HERBA_MYSTICA_SWEET, Item::HERBA_MYSTICA_SPICY, Item::HERBA_MYSTICA_SOUR, Item::HERBA_MYSTICA_BITTER, Item::HERBA_MYSTICA_SALTY, Item::HONEY, Item::BLACK_SLUDGE, Item::FRUIT_JUICE, Item::NUTRITIOUS_EGG, Item::LEEK, Item::LARGE_LEEK, Item::MOOMOO_MILK, Item::SMOKED_FILET, Item::SPINDA_COCKTAIL, Item::LUCKY_EGG, Item::BERRY_JUICE, Item::BINDING_MOCHI, Item::STRAWBERRY_SWEET, Item::LOVE_SWEET, Item::BERRY_SWEET, Item::CLOVER_SWEET, Item::FLOWER_SWEET, Item::STAR_SWEET, Item::RIBBON_SWEET, Item::SWEETS, Item::SANDWICH, Item::HEARTY_STEW, Item::MUSHROOMS, Item::TINY_MUSHROOM, Item::BIG_MUSHROOM, Item::BALM_MUSHROOM, Item::RICE, Item::RAINBOW_BEAN, Item::BERRIES, Item::NORMAL_GEM, Item::GRASS_GEM, Item::FIRE_GEM, Item::WATER_GEM, Item::ELECTRIC_GEM, Item::FIGHTING_GEM, Item::PSYCHIC_GEM, Item::DARK_GEM, Item::STEEL_GEM, Item::GROUND_GEM, Item::POISON_GEM, Item::DRAGON_GEM, Item::FIELD_GEM, Item::MONSTER_GEM, Item::HUMAN_GEM, Item::AQUATIC_GEM, Item::BUG_GEM, Item::FLYING_GEM, Item::FLORA_GEM, Item::ROCK_GEM, Item::GHOST_GEM, Item::FAIRY_GEM, Item::ICE_GEM, Item::FOSSIL_GEM, Item::SOUND_GEM, Item::ARTIFICIAL_GEM, Item::LIGHT_GEM, Item::WILD_GEM, Item::AMORPHOUS_GEM, Item::GOURMET_GEM, Item::RICH_MULCH, Item::AMAZE_MULCH, Item::MISSION_ORDER_PINK, Item::MISSION_ORDER_RED, Item::MISSION_ORDER_BLUE, Item::MISSION_ORDER_GREEN, Item::MISSION_ORDER_GOLD, Item::MISSION_ORDER_BLACK, Item::AQUA_MONICA, Item::FIERY_DRUM, Item::GRASS_CORNET, Item::ICY_FLUTE, Item::ROCK_HORN, Item::SKY_MELODICA, Item::TERRA_CYMBAL, Item::NORMAL_SHARD, Item::FIRE_SHARD, Item::WATER_SHARD, Item::GRASS_SHARD, Item::ELECTRIC_SHARD, Item::ICE_SHARD, Item::FIGHTING_SHARD, Item::POISON_SHARD, Item::GROUND_SHARD, Item::FLYING_SHARD, Item::PSYCHIC_SHARD, Item::BUG_SHARD, Item::ROCK_SHARD, Item::GHOST_SHARD, Item::DRAGON_SHARD, Item::DARK_SHARD, Item::STEEL_SHARD, Item::FAIRY_SHARD, Item::FIELD_SHARD, Item::MONSTER_SHARD, Item::HUMAN_SHARD, Item::AQUATIC_SHARD, Item::FLORA_SHARD, Item::WILD_SHARD, Item::AMORPHOUS_SHARD, Item::ARTIFICIAL_SHARD, Item::LIGHT_SHARD, Item::GOURMET_SHARD, Item::BABY_SHARD, Item::FOSSIL_SHARD, Item::SOUND_SHARD, Item::STELLAR_SHARD, Item::BERRIES_GIFT, Item::SWEETS_GIFT, Item::DITTO_GIFT, Item::TICKET_BUNDLE, Item::HATCH_BUNDLE, Item::REGIONAL_TOUR, Item::BANQUET, Item::SMALL_EXP_GIFT, Item::GEMS_BUNDLE, Item::POTION, Item::FORAGE_BAG, Item::PRETTY_BOX, Item::COLLECTION_BOX, Item::LARGE_EXP_GIFT, Item::EMERA, Item::GOLDEN_EMERA, Item::UNCOMMON_GIFT, Item::RARE_GIFT, Item::COMMON_GIFT, Item::EPIC_GIFT, Item::ULTRA_GIFT, Item::UNIQUE_GIFT, Item::LEGENDARY_GIFT, Item::STAR_GIFT, Item::TOOLBOX, Item::DELUXE_BOX, Item::METEORITE, Item::ROTOM_CATALOG, Item::MYSTERY_BOX, Item::TREASURE_BOX, Item::ZYGARDE_CUBE, Item::SCROLL_OF_DARKNESS, Item::SCROLL_OF_WATERS, Item::AUSPICIOUS_ARMOR, Item::MALICIOUS_ARMOR, Item::CELL_BATTERY, Item::GIMMIGHOUL_COIN, Item::EGG_FOR_SELL, Item::EXCHANGE_TICKET, Item::COIN, Item::NUGGET, Item::BIG_NUGGET, Item::WANTED_NOTICE, Item::LEADERS_CREST, Item::LAPRAS_PASSPORT, Item::REPEAT_BALL, Item::AWAKENING_EMERA];
+pub const BURIED_TRASH: [Item; 5] = [Item::TRASH, Item::LEFTOVERS, Item::COIN, Item::NUGGET, Item::FOSSIL_STONE];
+pub const FOSSIL_STONES: [Item; 9] = [Item::ARMOR_FOSSIL, Item::CLAW_FOSSIL, Item::DOME_FOSSIL, Item::HELIX_FOSSIL, Item::JAW_FOSSIL, Item::PLUME_FOSSIL, Item::ROOT_FOSSIL, Item::SAIL_FOSSIL, Item::SKULL_FOSSIL];
+pub const TERA_SHARDS: [Item; 32] = [Item::NORMAL_SHARD, Item::FIRE_SHARD, Item::WATER_SHARD, Item::GRASS_SHARD, Item::ELECTRIC_SHARD, Item::ICE_SHARD, Item::FIGHTING_SHARD, Item::POISON_SHARD, Item::GROUND_SHARD, Item::FLYING_SHARD, Item::PSYCHIC_SHARD, Item::BUG_SHARD, Item::ROCK_SHARD, Item::GHOST_SHARD, Item::DRAGON_SHARD, Item::DARK_SHARD, Item::STEEL_SHARD, Item::FAIRY_SHARD, Item::FIELD_SHARD, Item::MONSTER_SHARD, Item::HUMAN_SHARD, Item::AQUATIC_SHARD, Item::FLORA_SHARD, Item::WILD_SHARD, Item::AMORPHOUS_SHARD, Item::ARTIFICIAL_SHARD, Item::LIGHT_SHARD, Item::GOURMET_SHARD, Item::BABY_SHARD, Item::FOSSIL_SHARD, Item::SOUND_SHARD, Item::STELLAR_SHARD];
+pub const Z_CRYSTALS: [Item; 32] = [Item::ALUMINIUM_Z, Item::ANTHROPIUM_Z, Item::AQUARIUM_Z, Item::BUGINIUM_Z, Item::COLOSSIUM_Z, Item::CONCERTIUM_Z, Item::DARKIUM_Z, Item::DELICIUM_Z, Item::DIAPERIUM_Z, Item::DRAGONIUM_Z, Item::ELECTRIUM_Z, Item::FAIRIUM_Z, Item::FERALIUM_Z, Item::FIELDIUM_Z, Item::FIGHTIUM_Z, Item::FIRIUM_Z, Item::FLYNIUM_Z, Item::GHOSTIUM_Z, Item::GRASSIUM_Z, Item::GROUNDIUM_Z, Item::ICIUM_Z, Item::NORMALIUM_Z, Item::PETALIUM_Z, Item::PETROLIUM_Z, Item::PHOTONIUM_Z, Item::POISONIUM_Z, Item::PSYCHIUM_Z, Item::ROCKIUM_Z, Item::SLIMIUM_Z, Item::STEELIUM_Z, Item::STELLARIUM_Z, Item::WATERIUM_Z];
+pub const ATLAS_ITEMS: [Item; 11] = [Item::DYNAMAX_BAND, Item::RARE_CANDY, Item::GOLD_MASK, Item::STAR_PIECE, Item::REPEAT_BALL, Item::GOLD_BOW, Item::TERA_ORB, Item::LOOPLET, Item::Z_RING, Item::MEGA_STONE, Item::AWAKENING_EMERA];
+pub const ABSORBED_ITEMS: [Item; 3] = [Item::TATSUGIRI_CURLY, Item::TATSUGIRI_DROOPY, Item::TATSUGIRI_STRETCHY];
+pub const MEGA_PKM: [Pkm; 42] = [Pkm::MEGA_ABSOL, Pkm::MEGA_AERODACTYL, Pkm::MEGA_ALAKAZAM, Pkm::MEGA_ALTARIA, Pkm::MEGA_BANETTE, Pkm::MEGA_CAMERUPT, Pkm::MEGA_CHARIZARD_X, Pkm::MEGA_CHARIZARD_Y, Pkm::MEGA_DARKRAI, Pkm::MEGA_DELPHOX, Pkm::MEGA_DIANCIE, Pkm::MEGA_DRAGALGE, Pkm::MEGA_DRAGONITE, Pkm::MEGA_DRAMPA, Pkm::MEGA_EELEKTROSS, Pkm::MEGA_EXCADRILL, Pkm::MEGA_FERALIGATR, Pkm::MEGA_GALLADE, Pkm::MEGA_GARDEVOIR, Pkm::MEGA_GENGAR, Pkm::MEGA_GLALIE, Pkm::MEGA_HAWLUCHA, Pkm::MEGA_HOUNDOOM, Pkm::MEGA_LATIAS, Pkm::MEGA_LATIOS, Pkm::MEGA_LUCARIO, Pkm::MEGA_LOPUNNY, Pkm::MEGA_MANECTRIC, Pkm::MEGA_MAWILE, Pkm::MEGA_MEDICHAM, Pkm::MEGA_MEWTWO_X, Pkm::MEGA_MEWTWO_Y, Pkm::MEGA_RAYQUAZA, Pkm::MEGA_SABLEYE, Pkm::MEGA_SCRAFTY, Pkm::MEGA_SHARPEDO, Pkm::MEGA_SKARMORY, Pkm::MEGA_SLOWBRO, Pkm::MEGA_STEELIX, Pkm::MEGA_TYRANITAR, Pkm::MEGA_ZERAORA, Pkm::MEGA_ZYGARDE];
+pub const TATSUGIRIS: [Pkm; 3] = [Pkm::TATSUGIRI_CURLY, Pkm::TATSUGIRI_DROOPY, Pkm::TATSUGIRI_STRETCHY];
+pub const Z_MOVES: [Ability; 32] = [Ability::ACID_DOWNPOUR, Ability::ALL_OUT_PUMMELING, Ability::BABY_BOOM, Ability::BLACK_HOLE_ECLIPSE, Ability::BLOOM_DOOM, Ability::BREAKNECK_BLITZ, Ability::CALL_OF_THE_WILD, Ability::CONTINENTAL_CRUSH, Ability::CORKSCREW_CRASH, Ability::DEVASTATING_DRAKE, Ability::FOOD_FIGHT, Ability::FURIOUS_STAMPEDE, Ability::GIANT_RAFFLESIA, Ability::GIGAVOLT_HAVOC, Ability::GIZMOS_AND_GADGETS, Ability::HYDRO_VORTEX, Ability::INFERNO_OVERDRIVE, Ability::KAIJU_ATTACK, Ability::KNOWLEDGE_IS_POWER, Ability::LIGHT_THAT_BURNS_THE_SKY, Ability::NEVER_ENDING_NIGHTMARE, Ability::OCEANIC_OPERETTA, Ability::PALAEO_COLLAPSE, Ability::PURPLE_RAIN, Ability::STOKED_SPARKSURFER, Ability::SAVAGE_SPIN_OUT, Ability::SHATTERED_PSYCHE, Ability::SUBZERO_SLAMMER, Ability::SUPERSONIC_SKYSTRIKE, Ability::TECTONIC_RAGE, Ability::TERA_BLAST, Ability::TWINKLE_TACKLE];
+pub const SYNERGY_ITEMS: [Item; 56] = [Item::OLD_AMBER, Item::DAWN_STONE, Item::WATER_STONE, Item::THUNDER_STONE, Item::FIRE_STONE, Item::MOON_STONE, Item::DUSK_STONE, Item::LEAF_STONE, Item::ICE_STONE, Item::MACHO_BRACE, Item::LIGHT_BALL, Item::DRAGON_SCALE, Item::POKERUS_VIAL, Item::METRONOME, Item::METAL_COAT, Item::AIR_BALLOON, Item::PROTECTOR, Item::ELECTIRIZER, Item::MAGMARIZER, Item::EXPLORER_KIT, Item::SPELL_TAG, Item::SHED_SHELL, Item::COOKING_POT, Item::RUNNING_SHOES, Item::BERSERK_GENE, Item::SURFBOARD, Item::INCENSE, Item::FRIEND_BOW, Item::SHINY_STONE, Item::FIRE_MEMORY, Item::FOSSIL_MEMORY, Item::PSYCHIC_MEMORY, Item::WATER_MEMORY, Item::ELECTRIC_MEMORY, Item::FAIRY_MEMORY, Item::DARK_MEMORY, Item::GRASS_MEMORY, Item::ICE_MEMORY, Item::FIGHTING_MEMORY, Item::POISON_MEMORY, Item::SOUND_MEMORY, Item::STEEL_MEMORY, Item::FLYING_MEMORY, Item::ROCK_MEMORY, Item::GROUND_MEMORY, Item::FIELD_MEMORY, Item::GHOST_MEMORY, Item::LIGHT_MEMORY, Item::NORMAL_MEMORY, Item::BUG_MEMORY, Item::GOURMET_MEMORY, Item::MONSTER_MEMORY, Item::AQUATIC_MEMORY, Item::DRAGON_MEMORY, Item::FLORA_MEMORY, Item::TERA_ORB];
+pub const ITEM_COMPONENTS_SINGLE_FOSSIL: [Item; 10] = [Item::MIRACLE_SEED, Item::MYSTIC_WATER, Item::HEART_SCALE, Item::NEVER_MELT_ICE, Item::CHARCOAL, Item::MAGNET, Item::BLACK_GLASSES, Item::TWISTED_SPOON, Item::SILK_SCARF, Item::FOSSIL_STONE];
+pub const DUBIOUS_GADGETS: [Item; 7] = [Item::DIRE_HIT, Item::DUBIOUS_DISC, Item::EJECT_BUTTON, Item::GRIP_CLAW, Item::LUCKY_PUNCH, Item::PROGRESS_DEVICE, Item::UTILITY_UMBRELLA];
+pub const MUSHROOMS: [Item; 3] = [Item::TINY_MUSHROOM, Item::BIG_MUSHROOM, Item::BALM_MUSHROOM];
+pub const SYNERGY_ITEMS_NO_SPECIAL: [Item; 29] = [Item::OLD_AMBER, Item::DAWN_STONE, Item::WATER_STONE, Item::THUNDER_STONE, Item::FIRE_STONE, Item::MOON_STONE, Item::DUSK_STONE, Item::LEAF_STONE, Item::ICE_STONE, Item::MACHO_BRACE, Item::LIGHT_BALL, Item::DRAGON_SCALE, Item::POKERUS_VIAL, Item::METRONOME, Item::METAL_COAT, Item::AIR_BALLOON, Item::PROTECTOR, Item::ELECTIRIZER, Item::MAGMARIZER, Item::EXPLORER_KIT, Item::SPELL_TAG, Item::SHED_SHELL, Item::COOKING_POT, Item::RUNNING_SHOES, Item::BERSERK_GENE, Item::SURFBOARD, Item::INCENSE, Item::FRIEND_BOW, Item::SHINY_STONE];
+pub const MISSION_ORDERS: [Item; 6] = [Item::MISSION_ORDER_PINK, Item::MISSION_ORDER_RED, Item::MISSION_ORDER_BLUE, Item::MISSION_ORDER_GREEN, Item::MISSION_ORDER_GOLD, Item::MISSION_ORDER_BLACK];
+pub const ITEM_COMPONENTS_NO_SCARF: [Item; 9] = [Item::MIRACLE_SEED, Item::MYSTIC_WATER, Item::HEART_SCALE, Item::NEVER_MELT_ICE, Item::CHARCOAL, Item::MAGNET, Item::BLACK_GLASSES, Item::TWISTED_SPOON, Item::FOSSIL_STONE];
+pub const GIFTS: [Item; 26] = [Item::BERRIES_GIFT, Item::SWEETS_GIFT, Item::DITTO_GIFT, Item::TICKET_BUNDLE, Item::HATCH_BUNDLE, Item::REGIONAL_TOUR, Item::BANQUET, Item::SMALL_EXP_GIFT, Item::GEMS_BUNDLE, Item::POTION, Item::FORAGE_BAG, Item::PRETTY_BOX, Item::COLLECTION_BOX, Item::LARGE_EXP_GIFT, Item::EMERA, Item::GOLDEN_EMERA, Item::UNCOMMON_GIFT, Item::RARE_GIFT, Item::COMMON_GIFT, Item::EPIC_GIFT, Item::ULTRA_GIFT, Item::UNIQUE_GIFT, Item::LEGENDARY_GIFT, Item::STAR_GIFT, Item::TOOLBOX, Item::DELUXE_BOX];
+pub const DISHES_GOING_TO_INVENTORY: [Item; 7] = [Item::TART_APPLE, Item::SWEET_APPLE, Item::SIRUPY_APPLE, Item::TINY_MUSHROOM, Item::BIG_MUSHROOM, Item::BALM_MUSHROOM, Item::NANAB_BERRY];
+pub const EEVEELUTIONS: [Pkm; 8] = [Pkm::VAPOREON, Pkm::JOLTEON, Pkm::FLAREON, Pkm::ESPEON, Pkm::UMBREON, Pkm::LEAFEON, Pkm::SYLVEON, Pkm::GLACEON];
+pub const GIFTS_TIER1: [Item; 9] = [Item::BERRIES_GIFT, Item::SWEETS_GIFT, Item::DITTO_GIFT, Item::TICKET_BUNDLE, Item::HATCH_BUNDLE, Item::REGIONAL_TOUR, Item::BANQUET, Item::SMALL_EXP_GIFT, Item::EMERA];
+pub const GIFTS_TIER2: [Item; 9] = [Item::GEMS_BUNDLE, Item::POTION, Item::FORAGE_BAG, Item::PRETTY_BOX, Item::COLLECTION_BOX, Item::LARGE_EXP_GIFT, Item::UNCOMMON_GIFT, Item::RARE_GIFT, Item::GOLDEN_EMERA];
+pub const GIFTS_TIER3: [Item; 8] = [Item::COMMON_GIFT, Item::EPIC_GIFT, Item::ULTRA_GIFT, Item::UNIQUE_GIFT, Item::LEGENDARY_GIFT, Item::STAR_GIFT, Item::TOOLBOX, Item::DELUXE_BOX];
 /// upstream `PkmFamily` (`Pokemon`)
 pub fn pkm_family(k: Pkm) -> Option<Pkm> {
     match k {
@@ -11443,6 +11465,236 @@ pub fn weather_associated_to_synergy(k: Synergy) -> Option<Weather> {
 }
 
 pub const WEATHER_ASSOCIATED_TO_SYNERGY_KEYS: [Synergy; 13] = [Synergy::GRASS, Synergy::FIRE, Synergy::WATER, Synergy::GROUND, Synergy::FAIRY, Synergy::ICE, Synergy::ELECTRIC, Synergy::DARK, Synergy::FLYING, Synergy::WILD, Synergy::POISON, Synergy::GHOST, Synergy::NORMAL];
+
+/// upstream `ZMovesByCrystal` (`ZMoves`)
+pub fn z_moves_by_crystal(k: Item) -> Option<Ability> {
+    match k {
+        Item::ALUMINIUM_Z => Some(Ability::GIZMOS_AND_GADGETS),
+        Item::ANTHROPIUM_Z => Some(Ability::KNOWLEDGE_IS_POWER),
+        Item::AQUARIUM_Z => Some(Ability::STOKED_SPARKSURFER),
+        Item::BUGINIUM_Z => Some(Ability::SAVAGE_SPIN_OUT),
+        Item::COLOSSIUM_Z => Some(Ability::KAIJU_ATTACK),
+        Item::CONCERTIUM_Z => Some(Ability::OCEANIC_OPERETTA),
+        Item::DARKIUM_Z => Some(Ability::BLACK_HOLE_ECLIPSE),
+        Item::DELICIUM_Z => Some(Ability::FOOD_FIGHT),
+        Item::DIAPERIUM_Z => Some(Ability::BABY_BOOM),
+        Item::DRAGONIUM_Z => Some(Ability::DEVASTATING_DRAKE),
+        Item::ELECTRIUM_Z => Some(Ability::GIGAVOLT_HAVOC),
+        Item::FAIRIUM_Z => Some(Ability::TWINKLE_TACKLE),
+        Item::FERALIUM_Z => Some(Ability::CALL_OF_THE_WILD),
+        Item::FIELDIUM_Z => Some(Ability::FURIOUS_STAMPEDE),
+        Item::FIGHTIUM_Z => Some(Ability::ALL_OUT_PUMMELING),
+        Item::FIRIUM_Z => Some(Ability::INFERNO_OVERDRIVE),
+        Item::FLYNIUM_Z => Some(Ability::SUPERSONIC_SKYSTRIKE),
+        Item::GHOSTIUM_Z => Some(Ability::NEVER_ENDING_NIGHTMARE),
+        Item::GRASSIUM_Z => Some(Ability::BLOOM_DOOM),
+        Item::GROUNDIUM_Z => Some(Ability::TECTONIC_RAGE),
+        Item::ICIUM_Z => Some(Ability::SUBZERO_SLAMMER),
+        Item::NORMALIUM_Z => Some(Ability::BREAKNECK_BLITZ),
+        Item::PETALIUM_Z => Some(Ability::GIANT_RAFFLESIA),
+        Item::PETROLIUM_Z => Some(Ability::PALAEO_COLLAPSE),
+        Item::PHOTONIUM_Z => Some(Ability::LIGHT_THAT_BURNS_THE_SKY),
+        Item::POISONIUM_Z => Some(Ability::ACID_DOWNPOUR),
+        Item::PSYCHIUM_Z => Some(Ability::SHATTERED_PSYCHE),
+        Item::ROCKIUM_Z => Some(Ability::CONTINENTAL_CRUSH),
+        Item::SLIMIUM_Z => Some(Ability::PURPLE_RAIN),
+        Item::STELLARIUM_Z => Some(Ability::TERA_BLAST),
+        Item::STEELIUM_Z => Some(Ability::CORKSCREW_CRASH),
+        Item::WATERIUM_Z => Some(Ability::HYDRO_VORTEX),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const Z_MOVES_BY_CRYSTAL_KEYS: [Item; 32] = [Item::ALUMINIUM_Z, Item::ANTHROPIUM_Z, Item::AQUARIUM_Z, Item::BUGINIUM_Z, Item::COLOSSIUM_Z, Item::CONCERTIUM_Z, Item::DARKIUM_Z, Item::DELICIUM_Z, Item::DIAPERIUM_Z, Item::DRAGONIUM_Z, Item::ELECTRIUM_Z, Item::FAIRIUM_Z, Item::FERALIUM_Z, Item::FIELDIUM_Z, Item::FIGHTIUM_Z, Item::FIRIUM_Z, Item::FLYNIUM_Z, Item::GHOSTIUM_Z, Item::GRASSIUM_Z, Item::GROUNDIUM_Z, Item::ICIUM_Z, Item::NORMALIUM_Z, Item::PETALIUM_Z, Item::PETROLIUM_Z, Item::PHOTONIUM_Z, Item::POISONIUM_Z, Item::PSYCHIUM_Z, Item::ROCKIUM_Z, Item::SLIMIUM_Z, Item::STELLARIUM_Z, Item::STEELIUM_Z, Item::WATERIUM_Z];
+
+/// upstream `SynergyGivenByGem` (`Item`)
+pub fn synergy_given_by_gem(k: Item) -> Option<Synergy> {
+    match k {
+        Item::NORMAL_GEM => Some(Synergy::NORMAL),
+        Item::GRASS_GEM => Some(Synergy::GRASS),
+        Item::FIRE_GEM => Some(Synergy::FIRE),
+        Item::WATER_GEM => Some(Synergy::WATER),
+        Item::ELECTRIC_GEM => Some(Synergy::ELECTRIC),
+        Item::FIGHTING_GEM => Some(Synergy::FIGHTING),
+        Item::PSYCHIC_GEM => Some(Synergy::PSYCHIC),
+        Item::DARK_GEM => Some(Synergy::DARK),
+        Item::STEEL_GEM => Some(Synergy::STEEL),
+        Item::GROUND_GEM => Some(Synergy::GROUND),
+        Item::POISON_GEM => Some(Synergy::POISON),
+        Item::DRAGON_GEM => Some(Synergy::DRAGON),
+        Item::FIELD_GEM => Some(Synergy::FIELD),
+        Item::MONSTER_GEM => Some(Synergy::MONSTER),
+        Item::HUMAN_GEM => Some(Synergy::HUMAN),
+        Item::AQUATIC_GEM => Some(Synergy::AQUATIC),
+        Item::BUG_GEM => Some(Synergy::BUG),
+        Item::FLYING_GEM => Some(Synergy::FLYING),
+        Item::FLORA_GEM => Some(Synergy::FLORA),
+        Item::ROCK_GEM => Some(Synergy::ROCK),
+        Item::GHOST_GEM => Some(Synergy::GHOST),
+        Item::FAIRY_GEM => Some(Synergy::FAIRY),
+        Item::ICE_GEM => Some(Synergy::ICE),
+        Item::FOSSIL_GEM => Some(Synergy::FOSSIL),
+        Item::SOUND_GEM => Some(Synergy::SOUND),
+        Item::ARTIFICIAL_GEM => Some(Synergy::ARTIFICIAL),
+        Item::LIGHT_GEM => Some(Synergy::LIGHT),
+        Item::WILD_GEM => Some(Synergy::WILD),
+        Item::AMORPHOUS_GEM => Some(Synergy::AMORPHOUS),
+        Item::GOURMET_GEM => Some(Synergy::GOURMET),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const SYNERGY_GIVEN_BY_GEM_KEYS: [Item; 30] = [Item::NORMAL_GEM, Item::GRASS_GEM, Item::FIRE_GEM, Item::WATER_GEM, Item::ELECTRIC_GEM, Item::FIGHTING_GEM, Item::PSYCHIC_GEM, Item::DARK_GEM, Item::STEEL_GEM, Item::GROUND_GEM, Item::POISON_GEM, Item::DRAGON_GEM, Item::FIELD_GEM, Item::MONSTER_GEM, Item::HUMAN_GEM, Item::AQUATIC_GEM, Item::BUG_GEM, Item::FLYING_GEM, Item::FLORA_GEM, Item::ROCK_GEM, Item::GHOST_GEM, Item::FAIRY_GEM, Item::ICE_GEM, Item::FOSSIL_GEM, Item::SOUND_GEM, Item::ARTIFICIAL_GEM, Item::LIGHT_GEM, Item::WILD_GEM, Item::AMORPHOUS_GEM, Item::GOURMET_GEM];
+
+/// upstream `TMPerAbility` (`Item`)
+pub fn tm_per_ability(k: Ability) -> Option<Item> {
+    match k {
+        Ability::RAGE => Some(Item::TM_RAGE),
+        Ability::RETURN => Some(Item::TM_RETURN),
+        Ability::COUNTER => Some(Item::TM_COUNTER),
+        Ability::DISABLE => Some(Item::TM_DISABLE),
+        Ability::BULK_UP => Some(Item::TM_BULK_UP),
+        Ability::CHARGE => Some(Item::TM_CHARGE),
+        Ability::REFLECT => Some(Item::TM_REFLECT),
+        Ability::PAYDAY => Some(Item::TM_PAYDAY),
+        Ability::FOCUS_PUNCH => Some(Item::TM_FOCUS_PUNCH),
+        Ability::HYPER_BEAM => Some(Item::TM_HYPER_BEAM),
+        Ability::SUBSTITUTE => Some(Item::TM_SUBSTITUTE),
+        Ability::SKILL_SWAP => Some(Item::TM_SKILL_SWAP),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const TM_PER_ABILITY_KEYS: [Ability; 12] = [Ability::RAGE, Ability::RETURN, Ability::COUNTER, Ability::DISABLE, Ability::BULK_UP, Ability::CHARGE, Ability::REFLECT, Ability::PAYDAY, Ability::FOCUS_PUNCH, Ability::HYPER_BEAM, Ability::SUBSTITUTE, Ability::SKILL_SWAP];
+
+/// upstream `TeraShardsBySynergy` (`Item`)
+pub fn tera_shards_by_synergy(k: Synergy) -> Option<Item> {
+    match k {
+        Synergy::NORMAL => Some(Item::NORMAL_SHARD),
+        Synergy::FIRE => Some(Item::FIRE_SHARD),
+        Synergy::WATER => Some(Item::WATER_SHARD),
+        Synergy::GRASS => Some(Item::GRASS_SHARD),
+        Synergy::ELECTRIC => Some(Item::ELECTRIC_SHARD),
+        Synergy::ICE => Some(Item::ICE_SHARD),
+        Synergy::FIGHTING => Some(Item::FIGHTING_SHARD),
+        Synergy::POISON => Some(Item::POISON_SHARD),
+        Synergy::GROUND => Some(Item::GROUND_SHARD),
+        Synergy::FLYING => Some(Item::FLYING_SHARD),
+        Synergy::PSYCHIC => Some(Item::PSYCHIC_SHARD),
+        Synergy::BUG => Some(Item::BUG_SHARD),
+        Synergy::ROCK => Some(Item::ROCK_SHARD),
+        Synergy::GHOST => Some(Item::GHOST_SHARD),
+        Synergy::DRAGON => Some(Item::DRAGON_SHARD),
+        Synergy::DARK => Some(Item::DARK_SHARD),
+        Synergy::STEEL => Some(Item::STEEL_SHARD),
+        Synergy::FAIRY => Some(Item::FAIRY_SHARD),
+        Synergy::FIELD => Some(Item::FIELD_SHARD),
+        Synergy::MONSTER => Some(Item::MONSTER_SHARD),
+        Synergy::HUMAN => Some(Item::HUMAN_SHARD),
+        Synergy::AQUATIC => Some(Item::AQUATIC_SHARD),
+        Synergy::FLORA => Some(Item::FLORA_SHARD),
+        Synergy::WILD => Some(Item::WILD_SHARD),
+        Synergy::AMORPHOUS => Some(Item::AMORPHOUS_SHARD),
+        Synergy::ARTIFICIAL => Some(Item::ARTIFICIAL_SHARD),
+        Synergy::LIGHT => Some(Item::LIGHT_SHARD),
+        Synergy::GOURMET => Some(Item::GOURMET_SHARD),
+        Synergy::BABY => Some(Item::BABY_SHARD),
+        Synergy::FOSSIL => Some(Item::FOSSIL_SHARD),
+        Synergy::SOUND => Some(Item::SOUND_SHARD),
+        Synergy::STELLAR => Some(Item::STELLAR_SHARD),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const TERA_SHARDS_BY_SYNERGY_KEYS: [Synergy; 32] = [Synergy::NORMAL, Synergy::FIRE, Synergy::WATER, Synergy::GRASS, Synergy::ELECTRIC, Synergy::ICE, Synergy::FIGHTING, Synergy::POISON, Synergy::GROUND, Synergy::FLYING, Synergy::PSYCHIC, Synergy::BUG, Synergy::ROCK, Synergy::GHOST, Synergy::DRAGON, Synergy::DARK, Synergy::STEEL, Synergy::FAIRY, Synergy::FIELD, Synergy::MONSTER, Synergy::HUMAN, Synergy::AQUATIC, Synergy::FLORA, Synergy::WILD, Synergy::AMORPHOUS, Synergy::ARTIFICIAL, Synergy::LIGHT, Synergy::GOURMET, Synergy::BABY, Synergy::FOSSIL, Synergy::SOUND, Synergy::STELLAR];
+
+/// upstream `ZCrystalsBySynergy` (`Item`)
+pub fn z_crystals_by_synergy(k: Synergy) -> Option<Item> {
+    match k {
+        Synergy::NORMAL => Some(Item::NORMALIUM_Z),
+        Synergy::GRASS => Some(Item::GRASSIUM_Z),
+        Synergy::FIRE => Some(Item::FIRIUM_Z),
+        Synergy::WATER => Some(Item::WATERIUM_Z),
+        Synergy::ELECTRIC => Some(Item::ELECTRIUM_Z),
+        Synergy::FIGHTING => Some(Item::FIGHTIUM_Z),
+        Synergy::PSYCHIC => Some(Item::PSYCHIUM_Z),
+        Synergy::DARK => Some(Item::DARKIUM_Z),
+        Synergy::STEEL => Some(Item::STEELIUM_Z),
+        Synergy::GROUND => Some(Item::GROUNDIUM_Z),
+        Synergy::POISON => Some(Item::POISONIUM_Z),
+        Synergy::DRAGON => Some(Item::DRAGONIUM_Z),
+        Synergy::FIELD => Some(Item::FIELDIUM_Z),
+        Synergy::MONSTER => Some(Item::COLOSSIUM_Z),
+        Synergy::HUMAN => Some(Item::ANTHROPIUM_Z),
+        Synergy::AQUATIC => Some(Item::AQUARIUM_Z),
+        Synergy::BUG => Some(Item::BUGINIUM_Z),
+        Synergy::FLYING => Some(Item::FLYNIUM_Z),
+        Synergy::FLORA => Some(Item::PETALIUM_Z),
+        Synergy::ROCK => Some(Item::ROCKIUM_Z),
+        Synergy::GHOST => Some(Item::GHOSTIUM_Z),
+        Synergy::FAIRY => Some(Item::FAIRIUM_Z),
+        Synergy::ICE => Some(Item::ICIUM_Z),
+        Synergy::FOSSIL => Some(Item::PETROLIUM_Z),
+        Synergy::SOUND => Some(Item::CONCERTIUM_Z),
+        Synergy::ARTIFICIAL => Some(Item::ALUMINIUM_Z),
+        Synergy::LIGHT => Some(Item::PHOTONIUM_Z),
+        Synergy::WILD => Some(Item::FERALIUM_Z),
+        Synergy::BABY => Some(Item::DIAPERIUM_Z),
+        Synergy::AMORPHOUS => Some(Item::SLIMIUM_Z),
+        Synergy::GOURMET => Some(Item::DELICIUM_Z),
+        Synergy::STELLAR => Some(Item::STELLARIUM_Z),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const Z_CRYSTALS_BY_SYNERGY_KEYS: [Synergy; 32] = [Synergy::NORMAL, Synergy::GRASS, Synergy::FIRE, Synergy::WATER, Synergy::ELECTRIC, Synergy::FIGHTING, Synergy::PSYCHIC, Synergy::DARK, Synergy::STEEL, Synergy::GROUND, Synergy::POISON, Synergy::DRAGON, Synergy::FIELD, Synergy::MONSTER, Synergy::HUMAN, Synergy::AQUATIC, Synergy::BUG, Synergy::FLYING, Synergy::FLORA, Synergy::ROCK, Synergy::GHOST, Synergy::FAIRY, Synergy::ICE, Synergy::FOSSIL, Synergy::SOUND, Synergy::ARTIFICIAL, Synergy::LIGHT, Synergy::WILD, Synergy::BABY, Synergy::AMORPHOUS, Synergy::GOURMET, Synergy::STELLAR];
+
+/// upstream `SynergyByTeraShards` (`Item`)
+pub fn synergy_by_tera_shards(k: Item) -> Option<Synergy> {
+    match k {
+        Item::NORMAL_SHARD => Some(Synergy::NORMAL),
+        Item::FIRE_SHARD => Some(Synergy::FIRE),
+        Item::WATER_SHARD => Some(Synergy::WATER),
+        Item::GRASS_SHARD => Some(Synergy::GRASS),
+        Item::ELECTRIC_SHARD => Some(Synergy::ELECTRIC),
+        Item::ICE_SHARD => Some(Synergy::ICE),
+        Item::FIGHTING_SHARD => Some(Synergy::FIGHTING),
+        Item::POISON_SHARD => Some(Synergy::POISON),
+        Item::GROUND_SHARD => Some(Synergy::GROUND),
+        Item::FLYING_SHARD => Some(Synergy::FLYING),
+        Item::PSYCHIC_SHARD => Some(Synergy::PSYCHIC),
+        Item::BUG_SHARD => Some(Synergy::BUG),
+        Item::ROCK_SHARD => Some(Synergy::ROCK),
+        Item::GHOST_SHARD => Some(Synergy::GHOST),
+        Item::DRAGON_SHARD => Some(Synergy::DRAGON),
+        Item::DARK_SHARD => Some(Synergy::DARK),
+        Item::STEEL_SHARD => Some(Synergy::STEEL),
+        Item::FAIRY_SHARD => Some(Synergy::FAIRY),
+        Item::FIELD_SHARD => Some(Synergy::FIELD),
+        Item::MONSTER_SHARD => Some(Synergy::MONSTER),
+        Item::HUMAN_SHARD => Some(Synergy::HUMAN),
+        Item::AQUATIC_SHARD => Some(Synergy::AQUATIC),
+        Item::FLORA_SHARD => Some(Synergy::FLORA),
+        Item::WILD_SHARD => Some(Synergy::WILD),
+        Item::AMORPHOUS_SHARD => Some(Synergy::AMORPHOUS),
+        Item::ARTIFICIAL_SHARD => Some(Synergy::ARTIFICIAL),
+        Item::LIGHT_SHARD => Some(Synergy::LIGHT),
+        Item::GOURMET_SHARD => Some(Synergy::GOURMET),
+        Item::BABY_SHARD => Some(Synergy::BABY),
+        Item::FOSSIL_SHARD => Some(Synergy::FOSSIL),
+        Item::SOUND_SHARD => Some(Synergy::SOUND),
+        Item::STELLAR_SHARD => Some(Synergy::STELLAR),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const SYNERGY_BY_TERA_SHARDS_KEYS: [Item; 32] = [Item::NORMAL_SHARD, Item::FIRE_SHARD, Item::WATER_SHARD, Item::GRASS_SHARD, Item::ELECTRIC_SHARD, Item::ICE_SHARD, Item::FIGHTING_SHARD, Item::POISON_SHARD, Item::GROUND_SHARD, Item::FLYING_SHARD, Item::PSYCHIC_SHARD, Item::BUG_SHARD, Item::ROCK_SHARD, Item::GHOST_SHARD, Item::DRAGON_SHARD, Item::DARK_SHARD, Item::STEEL_SHARD, Item::FAIRY_SHARD, Item::FIELD_SHARD, Item::MONSTER_SHARD, Item::HUMAN_SHARD, Item::AQUATIC_SHARD, Item::FLORA_SHARD, Item::WILD_SHARD, Item::AMORPHOUS_SHARD, Item::ARTIFICIAL_SHARD, Item::LIGHT_SHARD, Item::GOURMET_SHARD, Item::BABY_SHARD, Item::FOSSIL_SHARD, Item::SOUND_SHARD, Item::STELLAR_SHARD];
 
 /// upstream `PassivesAssociatedToWeather` in insertion order
 pub const PASSIVES_ASSOCIATED_TO_WEATHER: [(Weather, &[Passive]); 10] = [(Weather::RAIN, &[Passive::RAIN]), (Weather::DROUGHT, &[Passive::DROUGHT]), (Weather::ZENITH, &[Passive::ZENITH]), (Weather::SANDSTORM, &[Passive::SANDSTORM]), (Weather::MISTY, &[Passive::MISTY]), (Weather::SNOW, &[Passive::SNOW]), (Weather::STORM, &[Passive::STORM]), (Weather::NIGHT, &[Passive::NIGHT]), (Weather::WINDY, &[Passive::WINDY]), (Weather::NEUTRAL, &[Passive::AIRLOCK])];

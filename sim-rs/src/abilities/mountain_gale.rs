@@ -47,7 +47,7 @@ impl AbilityStrategy for MountainGaleStrategy {
             let t = sim.pick_random_in(&targets).unwrap();
             sim[pokemon].commands.push(SimulationCommand::delayed(
                 move |sim| {
-                    crate::models::status::trigger_flinch_on(sim, t, pokemon, 3000.0, None);
+                    crate::models::status::trigger_flinch(sim, t, 3000.0, Some(pokemon));
                     t.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
                 },
                 200.0 * i,

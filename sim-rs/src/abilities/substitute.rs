@@ -26,7 +26,7 @@ impl AbilityStrategy for SubstituteStrategy {
         if let Some((cx, cy)) = coord {
             let substitute = crate::models::pokemon_factory::create_pokemon_from_name(sim, Pkm::SUBSTITUTE);
             let p = &sim[pokemon];
-            let bonus_hp = js::round(by_stars(&[0.25, 0.25, 0.25, 0.5], p.stars, 0.5) * p.max_hp * (1.0 + p.ap / 100.0) * if crit { p.crit_power } else { 1.0 });
+            let bonus_hp = js::round(by_stars(&[0.5, 0.5, 0.5, 1.0, 1.5], p.stars, 1.5) * p.max_hp * (1.0 + p.ap / 100.0) * if crit { p.crit_power } else { 1.0 });
             sim[substitute].add_max_hp(bonus_hp);
             pokemon.move_to(sim, cx, cy, false);
             sim.add_pokemon(substitute, x, y, team, true, false);

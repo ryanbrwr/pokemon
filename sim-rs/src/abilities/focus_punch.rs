@@ -45,7 +45,7 @@ impl AbilityStrategy for FocusPunchStrategy {
                     }
                 } else {
                     // push as far as possible
-                    let damage_multiplier = by_stars(&[5.0, 5.0, 5.0, 10.0], sim[pokemon].stars, 10.0);
+                    let damage_multiplier = by_stars(&[5.0, 5.0, 5.0, 10.0, 20.0], sim[pokemon].stars, 20.0);
                     let damage = damage_multiplier * sim[pokemon].atk;
                     target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
                     if let (true, Some(c)) = (can_be_moved, farthest_empty_cell) {

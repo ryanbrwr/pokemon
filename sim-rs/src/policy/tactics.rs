@@ -189,7 +189,7 @@ pub fn prepare_neutral_encounter(g: &mut Game, s: Seat) -> bool {
     if field.len() < 3 {
         return false;
     }
-    let ids = pve::make_pve_board(g, &neutral, g.state.shiny_encounter, g.state.town_encounter);
+    let ids = pve::make_pve_board(g, &neutral, g.state.shiny_encounter, g.state.town_encounter == Some(crate::enums::Pkm::MAROWAK));
     let enemy = Side {
         name: "Neutral encounter".into(),
         units: ids.into_iter().map(|id| capture(g, id)).collect(),

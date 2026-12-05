@@ -21,6 +21,7 @@ impl AbilityStrategy for SkillSwapStrategy {
             let pref = sim[pokemon].ref_to_board_pokemon;
             if !(sim[pref].skill == Ability::SKETCH && sim[pref].tm == Ability::DEFAULT) {
                 sim[pref].skill = skill;
+                sim[pref].max_pp = sim[target].max_pp;
             }
             crate::abilities::process(sim, skill, pokemon, Some(target), crit, false);
         }

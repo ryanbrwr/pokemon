@@ -49,13 +49,12 @@ impl AbilityStrategy for IcicleMissileStrategy {
             if let Some(&tg) = rank.get(i) {
                 let target_x = sim[tg].position_x;
                 let target_y = sim[tg].position_y;
-                sim[pokemon].commands.push(SimulationCommand::delayed(
+                sim.commands.push(SimulationCommand::delayed(
                     move |sim| {
                         let entity_hit = sim.board.get_entity_on_cell(target_x, target_y);
                         if let Some(e) = entity_hit {
                             if sim[e].hp > 0.0 && sim[e].team != sim[pokemon].team {
-                                // upstream: entityHit.status.triggerFreeze(2000, tg, pokemon)
-                                crate::models::status::trigger_freeze_on(sim, e, tg, 2000.0, Some(pokemon));
+                                crate::models::status::trigger_freeze(sim, e, 2000.0, Some(pokemon));
                                 e.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
                             }
                         }

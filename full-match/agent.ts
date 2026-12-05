@@ -11,7 +11,7 @@ import { getBuyPrice } from "../.full-upstream/app/models/shop"
 import { canSell } from "../.full-upstream/app/core/pokemon-entity"
 import { getFreeSpaceOnBench, getMaxTeamSize } from "../.full-upstream/app/utils/board"
 import { EvolutionManager } from "../.full-upstream/app/core/evolution-logic/evolution-manager"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { type CountEvolutionRule, EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import type { Action, TrainingRoom } from "./room"
 import { baselinePolicy, type Policy } from "./policy"
 import { spendingState, type SpendingIntent } from "./spending-search"
@@ -305,7 +305,7 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
   let hold = needsTempo ? Math.min(normalHold, p.life <= 30 ? 0 : 8) : normalHold
   const getCopy = (name: Pkm) => name === Pkm.DEFAULT ? null : PokemonFactory.createPokemonFromName(name)
   const count = (name: Pkm) => owned().filter(p => p.name === name).length
-  const evolves = (candidate: Pokemon) => candidate.evolutionRule?.type === EvolutionRuleType.COUNT
+  const evolves = (candidate: Pokemon) => candidate.evolutionRule?.type === EvolutionType.COUNT
     && EvolutionManager.canEvolveIfGettingOne(candidate, p)
   const preferredFamilies = () => {
     const active = owned().filter(u => u.positionY > 0).sort((a, b) => unitPower(b) - unitPower(a))
@@ -352,10 +352,10 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
     (unit.types.has(plan.verticalTarget.trait) || focusedFamilies.has(family(unit.name)))
   const highRarity = (unit: Pokemon) => unit.rarity === Rarity.EPIC || unit.rarity === Rarity.ULTRA
   const forecastUpgrade = (unit: Pokemon) => {
-    if (unit.evolutionRule.type !== EvolutionRuleType.COUNT || !unit.hasEvolution || unit.evolution === Pkm.DEFAULT) return
+    if (unit.evolutionRule.type !== EvolutionType.COUNT || !unit.hasEvolution || unit.evolution === Pkm.DEFAULT) return
     const successor = getCopy(unit.evolution)
     if (!successor) return
-    const stock = owned().filter(entry => entry.name === unit.name && !entry.items.has(Item.EVIOLITE))
+    const stock = owned().filter(entry => entry.name === unit.name)
     const consumed = stock.filter(entry => entry.positionY > 0)
     const ordered = [...consumed, ...stock.filter(entry => entry.positionY === 0)]
     for (const entry of ordered) for (const item of entry.items) {
@@ -369,7 +369,7 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
     const value = consumed.length
       ? lineupScore(after, plan, policy) - lineupScore(field, plan, policy)
       : improvement([successor])
-    return { needed: unit.evolutionRule.numberRequired - stock.length, value }
+    return { needed: (unit.evolutionRule as CountEvolutionRule).numberRequired - stock.length, value }
   }
   const pivotValue = (unit: Pokemon) => {
     const current = improvement([unit])
@@ -378,13 +378,13 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
       const shortage = Math.max(0, (future?.needed ?? 1) - 1)
       return future ? Math.max(current, future.value * (shortage === 0 ? 0.90 : shortage === 1 ? 0.52 : 0.26) - shortage * 1.8) : current
     }
-    if (!highRarity(unit) || !unit.hasEvolution || unit.evolution === Pkm.DEFAULT || unit.evolutionRule.type !== EvolutionRuleType.COUNT) return current
+    if (!highRarity(unit) || !unit.hasEvolution || unit.evolution === Pkm.DEFAULT || unit.evolutionRule.type !== EvolutionType.COUNT) return current
     const successor = getCopy(unit.evolution)
     if (!successor) return current
-    const stock = owned().filter(owned => owned.name === unit.name && !owned.items.has(Item.EVIOLITE))
+    const stock = owned().filter(owned => owned.name === unit.name)
     const carrier = stock.find(owned => owned.positionY > 0 && owned.items.size > 0)
     if (carrier) for (const item of carrier.items) successor.items.add(item)
-    const shortage = Math.max(0, unit.evolutionRule.numberRequired - stock.length - 1)
+    const shortage = Math.max(0, (unit.evolutionRule as CountEvolutionRule).numberRequired - stock.length - 1)
     return Math.max(current, improvement([successor]) * (shortage === 0 ? 0.90 : shortage === 1 ? 0.52 : 0.26) - shortage * 1.8)
   }
   const sellSpare = () => {
@@ -475,7 +475,7 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
   const goal = stage < 4 ? 3 : stage < 7 + policy.levelPace ? 4 : stage < 10 + policy.levelPace ? 5
     : stage < 13 + policy.levelPace ? 6 : stage < 18 + policy.levelPace ? 7 : stage < policy.levelNineStage ? 8 : 9
   const desired = saveForNine || bankForNine ? 9 : Math.min(9, goal + (plan.leveling === "push" && stage >= 9 && stage < 18 ? 1 : 0))
-  const buyXp = () => room.dispatcher.dispatch(new OnLevelUpCommand(), p.id)
+  const buyXp = () => room.dispatcher.dispatch(new OnLevelUpCommand(), p.id as any)
   const baseShop = () => [...p.shop].map((name, index) => ({ index, unit: getCopy(name) }))
     .filter((offer): offer is { index: number; unit: Pokemon } => !!offer.unit)
   const buyAvailable = (onlyUpgrades: boolean) => {
@@ -501,7 +501,7 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
       if (disciplinedMarket && !upgrade && !starting && !activeFamily && !followsVertical(unit) &&
         !target(unit.name) && unit.name !== Pkm.DITTO) {
         const immediate = improvement([unit])
-        const buildsStrongPair = copies > 0 && unit.evolutionRule.type === EvolutionRuleType.COUNT &&
+        const buildsStrongPair = copies > 0 && unit.evolutionRule.type === EvolutionType.COUNT &&
           unit.hasEvolution && pivotValue(unit) >= 2.5
         const threshold = policy.marketDiscipline === 1 ? 2 : 3.5
         if (!buildsStrongPair && immediate < threshold) continue
@@ -597,11 +597,11 @@ export function playPrep(room: TrainingRoom, p: Player, plan: Plan, policy: Read
         return future && future.needed >= 1 && future.needed <= 2 && future.value >= 3
           ? [{ rarity: unit.rarity, needed: future.needed, value: future.value, price: getBuyPrice(unit.name, rule) }] : []
       }
-      const evolution = unit.hasEvolution && unit.evolutionRule.type === EvolutionRuleType.COUNT
+      const evolution = unit.hasEvolution && unit.evolutionRule.type === EvolutionType.COUNT
         ? getCopy(unit.evolution) : null
-      if (!evolution || unit.evolutionRule.type !== EvolutionRuleType.COUNT) return []
-      const needed = unit.evolutionRule.numberRequired - owned().filter(
-        other => other.name === unit.name && !other.items.has(Item.EVIOLITE)).length
+      if (!evolution || unit.evolutionRule.type !== EvolutionType.COUNT) return []
+      const needed = (unit.evolutionRule as CountEvolutionRule).numberRequired - owned().filter(
+        other => other.name === unit.name).length
       if (needed < 1 || needed > 2) return []
       const holder = field.find(other => other.name === unit.name && other.items.size > 0)
       if (holder) for (const item of holder.items) evolution.items.add(item)

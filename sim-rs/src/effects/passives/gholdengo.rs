@@ -15,7 +15,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
         OnSpawnEffect::new(None, |sim, entity, _player, _is_spawn| {
             if let Some(p) = entity.player(sim) {
                 if sim.players[p].money >= sim.players[p].max_interest * 10.0 {
-                    status::trigger_rune_protect(sim, entity, 60000.0, Some(entity));
+                    status::trigger_safeguard(sim, entity, 60000.0, Some(entity));
                 }
             }
         })

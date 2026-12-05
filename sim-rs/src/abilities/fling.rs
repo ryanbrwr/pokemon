@@ -29,7 +29,7 @@ impl AbilityStrategy for FlingStrategy {
             let mut receiver: Option<Eid> = None;
             let mut max_distance = 0;
             let field_allies: Vec<Eid> = sim.board.entities().into_iter().filter(|p| {
-                *p != pokemon && sim[*p].team == team && sim[*p].items.size() < 3 && !sim[*p].items.has(Item::BALL) && sim[*p].types.has(Synergy::FIELD)
+                *p != pokemon && sim[*p].team == team && sim[*p].items.size() < 3 && !sim[*p].items.has(Item::BALL) && p.has_synergy(sim, Synergy::FIELD)
             }).collect();
             let mut furthest_field_ally: Option<Eid> = None;
             for ally in field_allies {

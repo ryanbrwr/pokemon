@@ -23,12 +23,12 @@ impl AbilityStrategy for LusterPurgeStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        let damage = by_stars(&[10.0, 20.0, 30.0, 60.0], sim[pokemon].stars, 60.0);
+        let damage = by_stars(&[10.0, 20.0, 30.0, 60.0, 120.0], sim[pokemon].stars, 120.0);
         board::effect_in_line(sim, pokemon, target, |sim, cell| {
             if let Some(v) = cell.value {
                 if sim[v].team != sim[pokemon].team && distance_c(sim[pokemon].position_x, sim[pokemon].position_y, sim[v].position_x, sim[v].position_y) <= 4 {
                     v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-                    let d = by_stars(&[5.0, 5.0, 5.0, 10.0], sim[pokemon].stars, 10.0);
+                    let d = by_stars(&[5.0, 5.0, 5.0, 10.0, 15.0], sim[pokemon].stars, 15.0);
                     v.add_special_defense(sim, -d, pokemon, 0.0, false, false);
                 }
             }
@@ -45,7 +45,7 @@ impl AbilityStrategy for LusterPurgeStrategy {
                     }
                 });
             },
-            1000.0,
+            crate::data::data().config["abilities"]["AbilityConfigs"]["LUSTER_PURGE"]["returnDelay"].as_f64().unwrap_or(f64::NAN),
         ));
     }
 }

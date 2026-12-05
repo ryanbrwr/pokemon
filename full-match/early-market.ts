@@ -3,7 +3,7 @@ import { getPokemonData } from "../.full-upstream/app/models/precomputed/precomp
 import { getBuyPrice } from "../.full-upstream/app/models/shop"
 import type { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokemon"
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { GamePhaseState } from "../.full-upstream/app/types/enum/Game"
 import { Item } from "../.full-upstream/app/types/enum/Item"
 import { Pkm } from "../.full-upstream/app/types/enum/Pokemon"
@@ -54,19 +54,18 @@ function upgradeTier(copy: Pokemon) {
 }
 
 export function annotateEarlyMarket(room: TrainingRoom, p: Player, actions: readonly Action[], options: Option[]) {
-  if (!inEarlyMarketScope(room.state.stageLevel, room.state.phase)) return
+  if (!inEarlyMarketScope(room.state.stageLevel, room.state.phase!)) return
   if (actions.length !== options.length) throw new Error("The early market annotation changed legal action count.")
   const legalBuySlots = new Set(actions.filter(action => action.type === "buy").map(action => action.index))
   const ownedCopies = new Map<Pkm, Pokemon[]>()
   for (const unit of p.board.values()) {
-    if (unit.items.has(Item.EVIOLITE)) continue
     const copies = ownedCopies.get(unit.name) ?? []
     copies.push(unit)
     ownedCopies.set(unit.name, copies)
   }
   const shop = [...p.shop]
   const immediate = shop.map((name, slot) => legalBuySlots.has(slot) && ownedCopies.get(name)?.find(unit =>
-    unit.evolutionRule.type === EvolutionRuleType.COUNT && EvolutionManager.canEvolveIfGettingOne(unit, p)))
+    unit.evolutionRule.type === EvolutionType.COUNT && EvolutionManager.canEvolveIfGettingOne(unit, p)))
   for (const [index, action] of actions.entries()) {
     if (action.type !== "buy" && action.type !== "remove") continue
     if (options[index].kind !== action.type || action.index === undefined) throw new Error("Market menu order changed.")

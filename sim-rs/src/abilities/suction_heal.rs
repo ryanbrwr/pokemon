@@ -14,7 +14,7 @@ impl AbilityStrategy for SuctionHealStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, _prevent: bool) {
         default_process(sim, pokemon, target, crit, true);
         let Some(target) = target else { return };
-        let damage = by_stars(&[15.0, 30.0, 60.0, 120.0], sim[pokemon].stars, 120.0);
+        let damage = by_stars(&[15.0, 30.0, 60.0, 100.0, 200.0], sim[pokemon].stars, 200.0);
         let cells = board::get_cells_in_front(sim, pokemon, target, 2);
         for cell in cells {
             if let Some(v) = cell.value {

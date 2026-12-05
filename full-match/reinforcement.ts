@@ -4,16 +4,16 @@ import { ordinaryPositionChange, visitWidth } from "./move-visit-history"
 import { economicKinds, inTownEconomyScope, townEconomyWidth, townEconomyWeightLimit } from "./stage20-town-economy"
 import { readFileSync } from "node:fs"
 import { SetSchema } from "../.full-upstream/node_modules/@colyseus/schema"
-import { OnItemDroppedEffect, OnItemRemovedEffect } from "../.full-upstream/app/core/effects/effect"
+import { OnItemDroppedEffect, OnItemLostInCombatEffect } from "../.full-upstream/app/core/effects/effect"
 import { ItemEffects } from "../.full-upstream/app/core/effects/items"
 import { PassiveEffects } from "../.full-upstream/app/core/effects/passives"
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
 import type { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokemon"
-import { computeSynergies } from "../.full-upstream/app/models/colyseus-models/synergies"
+import { previewSynergies } from "./synergy-preview"
 import { ExpTable, ItemStats, SynergyTiersThresholds } from "../.full-upstream/app/config"
 import type { IPokemon } from "../.full-upstream/app/types"
 import { Ability } from "../.full-upstream/app/types/enum/Ability"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { ConsumableItems, Dishes, Item, ItemComponents, ItemRecipe, RemovableItems, Scarves, SynergyGivenByItem, SynergyStones, UnholdableItems } from "../.full-upstream/app/types/enum/Item"
 import { Stat, GamePhaseState } from "../.full-upstream/app/types/enum/Game"
 import { getPokemonData } from "../.full-upstream/app/models/precomputed/precomputed-pokemon-data"
@@ -371,7 +371,7 @@ function lateBoardPreview(player: Player, units: Pokemon[], bySquare: Map<number
       change(unit, copy)
       return copy
     })
-    const after = computeSynergies(board, player.bonusSynergies, player.specialGameRule)
+    const after = previewSynergies(board, player.bonusSynergies, player.specialGameRule)
     const afterDepths = new Map([...after].map(([trait, count]) => [trait, depth(trait, count)]))
     // These thresholds can trigger additional native changes to the held items or the board.
     if (equipmentSynergies.some(trait => (beforeDepths.get(trait) ?? 0) !== (afterDepths.get(trait) ?? 0))) return
@@ -400,7 +400,7 @@ function lateBoardPreview(player: Player, units: Pokemon[], bySquare: Map<number
     }
     const target = bySquare.get((action.x ?? -1) + 8 * (action.y ?? -1))
     if (action.type === "equip" && !action.zone && item && target && target.positionY > 0) {
-      if (!ordinaryGear(item) || target.evolutionRule.type === EvolutionRuleType.ITEM || !target.canHoldItems ||
+      if (!ordinaryGear(item) || target.evolutionRule.type === EvolutionType.ITEM || !target.canHoldItems ||
           !isSynergyStone(item) && ItemEffects[item]?.some(effect => effect instanceof OnItemDroppedEffect) ||
           PassiveEffects[target.passive]?.some(effect => effect instanceof OnItemDroppedEffect)) return
       return get("equip/" + target.id + "/" + item, () => {
@@ -426,7 +426,7 @@ function lateBoardPreview(player: Player, units: Pokemon[], bySquare: Map<number
     const incoming = toField ? source : target
     const outgoing = toField ? target : source
     if (outgoing && (outgoing.tm && outgoing.tm !== Ability.DEFAULT || [...outgoing.items].some(item =>
-      ItemEffects[item]?.some(effect => effect instanceof OnItemRemovedEffect) ||
+      ItemEffects[item]?.some(effect => effect instanceof OnItemLostInCombatEffect) ||
       player.specialGameRule === SpecialGameRule.SLAMINGO || RemovableItems.includes(item) && SynergyGivenByItem[item]))) return
     return get("roster/" + (incoming?.id ?? "") + "/" + (outgoing?.id ?? ""), () =>
       compute((incoming ? completedItems(incoming.items) : 0) - (outgoing ? completedItems(outgoing.items) : 0), 0, (unit, copy) => {

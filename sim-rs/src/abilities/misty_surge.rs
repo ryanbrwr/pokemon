@@ -24,7 +24,7 @@ impl AbilityStrategy for MistySurgeStrategy {
         for y in 0..sim.board.rows {
             for x in 0..sim.board.columns {
                 if let Some(ally) = sim.board.get_entity_on_cell(x, y) {
-                    if ally != pokemon && sim[pokemon].team == sim[ally].team && sim[ally].types.has(Synergy::FAIRY) {
+                    if ally != pokemon && sim[pokemon].team == sim[ally].team && ally.has_synergy(sim, Synergy::FAIRY) {
                         ally.add_pp(sim, pp_gain, pokemon, 1.0, crit);
                         ally.handle_heal(sim, hp_gain, pokemon, 1.0, crit);
                     }

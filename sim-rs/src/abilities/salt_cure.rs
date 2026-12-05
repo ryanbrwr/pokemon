@@ -24,7 +24,7 @@ impl AbilityStrategy for SaltCureStrategy {
                 if sim[v].team == sim[pokemon].team {
                     v.add_shield(sim, shield, pokemon, 1.0, crit);
                     status::clear_negative_status(sim, v, Some(pokemon));
-                } else if sim[v].types.has(Synergy::WATER) || sim[v].types.has(Synergy::STEEL) || sim[v].types.has(Synergy::GHOST) {
+                } else if v.has_synergy(sim, Synergy::WATER) || v.has_synergy(sim, Synergy::STEEL) || v.has_synergy(sim, Synergy::GHOST) {
                     status::trigger_burn(sim, v, 5000.0, Some(pokemon));
                 }
             }

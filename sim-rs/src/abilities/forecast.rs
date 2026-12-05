@@ -33,7 +33,7 @@ impl AbilityStrategy for ForecastStrategy {
                         if sim[pokemon].name == Pkm::CASTFORM_SUN {
                             p.add_attack(sim, attack, pokemon, 1.0, crit, false);
                         }
-                        if sim[pokemon].name == Pkm::CASTFORM_RAIN {
+                        if sim[pokemon].name == Pkm::CASTFORM_RAIN && p != pokemon {
                             p.add_pp(sim, pp, pokemon, 1.0, crit);
                         }
                         if sim[pokemon].name == Pkm::CASTFORM_HAIL {

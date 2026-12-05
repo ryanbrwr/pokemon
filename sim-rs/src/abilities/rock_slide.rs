@@ -18,8 +18,8 @@ impl AbilityStrategy for RockSlideStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, _prevent: bool) {
         default_process(sim, pokemon, target, crit, false);
         let Some(target) = target else { return };
-        let mut damage = by_stars(&[30.0, 60.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
-        if sim[target].types.has(Synergy::FLYING) {
+        let mut damage = by_stars(&[30.0, 60.0, 120.0, 240.0, 480.0], sim[pokemon].stars, 480.0);
+        if target.has_synergy(sim, Synergy::FLYING) {
             damage *= 2.0;
         }
         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);

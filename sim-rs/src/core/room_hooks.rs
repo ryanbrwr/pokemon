@@ -43,6 +43,10 @@ pub trait RoomHooks {
     fn reroll_count(&self, seat: usize) -> f64 { 0.0 }
     /// player.ts:collectMulch from a flora death during combat.
     fn collect_mulch(&self, sim: &mut Simulation, player: usize, amount: f64) {}
+    /// `player.goldenEggChance += amount` from fight code (RAINBOW_BEAN with BABY active).
+    fn add_golden_egg_chance(&self, sim: &mut Simulation, player: usize, amount: f64) {}
+    /// `player.unownReminiscences++` (hidden-power.ts, an Unown casting from the player's board)
+    fn add_unown_reminiscence(&self, sim: &mut Simulation, player: usize) {}
     /// player.ts:completeMissionOrder reward timer can outlive the fight.
     fn schedule_mission_reward(&self, _sim: &mut Simulation, _player: usize) -> bool {
         false

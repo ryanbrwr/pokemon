@@ -42,7 +42,7 @@ str_enum!(
 
 str_enum!(
     /// models/colyseus-models/player-choice.ts:PlayerChoiceType
-    PlayerChoiceType { ITEM = "item", ADD_PICK = "addPick", STARTER = "starter", UNIQUE = "unique", LEGENDARY = "legendary", MISSION_ORDER = "mission_order", WAND = "wand", GIFTS = "gifts" }
+    PlayerChoiceType { ITEM = "item", ADD_PICK = "addPick", STARTER = "starter", UNIQUE = "unique", LEGENDARY = "legendary", MISSION_ORDER = "mission_order", WAND = "wand", GIFTS = "gifts", ZMOVES = "zmoves", FORM_CHANGE = "form_change" }
 );
 
 str_enum!(

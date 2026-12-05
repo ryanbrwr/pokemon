@@ -7,7 +7,7 @@ matchmaking, carousel, prompts, combat) to Rust bit-exactly. Combat alone is cov
 * `recorder.ts` is bundled with `full-match/self-play.ts`. During real headless self-play games it writes one
   **decision log** per game: the seed plus every external input applied to the room.
 * `game-oracle.ts` rebuilds the same headless room from the seed and replays a log through the pinned upstream
-  engine (rev `5fb68163`, `.full-upstream/`) **without any lab policy code**. It writes a **game trace**: a canonical
+  engine (rev `040c04ce`, v7 ranked, `.full-upstream/`; earlier corpora: `f3dd93df` (v7 beta), `5fb68163` (6.11.2)) **without any lab policy code**. It writes a **game trace**: a canonical
   snapshot of the whole game state after every command and every phase transition. It also checks the replay
   against the live game at every command.
 * `game-compare.py` streams two traces (for example oracle vs. Rust) and reports the first divergence per game: the
@@ -22,10 +22,9 @@ Everything here is self-contained. No lab or `sim-rs` file is modified.
 ## Commands (from the lab root)
 
 ```sh
-esb=.full-upstream/node_modules/.bin/esbuild
-opts="--bundle --platform=node --format=cjs --packages=external --tsconfig=tsconfig.full.json --log-level=warning"
-$esb sim-rs/game-parity/recorder.ts    $opts --outfile=sim-rs/game-parity/.build/recorder.cjs
-$esb sim-rs/game-parity/game-oracle.ts $opts --outfile=sim-rs/game-parity/.build/game-oracle.cjs
+# esbuild --bundle --packages=external, plus node_modules path imports kept external (see sim-rs/tools/bundle.mjs)
+node sim-rs/tools/bundle.mjs sim-rs/game-parity/recorder.ts    sim-rs/game-parity/.build/recorder.cjs
+node sim-rs/tools/bundle.mjs sim-rs/game-parity/game-oracle.ts sim-rs/game-parity/.build/game-oracle.cjs
 export NODE_PATH=$PWD/.full-upstream/node_modules
 
 # record (any self-play run; --validation-games plays N games = N/2 seeds x 2 mirrored seatings)
@@ -58,7 +57,8 @@ means the call did not come from inside another recorded call; nested calls are 
 |---|---|---|
 | `["U", dt]` | `room.dispatcher.dispatch(new OnUpdateCommand(), {deltaTime: dt})` | same |
 | `["D", Command, payload]` | `room.dispatcher.dispatch(new Command(), payload)`. These are all player commands: buy, sell, reroll, level up, move or switch (`OnDragDropPokemonCommand`), equip (`OnDragDropItemCommand`), combine, lock, remove from shop, pick berry, catch, and so on. A fake client is encoded as `{"$client": uid}`. | same, with the class looked up by its export name in `game-commands.ts` |
-| `["P", playerId, choiceId, index, bypass]` | `GameRoom.prototype.pickChoice(...)`: item, portal, regional, proposition and legendary prompts. The lab calls the room method, not a command. | same |
+| `["P", playerId, choiceId, index, bypass]` | `GameRoom.prototype.pickChoice(...)`: item, portal, regional, proposition and legendary prompts. The lab calls the room method, not a command. v7 dropped the `bypassLackOfSpace` parameter, so `bypass` is always `false` and ignored. | `pickChoice(playerId, choiceId, index)` |
+| `["A", playerId, nodeId]` | v7 Atlas: `TrainingRoom.unlockAtlasNode(playerId, nodeId)`, identical to GameRoom's `Transfer.ATLAS_NODE` message handler: if `!gameFinished && stageLevel >= STAGE_ATLAS_UNLOCKED (20)` and the player exists, `player.atlasManager.unlockNode(nodeId, player, room)` (which itself checks life, Emera and connectivity). | same |
 | `["G", playerId, changes]` | Direct self-play headroom grant (life, items, level, gold, free rolls and XP) | same |
 | `["V", playerId, x, y]` | `room.miniGame.applyVector(...)`: carousel steering | same |
 | `["K", dt]` | `room.clock.tick()` after the simulated clock advanced by `dt`. Self-play's `advanceSimulationClock` runs this before every update and inside `resolvePreparationTimers`. Room timers (wanderers, delayed rewards, transformations, `setTimeout` redirected to the clock) fire here. | `simTime += dt; room.clock.tick()` |
@@ -140,6 +140,19 @@ the simulation interval, `clock.now = () => simTime` with `simTime = clock.curre
 redirect. The replay then checks `ready.rng`, `ready.uuid`, `ready.time` and `ready.hash`. A Rust port must reproduce
 `onCreate`'s RNG consumption. `ready.state` is the expected result.
 
+## Lab Atlas policy (v7)
+
+Upstream bots never use the Atlas, so every lab seat (all self-play policies, every seat in a `SelfPlayRoom`) uses one
+fixed rule, independent of its policy file: in `TrainingRoom.prepareOpponents()` (the start of each PICK phase, after
+self-play headroom grants and before any shop/board action), for each alive seat in `state.players` order, while
+`stageLevel >= 20` and some node is unlockable, unlock the **first node in `AtlasTree.nodes` declaration order**
+(`root` is always already unlocked) for which `player.atlasManager.canUnlockNode(nodeId, player)` is true. Each unlock
+is one `["A", playerId, nodeId]` event. In practice a seat spends all of its Emera every round, walking
+`croagunk, wobbuffet, lapras, condition_dusknoir, dusknoir, makuhita, ...` subject to connectivity and conditions.
+Prompts the unlock creates are answered later by the seat's ordinary choice handling (`P` events). The Rust replay
+only needs to execute `A` events; a Rust self-play driver that wants the same lab behaviour must implement this exact
+rule (`room.ts atlasChoice`). The native-game host (`PAC_RUST_GAME=1`) skips it.
+
 ## Game trace format (`data/traces/<name>.trace.jsonl.gz`, `pac-game-trace/1`)
 
 The file is gzipped JSON lines:
@@ -189,6 +202,10 @@ snapshot and the placements. On top of that:
 The results and the corpus statistics are in `data/manifest.json` and in the report of the session that built this.
 
 ## Caveats
+
+* v7 (schema 5): collection subclasses whose class name does not end in `Schema` are snapshotted as arrays by
+  `instanceof` (`player.effects`, an `Effects extends SetSchema`, is now the list of active effects; before it came
+  out as `{"deletedItems": {}}`). A Rust snapshot must emit `effects` as that array.
 
 * The replayer depends on `full-match/room.ts` (`TrainingRoom.onCreate` and its module-level Astral Barrage patch)
   as well as upstream. Other lab files change often. A log is only valid for the lab and upstream revision that

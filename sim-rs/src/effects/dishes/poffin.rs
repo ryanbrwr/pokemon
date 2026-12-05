@@ -12,7 +12,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
     vec![EffectDecl::Instance(sim.singleton("dish:POFFIN/0", || {
         OnSpawnEffect::new(None, |sim, entity, _player, _is_spawn| {
             entity.add_shield(sim, 100.0, entity, 0.0, false);
-            if [Item::GOLDEN_NANAB_BERRY, Item::GOLDEN_PINAP_BERRY, Item::GOLDEN_RAZZ_BERRY].iter().all(|item| sim[entity].items.has(*item)) {
+            if !entity.is_ghost_opponent(sim) && [Item::GOLDEN_NANAB_BERRY, Item::GOLDEN_PINAP_BERRY, Item::GOLDEN_RAZZ_BERRY].iter().all(|item| sim[entity].items.has(*item)) {
                 if let Some(player) = entity.player(sim) {
                     crate::effects::passives::add_title(sim, player, "POFFIN_MASTER");
                 }

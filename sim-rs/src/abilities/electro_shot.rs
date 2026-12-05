@@ -21,6 +21,9 @@ impl AbilityStrategy for ElectroShotStrategy {
         let delay = if sim.weather == Weather::STORM { 0.0 } else { 2000.0 };
         sim[pokemon].commands.push(SimulationCommand::delayed(
             move |sim| {
+                if sim[pokemon].status.resurrecting || sim[pokemon].status.silence {
+                    return; // cancel ability if pokemon is resurrecting or silenced
+                }
                 let damage = by_stars(&[80.0, 100.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
                 let ap_boost = 40.0;
                 pokemon.add_ability_power(sim, ap_boost, pokemon, 0.0, false, false);

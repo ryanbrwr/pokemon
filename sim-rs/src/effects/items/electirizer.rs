@@ -14,7 +14,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
         OnAttackEffect::new(None, |sim, args| {
             let pokemon = args.pokemon;
             if let Some(target) = args.target {
-                if sim[pokemon].count.attack_count % 3.0 == 0.0 {
+                if args.is_attack_successful && sim[pokemon].count.attack_count % 3.0 == 0.0 {
                     status::trigger_paralysis(sim, target, 2000.0, Some(pokemon), false);
                 }
             }

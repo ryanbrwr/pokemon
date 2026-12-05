@@ -13,9 +13,9 @@ import { Server, matchMaker } from "../.full-upstream/node_modules/colyseus"
 import { WebSocketTransport } from "../.full-upstream/node_modules/@colyseus/ws-transport"
 import { BattleResult, GamePhaseState, Rarity } from "../.full-upstream/app/types/enum/Game"
 import { Ability } from "../.full-upstream/app/types/enum/Ability"
-import { ItemComponents, SynergyGivenByItem } from "../.full-upstream/app/types/enum/Item"
+import { type Item, ItemComponents, SynergyGivenByItem } from "../.full-upstream/app/types/enum/Item"
 import { getSellPrice } from "../.full-upstream/app/models/shop"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { Pkm } from "../.full-upstream/app/types/enum/Pokemon"
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
 import { getMaxTeamSize } from "../.full-upstream/app/utils/board"
@@ -133,7 +133,7 @@ const keys = Object.keys(policyBounds) as (keyof Policy)[]
 const positionSensitivePokemon = new Set([Pkm.DITTO, Pkm.MELTAN, Pkm.MANTYKE, Pkm.REMORAID])
 
 function ordinaryReversibleMove(unit: Pokemon) {
-  return !positionSensitivePokemon.has(unit.name) && unit.evolutionRule.type !== EvolutionRuleType.PLACEMENT &&
+  return !positionSensitivePokemon.has(unit.name) && unit.evolutionRule.type !== EvolutionType.PLACEMENT &&
     !PassiveEffects[unit.passive]?.some(effect => effect instanceof OnChangePositionEffect || effect instanceof OnSpotlightChangeEffect) &&
     (unit.positionY > 0 || !unit.items.size && (!unit.tm || unit.tm === Ability.DEFAULT))
 }
@@ -466,7 +466,7 @@ async function worker() {
 
     private auditAction(player: Player, action: Action) {
       const { stageLevel, phase } = this.state
-      const key = stageLevel + "/" + GamePhaseState[phase]
+      const key = stageLevel + "/" + GamePhaseState[phase!]
       const row = this.actionAudit[key] ??= { actions: {}, consecutiveShopUnlocks: 0, shopAdvanceWhileFillable: 0 }
       let kind = action.type as string
       if ((kind === "switch" || kind === "move") && phase === GamePhaseState.PICK) {
@@ -487,7 +487,7 @@ async function worker() {
           [...player.board.values()].some(unit => unit.positionY === 0 && unit.canBePlaced && unit.doesCountForTeamSize)) {
         row.shopAdvanceWhileFillable++
       }
-      this.previousAuditedAction.set(player.id, { kind, stage: stageLevel, phase, shop })
+      this.previousAuditedAction.set(player.id, { kind, stage: stageLevel, phase: phase!, shop })
     }
 
     private choose(player: ReturnType<SelfPlayRoom["opponents"]>[number], actions: Action[]) {
@@ -523,7 +523,7 @@ async function worker() {
       }
       if (this.earlyMarketActors.has(player.id)) annotateEarlyMarket(this, player, actions, options)
       const townEconomyScope = this.townEconomyActors.get(player.id)
-      if (townEconomyScope && inTownEconomyScope(stage, this.state.phase, townEconomyScope)) {
+      if (townEconomyScope && inTownEconomyScope(stage, this.state.phase!, townEconomyScope)) {
         const features = marketFeatures(this, player, actions)
         for (const option of options) {
           const row = features[option.kind as EconomicKind]
@@ -619,14 +619,14 @@ async function worker() {
       this.searchRoot = { signature: JSON.stringify([state, options, candidates.map(candidate => candidate.label),
         ...(extra ? [extra] : [])]), candidates, ...(config.diagnostic ? { policyIndex: sampled.index } : {}) }
       if (config.preparationSeed !== undefined) {
-        Math.random = phasePolicyRandom(() => this.state.stageLevel * 3 + this.state.phase, config.future!,
+        Math.random = phasePolicyRandom(() => this.state.stageLevel * 3 + this.state.phase!, config.future!,
           config.stage * 3 + config.phase, Math.random, seeded)
         return selected
       }
       if (config.option === undefined) return selected
       if (!actions[config.option]) throw new Error("Search action is no longer legal")
       if (config.phaseAlignedFutures) {
-        const key = () => this.state.stageLevel * 3 + this.state.phase
+        const key = () => this.state.stageLevel * 3 + this.state.phase!
         Math.random = phasePolicyRandom(key, config.future!, key(), seeded(config.future!), seeded)
       } else {
         Math.random = seeded(config.future!)
@@ -640,7 +640,7 @@ async function worker() {
     pickChoice(playerId: string, choiceId: string, choiceIndex: number, bypassLackOfSpace = false) {
       if (this.cappedCraftChoice?.playerId === playerId) {
         if (this.cappedCraftChoice.accept({ type: "choice", id: choiceId, index: choiceIndex })) {
-          return super.pickChoice(playerId, choiceId, choiceIndex, bypassLackOfSpace)
+          return super.pickChoice(playerId, choiceId, choiceIndex)
         }
         return
       }
@@ -648,7 +648,7 @@ async function worker() {
       if (audit) {
         const finish = this.auditCraftAction(audit, { type: "choice", id: choiceId, index: choiceIndex })
         try {
-          return super.pickChoice(playerId, choiceId, choiceIndex, bypassLackOfSpace)
+          return super.pickChoice(playerId, choiceId, choiceIndex)
         } finally {
           finish?.()
         }
@@ -663,7 +663,7 @@ async function worker() {
           if (choices.length >= 2) {
             const action = this.choose(player, [{ type: "advance" }, ...choices])
             if (action.type === "choice") {
-              super.pickChoice(playerId, choiceId, action.index!, bypassLackOfSpace)
+              super.pickChoice(playerId, choiceId, action.index!)
               this.draftBranchFailed = player.choices.some(choice => choice.id === choiceId)
               return
             }
@@ -685,13 +685,13 @@ async function worker() {
             const selected = legal[this.actors.get(playerId)!(observation(this, player), options).index].index!
             this.recordDraft.get(playerId)?.(selected !== choiceIndex)
             if (selected !== choiceIndex) {
-              super.pickChoice(playerId, choiceId, selected, bypassLackOfSpace)
+              super.pickChoice(playerId, choiceId, selected)
               if (!player.choices.some(entry => entry.id === choiceId)) return
             }
           }
         }
       }
-      return super.pickChoice(playerId, choiceId, choiceIndex, bypassLackOfSpace)
+      return super.pickChoice(playerId, choiceId, choiceIndex)
     }
 
     craftParityModels = new Map<string, Learner>()

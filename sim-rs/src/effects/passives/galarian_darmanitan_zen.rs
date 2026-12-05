@@ -1,8 +1,8 @@
 //! port of core/effects/passives.ts:PassiveEffects[Passive.GALARIAN_DARMANITAN_ZEN]
 //! ([() => new GalarianDarmanitanBurnEffect(), treeEffect])
 use crate::core::simulation::Simulation;
-use crate::effects::passives::{periodic, tree_effect, PassiveRegistry};
-use crate::effects::{EffectDecl, Origin};
+use crate::effects::passives::{periodic, transform_to_galarian_darmanitan_zen, tree_effect, PassiveRegistry};
+use crate::effects::{EffectDecl, OnResurrectionEffect, Origin};
 use crate::enums::*;
 
 pub fn register(r: &mut PassiveRegistry) {
@@ -28,13 +28,22 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                     if let Some(v) = cell.value {
                         if sim[v].team != sim[pokemon].team {
                             v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-                            // `cell.value.status.triggerBurn(2000, pokemon, cell.value)`: target's status, caster as `pkm`
-                            crate::models::status::trigger_burn_on(sim, v, pokemon, 2000.0, Some(v));
+                            crate::models::status::trigger_burn(sim, v, 2000.0, Some(pokemon));
                         }
                     }
                 }
             })
         }),
         EffectDecl::Instance(tree_effect(sim)),
+        // port of passives.ts:GalarianDarmanitanZenResurrectionEffect
+        EffectDecl::Instance(sim.singleton("passives:GalarianDarmanitanZenResurrectionEffect", || {
+            OnResurrectionEffect::new(Some(Origin::Passive(Passive::GALARIAN_DARMANITAN_ZEN)), |sim, args| {
+                let pokemon = args.pokemon;
+                let r = sim[pokemon].ref_to_board_pokemon;
+                if sim[pokemon].name == Pkm::GALARIAN_DARMANITAN_ZEN && sim[r].name != Pkm::GALARIAN_DARMANITAN_ZEN {
+                    transform_to_galarian_darmanitan_zen(sim, pokemon);
+                }
+            })
+        })),
     ]
 }

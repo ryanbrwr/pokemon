@@ -4,7 +4,7 @@ import { getLevelUpCost } from "../.full-upstream/app/models/colyseus-models/exp
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
 import { getMaxTeamSize } from "../.full-upstream/app/utils/board"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { type CountEvolutionRule, EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import type { TrainingRoom } from "./room"
 
 export const intents = ["craft", "bank", "level", "roll"] as const
@@ -24,8 +24,8 @@ export function spendingState(room: TrainingRoom, player: Player) {
   const roomOnLevel = xp.canLevelUp() && getMaxTeamSize(xp.level + 1, rule) > getMaxTeamSize(xp.level, rule)
   const canLevel = xp.canLevelUp() && roomOnLevel && cost > 0 && player.money >= cost + 2 &&
     units.length > room.getTeamSize(player.board) && field.length >= getMaxTeamSize(xp.level, rule)
-  const pairs = new Set(field.filter(unit => unit.evolutionRule.type === EvolutionRuleType.COUNT &&
-    units.filter(copy => copy.name === unit.name).length >= unit.evolutionRule.numberRequired - 1).map(unit => unit.name))
+  const pairs = new Set(field.filter(unit => unit.evolutionRule.type === EvolutionType.COUNT &&
+    units.filter(copy => copy.name === unit.name).length >= (unit.evolutionRule as CountEvolutionRule).numberRequired - 1).map(unit => unit.name))
   const canRoll = player.money >= 5 || player.shopFreeRolls > 0
   const features = [1, stage / 35, player.life / 100, Math.min(1.5, player.money / 60), xp.level / 9,
     Math.min(1, cost / 60), bench.length / 8, Math.max(0, ...bench.map(unit => unit.stars)) / 3,

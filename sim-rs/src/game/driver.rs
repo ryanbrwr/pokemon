@@ -137,6 +137,7 @@ pub fn apply_event(g: &mut Game, ev: &Value) -> Result<(), String> {
         "T" => g.state.time = num(1)?,
         "G" => handle::apply_grant(g, text(1)?, &ev[2].to_string())?,
         "V" => crate::game::mini_game::apply_vector(g, text(1)?, num(2)?, num(3)?),
+        "A" => crate::game::atlas::unlock_atlas_node(g, text(1)?, text(2)?),
         "P" => {
             if let Some(seat) = g.seat_of(text(1)?)
                 && let Some(index) = ev[3].as_u64()
@@ -358,6 +359,11 @@ pub fn replay_with_trace(
     let mut prev = snapshot(&g, "");
     let mut step = 0;
     let mut events = 0u64;
+    // PAC_TRACE_EVENTS=from:to: also write a step after every event in that range (debugging)
+    let trace_window: Option<(u64, u64)> = std::env::var("PAC_TRACE_EVENTS").ok().and_then(|v| {
+        let (a, b) = v.split_once(':')?;
+        Some((a.parse().ok()?, b.parse().ok()?))
+    });
     let mut errors = vec![];
     let mut fail = |msg: String| {
         if errors.len() < 20 {
@@ -463,14 +469,14 @@ pub fn replay_with_trace(
                 let before = (g.state.phase, g.state.stage_level, g.state.game_finished);
                 fresh = false;
                 execute(&mut g, ev, &mut literal).map_err(|e| format!("event {events}: {e}"))?;
-                let command = matches!(tag, "D" | "P" | "V" | "G");
+                let command = matches!(tag, "D" | "P" | "V" | "G" | "A");
                 let transition =
                     before != (g.state.phase, g.state.stage_level, g.state.game_finished);
-                if capture_trace && (transition || command) {
+                if capture_trace && (transition || command || trace_window.is_some_and(|(a, b)| events >= a && events <= b)) {
                     step += 1;
                     let kind = if tag == "D" {
                         ev[1].as_str().ok_or("missing command name")?
-                    } else if !command {
+                    } else if transition && !command {
                         "phase"
                     } else {
                         tag

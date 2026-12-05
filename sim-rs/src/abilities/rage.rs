@@ -20,7 +20,7 @@ impl AbilityStrategy for RageStrategy {
         let rage_duration = 3000.0;
         status::trigger_rage(sim, pokemon, rage_duration);
         let missing_hp = sim[pokemon].max_hp - sim[pokemon].hp;
-        let atk_boost = sim[pokemon].base_atk * by_stars(&[10.0, 10.0, 10.0, 20.0], sim[pokemon].stars, 20.0) / 100.0 * js::floor(missing_hp / (sim[pokemon].max_hp / 10.0));
+        let atk_boost = sim[pokemon].base_atk * by_stars(&[10.0, 10.0, 10.0, 20.0, 40.0], sim[pokemon].stars, 40.0) / 100.0 * js::floor(missing_hp / (sim[pokemon].max_hp / 10.0));
         pokemon.add_attack(sim, atk_boost, pokemon, 1.0, crit, false);
         pokemon.reset_cooldown(sim, 1000.0, None);
     }

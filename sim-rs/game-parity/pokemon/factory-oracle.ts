@@ -7,7 +7,8 @@ const req = (path:string)=>require(join(root,".upstream/app",path))
 const { default:factory }=req("models/pokemon-factory")
 const { PokemonClasses }=req("models/colyseus-models/pokemon")
 const { Pkm }=req("types/enum/Pokemon")
-const { getAltFormForPlayer }=req("config/game/pokemons")
+const { Synergy }=req("types/enum/Synergy")
+const { getAltFormForPlayer }=req("core/alt-form-logic")
 let uuid=0
 globalThis.crypto.randomUUID=()=>("u"+String(++uuid).padStart(5,"0")) as any
 const result:Record<string,unknown>={}
@@ -20,7 +21,8 @@ for(const name of Object.values<string>(Pkm)){
    const n=uuid
    region.push([p.isInRegion(map,state),uuid-n])
  }
- const alt=getAltFormForPlayer(name,{flowerPotsSpawnOrder:["WHITE"],synergies:new Map([["WATER",3],["FIRE",3]])})
+ const synergies=new Map<string,number>(Object.values<string>(Synergy).map(s=>[s,s==="WATER"||s==="FIRE"?3:0]))
+ const alt=getAltFormForPlayer(name,{flowerPotsSpawnOrder:["WHITE"],synergies:Object.assign(synergies,{toMap:()=>synergies})})
  result[name]=[digest,region,alt]
 }
 writeFileSync(join(__dirname,"factory.json"),JSON.stringify(result))

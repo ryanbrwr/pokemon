@@ -18,10 +18,12 @@ impl AbilityStrategy for FirestarterStrategy {
         default_process(sim, pokemon, target, crit, true);
         let damage = by_stars(&[20.0, 40.0, 80.0, 160.0], sim[pokemon].stars, 160.0);
         let speed_buff = by_stars(&[10.0, 20.0, 40.0, 80.0], sim[pokemon].stars, 80.0);
+        let start_x = sim[pokemon].position_x;
+        let start_y = sim[pokemon].position_y;
         let fly_away_cell = pokemon.fly_away(sim, Some(false), None);
         let targets_hit: Rc<RefCell<Vec<Eid>>> = Rc::new(RefCell::new(vec![]));
         if let Some(fac) = fly_away_cell {
-            let cells = sim.board.get_cells_between(sim[pokemon].position_x, sim[pokemon].position_y, fac.x, fac.y);
+            let cells = sim.board.get_cells_between(start_x, start_y, fac.x, fac.y);
             for (i, cell) in cells.into_iter().enumerate() {
                 let i = i as f64;
                 if cell.x == fac.x && cell.y == fac.y {

@@ -22,8 +22,8 @@ impl AbilityStrategy for GrowthStrategy {
         let mut attack_buff = by_stars(&[3.0, 5.0, 7.0, 14.0], sim[pokemon].stars, 14.0);
         let mut hp_buff = by_stars(&[10.0, 20.0, 40.0, 80.0], sim[pokemon].stars, 80.0);
         if sim.weather == Weather::ZENITH {
-            attack_buff *= 2.0; // grows twice as fast if zenith weather
-            hp_buff *= 2.0;
+            attack_buff *= 1.3;
+            hp_buff *= 1.3;
         }
         pokemon.add_attack(sim, attack_buff, pokemon, 1.0, crit, false);
         pokemon.add_max_hp(sim, hp_buff, pokemon, 1.0, crit, false);

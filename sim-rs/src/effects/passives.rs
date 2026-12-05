@@ -108,18 +108,7 @@ pub fn has_synergy_trigger_or_more(sim: &Simulation, player: usize, t: Synergy, 
 
 // port of synergies.ts:Synergies.getTopSynergies
 pub fn get_top_synergies(sim: &Simulation, player: usize, amount: Option<usize>) -> Vec<Synergy> {
-    let mut sorted: Vec<(Synergy, f64)> = sim.players[player].synergies.entries();
-    let steps = |s: Synergy, v: f64| synergy_thresholds(s).iter().filter(|n| **n <= v).count() as f64;
-    sorted.sort_by(|(s1, v1), (s2, v2)| {
-        let d = if v2 == v1 { steps(*s2, *v2) - steps(*s1, *v1) } else { v2 - v1 };
-        if d > 0.0 {
-            std::cmp::Ordering::Greater
-        } else if d < 0.0 {
-            std::cmp::Ordering::Less
-        } else {
-            std::cmp::Ordering::Equal
-        }
-    });
+    let sorted: Vec<(Synergy, f64)> = crate::models::synergies::sort_synergies(&sim.players[player].synergies).into_iter().filter(|(s, _)| *s != Synergy::STELLAR).collect();
     if let Some(a) = amount {
         if a > 0 {
             return sorted.into_iter().take(a).map(|(s, _)| s).collect();
@@ -147,7 +136,8 @@ pub fn player_team(sim: &Simulation, player: usize) -> crate::core::pokemon_enti
 
 // port of passives.ts:drumBeat
 pub fn drum_beat(sim: &mut Simulation, pokemon: Eid) {
-    let speed = if sim[pokemon].status.paralysis { sim[pokemon].speed / 2.0 } else { sim[pokemon].speed };
+    let speed_factor = 1.0 - crate::data::status_cfg("PARALYSIS", "speedReductionPercent") / 100.0;
+    let speed = if sim[pokemon].status.paralysis { sim[pokemon].speed * speed_factor } else { sim[pokemon].speed };
     pokemon.reset_cooldown(sim, 1000.0, Some(speed)); // use attack state cooldown
     if sim[pokemon].pp >= sim[pokemon].max_pp && pokemon.can_cast(sim) {
         // CAST ABILITY
@@ -161,7 +151,7 @@ pub fn drum_beat(sim: &mut Simulation, pokemon: Eid) {
 
     sim[pokemon].count.attack_count += 1.0;
     sim[pokemon].target_y = -1;
-    let pp_gained = js::by_stars(&[2.0, 3.0, 5.0], sim[pokemon].stars, 5.0);
+    let pp_gained = js::by_stars(&[2.0, 3.0, 5.0, 7.0], sim[pokemon].stars, 7.0);
     let cells = sim.board.get_adjacent_cells(sim[pokemon].position_x, sim[pokemon].position_y, false);
     for cell in cells {
         if let Some(v) = cell.value {
@@ -179,6 +169,7 @@ pub fn drum_beat(sim: &mut Simulation, pokemon: Eid) {
         total_damage: 0.0,
         total_taken_damage: 0.0,
         crit: false,
+        is_attack_successful: false,
         is_triple_attack: false,
         has_attack_killed: false,
     };
@@ -338,7 +329,7 @@ pub fn transform_to_galarian_darmanitan_zen(sim: &mut Simulation, pokemon: Eid) 
 
 /// Holder for the `lastSuperchargeTime` expando upstream puts on Tadbulb entities.
 struct TadbulbState {
-    last_supercharge_time: RefCell<HashMap<Eid, f64>>,
+    last_supercharge_time: RefCell<HashMap<(String, Eid), f64>>,
 }
 impl Effect for TadbulbState {
     fn kind(&self) -> HookKind {
@@ -357,17 +348,22 @@ pub fn supercharge_tadbulb(sim: &mut Simulation, pokemon: Eid) {
     let state = sim.singleton("passives:tadbulbLastSuperchargeTime", || Rc::new(TadbulbState { last_supercharge_time: RefCell::new(HashMap::new()) }));
     let st = crate::effects::downcast::<TadbulbState>(&state).unwrap();
     let now = sim.now();
-    if let Some(last) = st.last_supercharge_time.borrow().get(&pokemon).copied() {
+    // `pokemon.lastSuperchargeTime` lives on the entity: key it by fight too, since the
+    // singleton store outlives a fight in the game.
+    let key = (sim.id.clone(), pokemon);
+    if let Some(last) = st.last_supercharge_time.borrow().get(&key).copied() {
         if last != 0.0 && now - last < 3000.0 {
             return;
         }
     }
-    st.last_supercharge_time.borrow_mut().insert(pokemon, now);
+    st.last_supercharge_time.borrow_mut().insert(key, now);
 
     if !sim[pokemon].status.electric_field {
         sim[pokemon].status.electric_field = true;
-        pokemon.add_speed(sim, 20.0, pokemon, 0.0, false, false);
-        pokemon.add_shield(sim, 30.0, pokemon, 0.0, false);
+        let speed_bonus = crate::data::effect_cfg("SUPERCHARGE", "speedBonus");
+        let shield = crate::data::effect_cfg("SUPERCHARGE", "shield");
+        pokemon.add_speed(sim, speed_bonus, pokemon, 0.0, false, false);
+        pokemon.add_shield(sim, shield, pokemon, 0.0, false);
     }
     let cells = sim.board.get_adjacent_cells(sim[pokemon].position_x, sim[pokemon].position_y, false);
     for cell in cells {
@@ -487,7 +483,27 @@ pub struct ZygardeCellsEffect {
     pub timer: Cell<f64>,
     pub count: Cell<f64>,
     pub cells_count: Rc<Cell<f64>>,
+    pub max_hp_from_cells: Rc<Cell<f64>>,
 }
+
+// port of passives.ts:applyZygarde100Stats
+fn apply_zygarde_100_stats(sim: &mut Simulation, pokemon: Eid, previous_form: Pkm) {
+    if previous_form == Pkm::ZYGARDE_10 {
+        pokemon.add_defense(sim, 2.0, pokemon, 0.0, false, false);
+        pokemon.add_special_defense(sim, 2.0, pokemon, 0.0, false, false);
+        pokemon.add_max_hp(sim, 5.0, pokemon, 0.0, false, false);
+        pokemon.add_speed(sim, -12.0, pokemon, 0.0, false, false);
+        sim[pokemon].range = js::at_least(1.0, sim[pokemon].range + 1.0);
+    } else if previous_form == Pkm::ZYGARDE_50 {
+        pokemon.add_attack(sim, 5.0, pokemon, 0.0, false, false);
+        pokemon.add_defense(sim, 5.0, pokemon, 0.0, false, false);
+        pokemon.add_special_defense(sim, 5.0, pokemon, 0.0, false, false);
+        pokemon.add_max_hp(sim, 35.0, pokemon, 0.0, false, false);
+        pokemon.add_speed(sim, -5.0, pokemon, 0.0, false, false);
+        sim[pokemon].range = js::at_least(1.0, sim[pokemon].range - 1.0);
+    }
+}
+
 impl Effect for ZygardeCellsEffect {
     fn kind(&self) -> HookKind {
         HookKind::Periodic
@@ -520,7 +536,7 @@ impl ZygardeCellsEffect {
         }
         let mut fully_dug: Vec<usize> = vec![];
         for i in 0..24 {
-            if sim.players[player].ground_holes.get(i).copied() == Some(5.0) {
+            if sim.players[player].ground_holes.get(i).copied() == Some(crate::data::synergy_cfg("GROUND", "maxDepth")) {
                 fully_dug.push(i);
             }
         }
@@ -536,29 +552,26 @@ impl ZygardeCellsEffect {
         let me_ptr = self as *const ZygardeCellsEffect;
         let me = sim[pokemon].effects_set.values().into_iter().find(|e| std::ptr::addr_eq(Rc::as_ptr(e), me_ptr));
         let cells_count = self.cells_count.clone();
+        let max_hp_from_cells_cell = self.max_hp_from_cells.clone();
         sim[pokemon].commands.push(SimulationCommand::delayed(
             move |sim| {
                 if sim[pokemon].name == Pkm::ZYGARDE_100 {
                     return;
                 }
                 pokemon.add_max_hp(sim, cells_spawned, pokemon, 0.0, false, false);
+                max_hp_from_cells_cell.set(max_hp_from_cells_cell.get() + cells_spawned);
                 if cells_count.get() >= 95.0 {
                     let h = 0.2 * sim[pokemon].max_hp;
                     pokemon.handle_heal(sim, h, pokemon, 0.0, false);
-                    if sim[pokemon].name == Pkm::ZYGARDE_10 {
-                        pokemon.add_defense(sim, 2.0, pokemon, 0.0, false, false);
-                        pokemon.add_special_defense(sim, 2.0, pokemon, 0.0, false, false);
-                        pokemon.add_max_hp(sim, 5.0, pokemon, 0.0, false, false);
-                        pokemon.add_speed(sim, -12.0, pokemon, 0.0, false, false);
-                        sim[pokemon].range = js::at_least(1.0, sim[pokemon].range + 1.0);
-                    } else if sim[pokemon].name == Pkm::ZYGARDE_50 {
-                        pokemon.add_attack(sim, 5.0, pokemon, 0.0, false, false);
-                        pokemon.add_defense(sim, 5.0, pokemon, 0.0, false, false);
-                        pokemon.add_special_defense(sim, 5.0, pokemon, 0.0, false, false);
-                        pokemon.add_max_hp(sim, 35.0, pokemon, 0.0, false, false);
-                        pokemon.add_speed(sim, -5.0, pokemon, 0.0, false, false);
-                        sim[pokemon].range = js::at_least(1.0, sim[pokemon].range - 1.0);
-                    }
+                    let previous_form = sim[pokemon].name;
+                    let max_hp_from_cells = max_hp_from_cells_cell.get();
+                    apply_zygarde_100_stats(sim, pokemon, previous_form);
+                    let e = crate::effects::OnResurrectionEffect::new(Some(Origin::Passive(Passive::ZYGARDE)), move |sim, args| {
+                        let pokemon = args.pokemon;
+                        pokemon.add_max_hp(sim, max_hp_from_cells, pokemon, 0.0, false, false);
+                        apply_zygarde_100_stats(sim, pokemon, previous_form);
+                    });
+                    sim[pokemon].effects_set.add(e);
                     set_name_and_index(sim, pokemon, Pkm::ZYGARDE_100);
                     pokemon.change_passive(sim, Passive::NONE);
                     sim[pokemon].skill = Ability::CORE_ENFORCER;
@@ -622,4 +635,33 @@ mod tests {
             assert!(!in_fight || registry().contains_key(&p), "{} not ported", k);
         }
     }
+}
+
+// port of passives/destruction.ts:transformToCocoon (cross-area: core calls it from handleDamage)
+pub fn transform_to_cocoon(sim: &mut Simulation, pokemon: Eid) {
+    sim[pokemon].max_pp = 10.0;
+    sim[pokemon].pp = 0.0;
+    sim[pokemon].skill = Ability::DARK_AURA;
+    set_name_and_index(sim, pokemon, Pkm::YVELTAL_COCOON);
+    pokemon.change_passive(sim, Passive::COCOON_OF_DESTRUCTION);
+    sim[pokemon].status.tree = true;
+    pokemon.to_idle_state(sim);
+    if let Some(p) = pokemon.player(sim) {
+        let name = Pkm::YVELTAL_COCOON.as_str().to_string();
+        if !sim.players[p].pokemons_played.contains(&name) {
+            sim.players[p].pokemons_played.push(name);
+        }
+    }
+}
+
+// port of passives/destruction.ts:restoreYveltal
+pub fn restore_yveltal(sim: &mut Simulation, pokemon: Eid) {
+    sim[pokemon].max_pp = 100.0;
+    sim[pokemon].pp = 0.0;
+    sim[pokemon].skill = Ability::OBLIVION_WING;
+    set_name_and_index(sim, pokemon, Pkm::YVELTAL);
+    pokemon.change_passive(sim, Passive::DESTRUCTION);
+    sim[pokemon].status.tree = false;
+    pokemon.to_moving_state(sim);
+    sim[pokemon].cooldown = 0.0;
 }

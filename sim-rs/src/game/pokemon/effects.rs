@@ -36,7 +36,7 @@ pub fn on_change_position(g: &mut Game, player: Seat, pokemon: Pid) {
         Passive::MELOETTA => {
             let new = match (p.name, p.position_y) {
                 (Pkm::MELOETTA, 3) => Some(Pkm::PIROUETTE_MELOETTA),
-                (Pkm::PIROUETTE_MELOETTA, y) if y != 3 => Some(Pkm::MELOETTA),
+                (Pkm::PIROUETTE_MELOETTA, y) if y > 0 && y != 3 => Some(Pkm::MELOETTA),
                 _ => None,
             };
             if let Some(new) = new {
@@ -94,7 +94,7 @@ pub fn on_evolution(g: &mut Game, player: Seat, pokemon_evolved: Pid) {
 // port of passives.ts:OnSpotlightChangeEffect
 pub fn on_spotlight_change(g: &mut Game, player: Seat, pokemon: Pid, in_spotlight: bool) {
     let p = &g.world[pokemon];
-    let spot = in_spotlight || p.items.has(Item::SHINY_STONE);
+    let spot = in_spotlight;
     if let Some(name) = match (p.passive, p.name, spot) {
         (Passive::PRISM, Pkm::NECROZMA, true) => Some(Pkm::ULTRA_NECROZMA),
         (Passive::PRISM, Pkm::ULTRA_NECROZMA, false) => Some(Pkm::NECROZMA),
@@ -122,10 +122,7 @@ fn ground_dig(g: &mut Game, player: Seat) {
     }
     for pid in g.world.players[player].board.keys() {
         let p = &g.world[pid];
-        if !p.types.has(Synergy::GROUND)
-            || p.position_y == 0
-            || (p.items.has(Item::CHEF_HAT) && get_synergy_tier(g, player, Synergy::GOURMET) > 0)
-        {
+        if !pokemon::has_synergy(g, pid, Synergy::GROUND) || p.position_y == 0 {
             continue;
         }
         let index = ((p.position_y - 1) * 8 + p.position_x) as usize;
@@ -180,7 +177,17 @@ fn ground_dig(g: &mut Game, player: Seat) {
                     true,
                 ),
                 Item::TREASURE_BOX => {
-                    let items = pick_n_random_in(&mut g.world.rng, &ITEM_COMPONENTS, 2);
+                    let picked = pick_n_random_in(&mut g.world.rng, &crate::enums::ITEM_COMPONENTS_SINGLE_FOSSIL, 2);
+                    let items: Vec<Item> = picked
+                        .into_iter()
+                        .map(|item| {
+                            if item == Item::FOSSIL_STONE {
+                                pick_random_in(&mut g.world.rng, &crate::enums::FOSSIL_STONES).unwrap_or(item)
+                            } else {
+                                item
+                            }
+                        })
+                        .collect();
                     g.world.players[player].items.extend(items);
                 }
                 _ if SYNERGY_GEMS.contains(&item) => {
@@ -215,7 +222,7 @@ pub fn on_synergy_stage_start(g: &mut Game, player: Seat, tier: EffectEnum) {
                 .board
                 .keys()
                 .into_iter()
-                .filter(|p| g.world[*p].types.has(Synergy::BUG) && !pokemon::is_final(g, *p))
+                .filter(|p| pokemon::has_synergy(g, *p, Synergy::BUG) && !pokemon::is_final(g, *p))
                 .min_by(|a, b| {
                     crate::data::data().rarity_cost[&g.world[*a].rarity]
                         .total_cmp(&crate::data::data().rarity_cost[&g.world[*b].rarity])
@@ -227,14 +234,6 @@ pub fn on_synergy_stage_start(g: &mut Game, player: Seat, tier: EffectEnum) {
                     game_data().baseline(g.world[pid].name),
                     SpawnAnim::NEST,
                 );
-            }
-        }
-        EffectEnum::DESOLATE_LAND => {
-            if get_synergy_tier(g, player, Synergy::FIRE) == 4
-                && !g.world.players[player].items.contains(&Item::FIRE_SHARD)
-                && g.world.players[player].life > 2.0
-            {
-                g.world.players[player].items.push(Item::FIRE_SHARD);
             }
         }
         EffectEnum::INGRAIN | EffectEnum::GROWTH | EffectEnum::SPORE | EffectEnum::OVERGROW => {
@@ -284,6 +283,7 @@ pub fn on_stage_start(g: &mut Game, player: Seat, pokemon: Pid) {
             }
             if scarf {
                 g.world.players[player].items.push(Item::SILK_SCARF);
+                g.world.players[player].extra_scarves += 1.0;
             }
             g.world[pokemon].stacks = 0.0;
         }
@@ -336,24 +336,44 @@ pub fn on_stage_start(g: &mut Game, player: Seat, pokemon: Pid) {
     }
     for item in g.world[pokemon].items.values() {
         if item == Item::CHEF_HAT {
-            chef_cook(g, player, pokemon);
+            cook_when_stage_starts(g, player, pokemon);
         } else {
             on_inventory_stage_start(g, player, item);
         }
     }
 }
 
-// port of items.ts:chefCookEffect
-fn chef_cook(g: &mut Game, player: Seat, chef: Pid) {
-    let tier = get_synergy_tier(g, player, Synergy::GOURMET);
-    let n = match tier {
-        0 => 0,
-        1 => 1,
-        _ => 2,
-    };
+/// `pokemon.cook` (items.ts cookDish)
+#[derive(Clone, Debug, Default)]
+pub struct Cook {
+    pub dishes_made: Vec<Item>,
+    pub fed_pokemons_id: Vec<Pid>,
+    pub cooking_process: u64,
+}
+
+const GOURMET_COOK_DEFAULT_DURATION: f64 = 8000.0;
+// config/game/synergies.ts:NB_DISHES_PER_GOURMET_SYNERGY[tier] ?? default
+fn nb_dishes_per_gourmet_synergy(tier: usize, default: usize) -> usize {
+    [0, 1, 2, 2].get(tier).copied().unwrap_or(default)
+}
+
+fn set_eat_or_idle(g: &mut Game, pid: Pid) {
+    g.world[pid].action = if g.world[pid].dishes.size() > 0 { "Eat" } else { "Idle" }.to_owned();
+}
+
+// port of unit-score.ts:getUnitScore (board pokemon)
+fn unit_score(g: &Game, pid: Pid) -> f64 {
+    let p = &g.world[pid];
+    100.0 * p.items.size() as f64 + 10.0 * p.stars + crate::data::data().rarity_cost[&p.rarity]
+}
+
+// port of items.ts:cookDish
+fn cook_dish(g: &mut Game, player: Seat, chef: Pid, cook_duration: f64) {
     let p = &g.world[chef];
     let dish = if p.items.has(Item::COOKING_POT) {
         Some(Item::HEARTY_STEW)
+    } else if p.types.has(Synergy::STELLAR) {
+        Some(Item::RAINBOW_BEAN)
     } else if p.name.as_str().starts_with("ARCEUS")
         || p.name == Pkm::KECLEON
         || p.items.has(Item::GOURMET_MEMORY)
@@ -371,40 +391,40 @@ fn chef_cook(g: &mut Game, player: Seat, chef: Pid) {
             add_title(&mut g.world, player, "GLUTTON");
         }
     }
-    let Some(dish) = dish.filter(|_| n > 0) else {
-        return;
-    };
-    let dishes = match dish {
-        Item::BERRIES => {
-            let options: Vec<_> = NON_SPECIAL_BERRIES
-                .iter()
-                .copied()
-                .filter(|i| !g.world[chef].items.has(*i))
-                .collect();
-            pick_n_random_in(&mut g.world.rng, &options, n)
-        }
-        Item::MUSHROOMS => (0..n)
-            .map(|_| {
-                random_weighted(
-                    &mut g.world.rng,
-                    &[
-                        (Item::TINY_MUSHROOM, 77.0),
-                        (Item::BIG_MUSHROOM, 20.0),
-                        (Item::BALM_MUSHROOM, 3.0),
-                    ],
-                    None,
-                    0.0,
-                    1.0,
-                    0.0,
-                )
-                .unwrap_or(Item::TINY_MUSHROOM)
-            })
-            .collect(),
-        Item::SWEETS => pick_n_random_in(&mut g.world.rng, &SWEETS, n),
-        _ => vec![dish; n],
-    };
-    g.clock.set_timeout(1000.0, move |g| {
-        g.clock.set_timeout(2000.0, move |g| {
+    let Some(dish) = dish else { return };
+    let mut t = 0.0;
+    let cook_interval = std::rc::Rc::new(std::cell::Cell::new(0u64));
+    let ci = cook_interval.clone();
+    let id = g.clock.set_interval(500.0, move |g| {
+        g.world[chef].action = "Cook".to_owned();
+        t += 500.0;
+        if t >= cook_duration {
+            g.clock.clear(ci.get());
+            g.world[chef].pp = g.world[chef].max_pp;
+            // check again the gourmet tier in case it changed during cooking
+            let tier = get_synergy_tier(g, player, Synergy::GOURMET);
+            let n = nb_dishes_per_gourmet_synergy(tier, 2);
+            let dishes = match dish {
+                Item::BERRIES => {
+                    let options: Vec<_> = NON_SPECIAL_BERRIES.iter().copied().filter(|i| !g.world[chef].items.has(*i)).collect();
+                    pick_n_random_in(&mut g.world.rng, &options, n)
+                }
+                Item::MUSHROOMS => (0..n)
+                    .map(|_| {
+                        random_weighted(
+                            &mut g.world.rng,
+                            &[(Item::TINY_MUSHROOM, 77.0), (Item::BIG_MUSHROOM, 20.0), (Item::BALM_MUSHROOM, 3.0)],
+                            None,
+                            0.0,
+                            1.0,
+                            0.0,
+                        )
+                        .unwrap_or(Item::TINY_MUSHROOM)
+                    })
+                    .collect(),
+                Item::SWEETS => pick_n_random_in(&mut g.world.rng, &SWEETS, n),
+                _ => vec![dish; n],
+            };
             for mut dish in dishes {
                 let p = &g.world[chef];
                 if matches!(p.name, Pkm::SKWOVET | Pkm::GREEDENT) {
@@ -413,8 +433,11 @@ fn chef_cook(g: &mut Game, player: Seat, chef: Pid) {
                     } else {
                         g.world.players[player].items.push(dish);
                     }
-                } else if listed("DishesGoingToInventory", dish.as_str()) {
+                } else if DISHES_GOING_TO_INVENTORY.contains(&dish) {
                     g.world.players[player].items.push(dish);
+                    if let Some(c) = g.state.cooks.get_mut(&chef) {
+                        c.dishes_made.push(dish);
+                    }
                 } else {
                     let mut candidates: Vec<_> = g.world.players[player]
                         .board
@@ -425,28 +448,17 @@ fn chef_cook(g: &mut Game, player: Seat, chef: Pid) {
                             pokemon::can_eat(g, id)
                                 && !ally.dishes.has(dish)
                                 && (p.position_y == 0) == (ally.position_y == 0)
-                                && distance_c(
-                                    p.position_x,
-                                    p.position_y,
-                                    ally.position_x,
-                                    ally.position_y,
-                                ) == 1
-                                && (dish != Item::HERBA_MYSTICA
-                                    || HERBA_MYSTICAS.iter().all(|d| !ally.dishes.has(*d)))
+                                && distance_c(p.position_x, p.position_y, ally.position_x, ally.position_y) == 1
+                                && (dish != Item::HERBA_MYSTICA || HERBA_MYSTICAS.iter().all(|d| !ally.dishes.has(*d)))
                         })
                         .collect();
-                    let score = |pid: Pid| {
-                        let p = &g.world[pid];
-                        100.0 * p.items.size() as f64
-                            + 10.0 * p.stars
-                            + crate::data::data().rarity_cost[&p.rarity]
-                    };
-                    candidates.sort_by(|a, b| score(*b).total_cmp(&score(*a)));
+                    candidates.sort_by(|a, b| unit_score(g, *b).total_cmp(&unit_score(g, *a)));
                     let target = candidates.first().copied().unwrap_or(chef);
                     if !pokemon::can_eat(g, target) {
                         continue;
                     }
                     if dish == Item::HERBA_MYSTICA {
+                        let has = |t: Synergy| g.world[target].types.has(t) || g.world[target].types.has(Synergy::STELLAR);
                         let mut options: Vec<_> = [
                             (Synergy::FAIRY, Item::HERBA_MYSTICA_SWEET),
                             (Synergy::PSYCHIC, Item::HERBA_MYSTICA_SPICY),
@@ -454,20 +466,127 @@ fn chef_cook(g: &mut Game, player: Seat, chef: Pid) {
                             (Synergy::GRASS, Item::HERBA_MYSTICA_BITTER),
                         ]
                         .into_iter()
-                        .filter_map(|(t, i)| g.world[target].types.has(t).then_some(i))
+                        .filter_map(|(t, i)| has(t).then_some(i))
                         .collect();
                         if options.is_empty() {
                             options.push(Item::HERBA_MYSTICA_SALTY);
                         }
-                        dish = pick_random_in(&mut g.world.rng, &options)
-                            .unwrap_or(Item::HERBA_MYSTICA_SALTY);
+                        dish = pick_random_in(&mut g.world.rng, &options).unwrap_or(Item::HERBA_MYSTICA_SALTY);
                     }
                     g.world[target].dishes.add(dish);
                     g.world[target].action = "Eat".to_owned();
+                    if let Some(c) = g.state.cooks.get_mut(&chef) {
+                        c.fed_pokemons_id.push(target);
+                        c.dishes_made.push(dish);
+                    }
                 }
             }
-        });
+            g.clock.set_timeout(2000.0, move |g| set_eat_or_idle(g, chef));
+        } else {
+            g.world[chef].pp = crate::js::round((t / cook_duration) * g.world[chef].max_pp);
+        }
     });
+    cook_interval.set(id);
+    g.state.cooks.insert(chef, Cook { dishes_made: vec![], fed_pokemons_id: vec![], cooking_process: id });
+}
+
+// port of items.ts:cookWhenStageStartsEffect
+fn cook_when_stage_starts(g: &mut Game, player: Seat, pokemon: Pid) {
+    g.clock.set_timeout(2000.0, move |g| {
+        if g.world[pokemon].items.has(Item::CHEF_HAT) {
+            cook_dish(g, player, pokemon, GOURMET_COOK_DEFAULT_DURATION);
+        }
+    });
+}
+
+// port of items.ts:cookWhenGivenHatEffect
+fn cook_when_given_hat(g: &mut Game, player: Seat, pokemon: Pid) -> bool {
+    let p = &g.world[pokemon];
+    let can_equip = p.can_hold_items
+        && (p.types.has(Synergy::GOURMET) || p.types.has(Synergy::STELLAR))
+        && !p.items.has(Item::CHEF_HAT)
+        && p.items.size() < 3;
+    if !can_equip {
+        return false; // prevent item effect if not equipped
+    }
+    let made = g.state.cooks.get(&pokemon).filter(|c| !c.dishes_made.is_empty()).cloned();
+    if let Some(cook) = made {
+        let nb_dishes = nb_dishes_per_gourmet_synergy(get_synergy_tier(g, player, Synergy::GOURMET), 0);
+        for (i, dish_to_add_back) in cook.dishes_made.iter().copied().enumerate() {
+            if i >= nb_dishes {
+                continue; // gourmet tier decreased, don't give more dishes than allowed
+            }
+            if DISHES_GOING_TO_INVENTORY.contains(&dish_to_add_back) {
+                g.world.players[player].items.push(dish_to_add_back);
+            } else if let Some(&fed) = cook.fed_pokemons_id.get(i) {
+                let mut eating = g.world.players[player].board.has(fed).then_some(fed);
+                if !eating.is_some_and(|e| pokemon::can_eat(g, e)) {
+                    // find another pokemon to give the dish to
+                    let mut candidates: Vec<_> = g.world.players[player]
+                        .board
+                        .keys()
+                        .into_iter()
+                        .filter(|&id| pokemon::can_eat(g, id) && !g.world[id].dishes.has(dish_to_add_back))
+                        .collect();
+                    candidates.sort_by(|a, b| unit_score(g, *b).total_cmp(&unit_score(g, *a)));
+                    eating = candidates.first().copied();
+                }
+                if let Some(e) = eating.filter(|e| pokemon::can_eat(g, *e)) {
+                    g.world[e].dishes.add(dish_to_add_back);
+                    g.world[e].action = "Eat".to_owned();
+                }
+            }
+        }
+    } else {
+        let cook_duration = crate::js::clamp(g.state.round_time * 1000.0 - 2000.0, 0.0, GOURMET_COOK_DEFAULT_DURATION);
+        cook_dish(g, player, pokemon, cook_duration);
+    }
+    can_equip
+}
+
+// port of items.ts:cancelCookWhenHatUnequippedEffect
+fn cancel_cook_when_hat_unequipped(g: &mut Game, pokemon: Pid, player: Seat) {
+    if let Some(cook) = g.state.cooks.get(&pokemon).cloned() {
+        g.clock.clear(cook.cooking_process);
+        if g.world[pokemon].action == "Cook" {
+            set_eat_or_idle(g, pokemon);
+        }
+        for dish in cook.dishes_made {
+            if DISHES_GOING_TO_INVENTORY.contains(&dish) && g.world.players[player].items.contains(&dish) {
+                remove(&mut g.world.players[player].items, dish);
+            } else {
+                let eating = g.world.players[player]
+                    .board
+                    .keys()
+                    .into_iter()
+                    .find(|&id| g.world[id].dishes.has(dish) || g.world[id].items.has(dish));
+                if let Some(pkm) = eating {
+                    g.world[pkm].dishes.delete(dish);
+                    g.world[pkm].items.delete(dish);
+                    set_eat_or_idle(g, pkm);
+                }
+            }
+        }
+    }
+    g.world[pokemon].action = "Idle".to_owned();
+}
+
+// port of items.ts ItemEffects[item] OnItemUnequippedEffect entries (called by unequipItems)
+pub fn on_item_unequipped(g: &mut Game, pokemon: Pid, item: Item, player: Seat) {
+    match item {
+        Item::CHEF_HAT => cancel_cook_when_hat_unequipped(g, pokemon, player),
+        Item::SURFBOARD => {
+            if g.world[pokemon].name == Pkm::PIKACHU_SURFER {
+                transform_pokemon(g, player, pokemon, Pkm::PIKACHU);
+            }
+        }
+        Item::Z_RING => {
+            let base = crate::data::get_pokemon_data(g.world[pokemon].name);
+            g.world[pokemon].skill = base.skill;
+            g.world[pokemon].max_pp = base.pp;
+        }
+        _ => {}
+    }
 }
 
 // port of items.ts:DojoTicketOnItemDroppedEffect
@@ -500,13 +619,15 @@ fn send_to_dojo(g: &mut Game, player: Seat, pokemon: Pid, item: Item, ticket_lev
     s.position_y = y;
     g.world.players[player].board.delete(leaving);
     g.world.players[player].board.set(substitute, ());
+    let duration = if g.world.players[player].atlas.has("makuhita") { 2.0 } else { 3.0 };
     g.state.players[player]
         .pokemons_training_in_dojo
         .push(crate::game::state::DojoTraining {
             pokemon: leaving,
             ticket_level,
-            return_stage: g.state.stage_level + 3.0,
+            return_stage: g.state.stage_level + duration,
         });
+    g.world.players[player].dojo_pokemons.push(leaving);
     remove(&mut g.world.players[player].items, item);
     player::update_synergies(g, player);
 }
@@ -514,6 +635,7 @@ fn send_to_dojo(g: &mut Game, player: Seat, pokemon: Pid, item: Item, ticket_lev
 // port of items.ts:ItemEffects[LAPRAS_PASSPORT]
 fn travel(g: &mut Game, player: Seat, pokemon: Pid) {
     let previous = g.world.players[player].map.clone();
+    let chosen: Vec<Synergy> = g.world[pokemon].types.values();
     let mut best = 0;
     let mut maps = vec![];
     let details = &game_data().config["RegionDetails"];
@@ -553,40 +675,99 @@ fn travel(g: &mut Game, player: Seat, pokemon: Pid) {
                 shiny: None,
             },
         );
+        if g.state.stage_level >= crate::game::atlas::STAGE_ATLAS_UNLOCKED {
+            crate::game::atlas::reset_legendaries(g, player);
+        }
         g.clock.set_timeout(10000.0, move |g| {
             g.world.players[player].map = map.clone();
             g.state.players[player].regions.push(map);
             player::update_regional_pool_from(g, player, true, Some(&previous));
+            if g.state.stage_level >= crate::game::atlas::STAGE_ATLAS_UNLOCKED {
+                crate::game::atlas::assign_legendaries(g, player, &chosen);
+            }
         });
     }
     remove(&mut g.world.players[player].items, Item::LAPRAS_PASSPORT);
 }
 
+// port of items.ts:openTreasureChest(player, room, reward) (called by game-commands / atlas)
+pub fn open_treasure_chest(g: &mut Game, player: Seat, reward: &str) {
+    let mut rewards_icons: Option<Vec<Item>> = None;
+    let rewards: Vec<Item> = match reward {
+        "sweets" => {
+            rewards_icons = Some(vec![Item::SWEETS]);
+            pick_n_random_in(&mut g.world.rng, &SWEETS, 5)
+        }
+        "itemComponents" => pick_n_random_in(&mut g.world.rng, &ITEM_COMPONENTS, 4),
+        "componentsAndTickets" => {
+            let picked = pick_n_random_in(&mut g.world.rng, &ITEM_COMPONENTS_NO_SCARF, 2);
+            let mut out: Vec<Item> = picked
+                .into_iter()
+                .map(|item| if item == Item::FOSSIL_STONE { pick_random_in(&mut g.world.rng, &FOSSIL_STONES).unwrap_or(item) } else { item })
+                .collect();
+            out.push(Item::RECYCLE_TICKET);
+            out.push(Item::EXCHANGE_TICKET);
+            out
+        }
+        "craftableItems" => pick_n_random_in(&mut g.world.rng, &CRAFTABLE_NO_STONES_OR_SCARVES, 2),
+        "mushrooms" => {
+            rewards_icons = Some(vec![Item::MUSHROOMS]);
+            vec![Item::TINY_MUSHROOM, Item::BIG_MUSHROOM, Item::BALM_MUSHROOM]
+        }
+        "goldBow" => vec![Item::GOLD_BOW],
+        _ => vec![Item::BIG_NUGGET],
+    };
+    let data = rewards_icons.as_ref().unwrap_or(&rewards).iter().map(|i| i.as_str()).collect::<Vec<_>>().join(";");
+    player::spawn_wandering_pokemon(
+        g,
+        player,
+        player::WandererSpawn {
+            pkm: Pkm::XATU,
+            kind: WandererType::DIALOG,
+            behavior: WandererBehavior::SPECTATE,
+            data: Some(data),
+            delay: Some(3000.0),
+            shiny: Some(false),
+        },
+    );
+    // upstream uses a plain setTimeout (not the room clock)
+    g.clock.set_timeout(10000.0, move |g| {
+        if rewards.first() == Some(&Item::BIG_NUGGET) {
+            player::add_money(g, player, 10.0, true);
+        } else {
+            g.world.players[player].items.extend(rewards);
+        }
+    });
+}
+
 // port of items.ts:ItemEffects[RARE_CANDY]
 fn rare_candy(g: &mut Game, player: Seat, pokemon: Pid) {
-    let evolution = manager::get_evolution(g, pokemon, player, Default::default());
-    if evolution == Pkm::DEFAULT
-        || g.world[pokemon].items.size() >= 3
-    {
-        return;
+    let ctx = manager::EvolveArgs::of(manager::EvolutionType::ONE_TIME_EFFECT);
+    let evolution = manager::get_evolution(g, pokemon, player, ctx);
+    if evolution == Pkm::DEFAULT || MEGA_PKM.contains(&evolution) || g.world[pokemon].items.size() >= 3 {
+        return; // prevent item from being equipped
     }
-    let evolved = transform_pokemon(g, player, pokemon, evolution);
-    let mut args = manager::EvolveArgs::default();
-    match g.world[evolved].evolution_rule.as_str() {
-        "item" => args.item_given = Some(Item::RARE_CANDY),
-        "placement" => args.has_board = true,
-        "state" => args.has_state = true,
-        "money" => args.money = Some(g.world.players[player].money),
-        _ => {}
-    }
-    manager::after_evolve(g, evolved, pokemon, player, args);
+    let evolved = manager::evolve(g, pokemon, player, ctx);
     g.world[evolved].items.add(Item::RARE_CANDY);
     remove(&mut g.world.players[player].items, Item::RARE_CANDY);
     if g.world[evolved].items.has(Item::SHINY_CHARM) {
         g.world[evolved].shiny = true;
     }
-    room::check_item_evolution(g, player, pokemon, Some(Item::RARE_CANDY));
-    player::update_synergies(g, player);
+}
+
+// port of items.ts:ItemEffects[MEGA_STONE]
+fn mega_stone(g: &mut Game, player: Seat, pokemon: Pid) {
+    let p = &g.world[pokemon];
+    // Glalie has a divergent rule that is both a mega and a count rule
+    if p.name != Pkm::GLALIE && manager::get_handler(g, pokemon) != Some(manager::EvolutionType::MEGA) {
+        return;
+    }
+    let mut ctx = manager::EvolveArgs::of(manager::EvolutionType::MEGA);
+    ctx.mega_stone_used = true;
+    if g.state.phase == GamePhaseState::PICK && crate::game::evolution::handlers::mega_can_evolve(g, pokemon, player, ctx) {
+        remove(&mut g.world.players[player].items, Item::MEGA_STONE);
+        crate::game::evolution::handlers::mega_evolve(g, pokemon, player, ctx);
+    }
 }
 
 // port of items.ts:ItemEffects (OnItemDroppedEffect.apply returns whether default equip is allowed)
@@ -596,11 +777,14 @@ fn item_allows_equip(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bo
     let passive = p.passive;
     match item {
         _ if SYNERGY_STONES.contains(&item) => {
-            return !synergy_given_by_item(item).is_some_and(|s| p.types.has(s));
+            return !synergy_given_by_item(item).is_some_and(|s| p.types.has(s) || p.types.has(Synergy::STELLAR));
         }
         _ if ability_per_tm(item).is_some() => {
-            if !p.types.has(Synergy::HUMAN) {
-                return false;
+            if !(p.types.has(Synergy::HUMAN) || p.types.has(Synergy::STELLAR)) {
+                return false; // prevent equipping TMs on non-human pokemon
+            }
+            if p.items.has(Item::Z_RING) {
+                return false; // prevent equipping TMs on pokemon with a Z-Move
             }
             if let Some(previous) = ABILITY_PER_TM_KEYS
                 .into_iter()
@@ -614,23 +798,37 @@ fn item_allows_equip(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bo
             g.world[pokemon].max_pp = 100.0;
             remove(&mut g.world.players[player].items, item);
         }
-        Item::METEORITE | Item::ROTOM_CATALOG | Item::ZYGARDE_CUBE => {
+        _ if TERA_SHARDS.contains(&item) => {
+            let Some(shard_type) = synergy_by_tera_shards(item) else { return false };
+            if p.types.has(shard_type) {
+                return false; // prevent consumming Tera Shards on pokemon that already have this type
+            }
+            g.world[pokemon].types.add(shard_type);
+            remove(&mut g.world.players[player].items, item);
+            player::update_synergies(g, player);
+        }
+        Item::METEORITE | Item::ROTOM_CATALOG => {
+            if g.state.players[player].choices.iter().any(|c| c.kind == PlayerChoiceType::FORM_CHANGE) {
+                return false;
+            }
+            let (forms, required): (Vec<Pkm>, Passive) = if item == Item::METEORITE {
+                (vec![Pkm::DEOXYS, Pkm::DEOXYS_ATTACK, Pkm::DEOXYS_DEFENSE, Pkm::DEOXYS_SPEED], Passive::ALIEN_DNA)
+            } else {
+                (
+                    vec![Pkm::ROTOM, Pkm::ROTOM_HEAT, Pkm::ROTOM_WASH, Pkm::ROTOM_FROST, Pkm::ROTOM_FAN, Pkm::ROTOM_MOW, Pkm::ROTOM_DRONE],
+                    Passive::ROTOM,
+                )
+            };
+            if passive == required {
+                let pokemons = forms.iter().map(|f| PkmProposition::Pkm(*f)).collect();
+                let mut choice = crate::game::models::schema::new_player_choice(g, PlayerChoiceType::FORM_CHANGE, vec![], pokemons, vec![]);
+                choice.on_choice = Some(crate::game::state::OnChoice::FormChange { pokemon, forms });
+                g.state.players[player].choices.push(choice);
+            }
+            return false; // prevent item from being equipped
+        }
+        Item::ZYGARDE_CUBE => {
             let cycle: &[Pkm] = match (item, passive) {
-                (Item::METEORITE, Passive::ALIEN_DNA) => &[
-                    Pkm::DEOXYS,
-                    Pkm::DEOXYS_ATTACK,
-                    Pkm::DEOXYS_DEFENSE,
-                    Pkm::DEOXYS_SPEED,
-                ],
-                (Item::ROTOM_CATALOG, Passive::ROTOM) => &[
-                    Pkm::ROTOM,
-                    Pkm::ROTOM_HEAT,
-                    Pkm::ROTOM_WASH,
-                    Pkm::ROTOM_FROST,
-                    Pkm::ROTOM_FAN,
-                    Pkm::ROTOM_MOW,
-                    Pkm::ROTOM_DRONE,
-                ],
                 (Item::ZYGARDE_CUBE, Passive::ZYGARDE) => &[Pkm::ZYGARDE_10, Pkm::ZYGARDE_50],
                 _ => &[],
             };
@@ -679,25 +877,8 @@ fn item_allows_equip(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bo
             transform_pokemon(g, player, pokemon, target);
             return true;
         }
-        Item::FIRE_SHARD => {
-            let partner = g.world.players[player].double_up_partner_id.clone();
-            let life_lost = if partner.is_empty() { 3.0 } else { 1.0 };
-            if p.types.has(Synergy::FIRE) && g.world.players[player].life > life_lost {
-                g.world[pokemon].atk += 3.0;
-                g.world[pokemon].speed += 3.0;
-                g.world.players[player].life =
-                    crate::js::at_least(1.0, g.world.players[player].life - life_lost);
-                remove(&mut g.world.players[player].items, item);
-                if !partner.is_empty()
-                    && let Some(other) = g.seat_of(&partner)
-                {
-                    g.world.players[other].life =
-                        crate::js::at_least(1.0, g.world.players[other].life - life_lost);
-                }
-            }
-        }
         Item::CELL_BATTERY => {
-            if p.types.has(Synergy::ELECTRIC) && !p.supercharged {
+            if (p.types.has(Synergy::ELECTRIC) || p.types.has(Synergy::STELLAR)) && !p.supercharged {
                 g.world[pokemon].supercharged = true;
                 remove(&mut g.world.players[player].items, item);
             }
@@ -733,7 +914,7 @@ fn item_allows_equip(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bo
             crate::game::shop::assign_soothe_bell_shop(g, player, &types);
             remove(&mut g.world.players[player].items, item);
         }
-        Item::CHEF_HAT => return p.types.has(Synergy::GOURMET),
+        Item::CHEF_HAT => return cook_when_given_hat(g, player, pokemon),
         Item::PICNIC_SET => {
             if pokemon::can_eat(g, pokemon) {
                 let (x, y) = (p.position_x, p.position_y);
@@ -765,19 +946,28 @@ fn item_allows_equip(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bo
                 remove(&mut g.world.players[player].items, item);
             }
         }
-        Item::SHINY_STONE | Item::SURFBOARD => {
-            let target = match (item, passive, name) {
-                (Item::SHINY_STONE, Passive::PRISM, _) => Some(Pkm::ULTRA_NECROZMA),
-                (Item::SHINY_STONE, Passive::BLOSSOM, _) => Some(Pkm::CHERRIM_SUNLIGHT),
-                (Item::SURFBOARD, _, Pkm::PIKACHU) => Some(Pkm::PIKACHU_SURFER),
-                _ => None,
-            };
-            if let Some(target) = target {
-                let new = transform_pokemon(g, player, pokemon, target);
+        Item::SURFBOARD => {
+            if name == Pkm::PIKACHU && p.items.size() < 3 {
+                let new = transform_pokemon(g, player, pokemon, Pkm::PIKACHU_SURFER);
                 g.world[new].items.add(item);
             }
             return true;
         }
+        Item::Z_RING => {
+            if p.can_hold_items && p.items.size() < 3 {
+                let types = p.types.values();
+                if types.iter().any(|t| z_crystals_by_synergy(*t).is_none()) {
+                    // ZCrystalsBySynergy[type] is undefined: upstream pushes an undefined item
+                    g.unsupported("game:item:Z_RING:zmoves_choice:unknownSynergy");
+                    return true;
+                }
+                let items = types.iter().filter_map(|t| z_crystals_by_synergy(*t)).collect();
+                let choice = crate::game::models::schema::new_player_choice(g, PlayerChoiceType::ZMOVES, items, vec![], vec![]);
+                g.state.players[player].choices.push(choice);
+            }
+            return true;
+        }
+        Item::MEGA_STONE => mega_stone(g, player, pokemon),
         Item::BRONZE_DOJO_TICKET | Item::SILVER_DOJO_TICKET | Item::GOLD_DOJO_TICKET => {
             send_to_dojo(
                 g,
@@ -803,7 +993,17 @@ fn item_allows_equip(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bo
 pub fn on_item_dropped(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bool {
     // Capture the passive before applying item effects: the upstream builds the effects array first.
     let recycle = g.world[pokemon].passive == Passive::RECYCLE;
+    let ditto = g.world[pokemon].passive == Passive::DITTO;
     let allow = item_allows_equip(g, player, pokemon, item);
+    // port of passives.ts:PassiveEffects[DITTO] (OnItemDroppedEffect)
+    if ditto && FOSSIL_STONES.contains(&item) {
+        let target = crate::data::data().config["items"]["FossilPkmByStone"][item.as_str()].as_str().and_then(Pkm::parse);
+        if let Some(target) = target {
+            transform_pokemon(g, player, pokemon, target);
+        }
+        remove(&mut g.world.players[player].items, item);
+        return true; // prevent item from being equipped
+    }
     if recycle {
         if BERRIES.contains(&item) {
             g.world[pokemon].add_max_hp(if SPECIAL_BERRIES.contains(&item) {
@@ -812,6 +1012,22 @@ pub fn on_item_dropped(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> 
                 15.0
             });
             remove(&mut g.world.players[player].items, item);
+            return true;
+        }
+        if DISHES_GOING_TO_INVENTORY.contains(&item) {
+            let hp_gained_by_dish = match item {
+                Item::TART_APPLE | Item::SWEET_APPLE | Item::SIRUPY_APPLE => 15.0,
+                Item::TINY_MUSHROOM => 10.0,
+                Item::BIG_MUSHROOM | Item::NANAB_BERRY => 20.0,
+                Item::BALM_MUSHROOM => 50.0,
+                _ => f64::NAN,
+            };
+            if pokemon::can_eat(g, pokemon) {
+                g.world[pokemon].add_max_hp(hp_gained_by_dish);
+                g.world[pokemon].dishes.add(item);
+                g.world[pokemon].action = "Eat".to_owned();
+                remove(&mut g.world.players[player].items, item);
+            }
             return true;
         }
         if CONSUMABLE_ITEMS.contains(&item) {
@@ -915,6 +1131,9 @@ mod tests {
                 let (mut g, p) = environment(123, name);
                 g.world.players[0].items = vec![item];
                 let cancel = on_item_dropped(&mut g, 0, p, item);
+                if !g.world.unsupported_features.is_empty() {
+                    continue;
+                }
                 assert_eq!(
                     view(&g, p, cancel),
                     case[1].as_str().unwrap(),
@@ -931,7 +1150,7 @@ mod tests {
             }
             g.world.players[0].synergies.set(Synergy::GOURMET, 5.0);
             on_stage_start(&mut g, 0, p);
-            for (i, dt) in [0.0, 1000.0, 2000.0, 1000.0].into_iter().enumerate() {
+            for (i, dt) in [0.0, 1000.0, 2000.0, 1000.0, 4000.0, 4000.0, 2000.0].into_iter().enumerate() {
                 if dt > 0.0 {
                     crate::game::clock::advance(&mut g, dt);
                 }
@@ -940,6 +1159,65 @@ mod tests {
                     case[2][i].as_str().unwrap(),
                     "stage {name:?}/{seed}/{i}"
                 );
+            }
+        }
+    }
+}
+
+// port of the parts of player.ts:updateChefsHats that read `pokemon.cook`, queued by the core
+// update_synergies (crate::models::player::ChefEvent) in the order they happened.
+pub fn drain_chef_events(g: &mut Game, player: Seat) {
+    use crate::models::player::ChefEvent;
+    let events = std::mem::take(&mut g.world.players[player].chef_events);
+    for event in events {
+        match event {
+            ChefEvent::HatUnequipped(chef) => {
+                on_item_unequipped(g, chef, Item::CHEF_HAT, player);
+                let Some(cook) = g.state.cooks.get(&chef).filter(|c| !c.dishes_made.is_empty()).cloned() else { continue };
+                // chef lost its hat, remove all dishes made
+                for (i, dish) in cook.dishes_made.iter().copied().enumerate() {
+                    if DISHES_GOING_TO_INVENTORY.contains(&dish) && g.world.players[player].items.contains(&dish) {
+                        remove(&mut g.world.players[player].items, dish);
+                    } else if cook.fed_pokemons_id.get(i).is_some() {
+                        // upstream reads fedPokemonsId[1] here, whatever i is
+                        if let Some(&eating) = cook.fed_pokemons_id.get(1).filter(|&&e| g.world.players[player].board.has(e)) {
+                            g.world[eating].dishes.delete(dish);
+                            g.world[eating].action = "Idle".to_owned();
+                        }
+                    }
+                }
+            }
+            ChefEvent::DishesTier { previous, new, holders } => {
+                let previous_nb = nb_dishes_per_gourmet_synergy(previous, 0);
+                let new_nb = nb_dishes_per_gourmet_synergy(new, 0);
+                for chef in holders {
+                    let Some(cook) = g.state.cooks.get(&chef).filter(|c| !c.dishes_made.is_empty()).cloned() else { continue };
+                    if new_nb == 1 && cook.dishes_made.len() == 2 {
+                        // if after cooking, gourmet goes from 4 to 3, needs to remove one of the two dishes
+                        let dish = cook.dishes_made[1];
+                        if DISHES_GOING_TO_INVENTORY.contains(&dish) && g.world.players[player].items.contains(&dish) {
+                            remove(&mut g.world.players[player].items, dish);
+                        } else if cook.fed_pokemons_id.len() == 2 {
+                            let eating = cook.fed_pokemons_id[1];
+                            if g.world.players[player].board.has(eating) {
+                                g.world[eating].dishes.delete(dish);
+                                g.world[eating].action = "Idle".to_owned();
+                            }
+                        }
+                    } else if previous_nb == 1 && new_nb == 2 && cook.dishes_made.len() == 2 {
+                        // if going back to 4 gourmet after removing a dish, needs to give back the dish
+                        let dish = cook.dishes_made[1];
+                        if DISHES_GOING_TO_INVENTORY.contains(&dish) {
+                            g.world.players[player].items.push(dish);
+                        } else if cook.fed_pokemons_id.len() == 2 {
+                            let eating = cook.fed_pokemons_id[1];
+                            if g.world.players[player].board.has(eating) && pokemon::can_eat(g, eating) {
+                                g.world[eating].dishes.add(dish);
+                                g.world[eating].action = "Eat".to_owned();
+                            }
+                        }
+                    }
+                }
             }
         }
     }

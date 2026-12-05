@@ -9,7 +9,7 @@ pub mod ability_strategy;
 pub mod cast;
 pub mod registry;
 
-mod generated {
+pub(crate) mod generated {
     include!(concat!(env!("OUT_DIR"), "/abilities_registry.rs"));
 }
 

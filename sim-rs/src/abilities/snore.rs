@@ -21,7 +21,7 @@ impl AbilityStrategy for SnoreStrategy {
         let team = sim[pokemon].team;
         let targets: Vec<Eid> = board::get_cells_in_front(sim, pokemon, target, 1).into_iter().filter_map(|c| c.value).filter(|v| sim[*v].team != team).collect();
         for v in targets {
-            crate::models::status::trigger_flinch_on(sim, v, pokemon, 3000.0, None);
+            crate::models::status::trigger_flinch(sim, v, 3000.0, Some(pokemon));
             v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
         }
     }

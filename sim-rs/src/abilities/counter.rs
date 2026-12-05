@@ -22,7 +22,7 @@ impl AbilityStrategy for CounterStrategy {
     // port of counter.ts:CounterStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
-        let damage_factor = by_stars(&[0.5, 0.5, 0.5, 1.0], sim[pokemon].stars, 1.0);
+        let damage_factor = by_stars(&[0.5, 0.5, 0.5, 1.0, 2.0], sim[pokemon].stars, 2.0);
         let damage = js::max(1.0, js::round((sim[pokemon].max_hp - sim[pokemon].hp) * damage_factor));
         let cells = sim.board.get_adjacent_cells(sim[pokemon].position_x, sim[pokemon].position_y, false);
         for cell in cells {

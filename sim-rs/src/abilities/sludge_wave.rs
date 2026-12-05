@@ -19,8 +19,8 @@ impl AbilityStrategy for SludgeWaveStrategy {
         default_process(sim, pokemon, target, crit, false);
         let Some(target) = target else { return };
         let p = &sim[pokemon];
-        let duration = js::round(by_stars(&[2000.0, 3000.0, 4000.0, 8000.0], p.stars, 8000.0) * (1.0 + p.ap / 100.0) * if crit { p.crit_power } else { 1.0 });
-        let damage = by_stars(&[10.0, 20.0, 40.0, 80.0], p.stars, 80.0);
+        let duration = js::round(by_stars(&[2000.0, 3000.0, 4000.0, 8000.0, 15000.0], p.stars, 15000.0) * (1.0 + p.ap / 100.0) * if crit { p.crit_power } else { 1.0 });
+        let damage = by_stars(&[10.0, 20.0, 40.0, 80.0, 150.0], p.stars, 150.0);
         let cells = sim.board.get_adjacent_cells(sim[target].position_x, sim[target].position_y, true);
         for cell in cells {
             if let Some(v) = cell.value {

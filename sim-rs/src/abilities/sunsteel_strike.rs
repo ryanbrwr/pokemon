@@ -28,6 +28,7 @@ impl AbilityStrategy for SunsteelStrikeStrategy {
             let cmd = SimulationCommand::delayed(
                 move |sim: &mut Simulation| {
                     let cells = sim.board.get_adjacent_cells(mx, my, false);
+                    sim[pokemon].status.skydiving = false; // ensure skydiving status is disabled to allow retalation damage
                     for cell in cells {
                         if let Some(v) = cell.value {
                             if sim[v].team != sim[pokemon].team {

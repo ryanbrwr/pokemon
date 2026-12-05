@@ -44,6 +44,7 @@ impl AbilityStrategy for HighHorsepowerStrategy {
             },
             300.0,
         ));
+        sim[pokemon].cooldown = 300.0;
     }
 }
 

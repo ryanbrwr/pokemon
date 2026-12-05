@@ -225,9 +225,12 @@ pub fn add_additional_pokemon(g: &mut Game, pkm_proposition: &PkmProposition) {
     g.state.additional_pokemons.push(pkm);
     let rarity = get_pokemon_data(pkm).rarity;
     if let Some(pool) = get_pool(&mut g.state.shop, rarity) {
-        let stages = game_data().pokemons[pkm.as_str()]
+        let mut stages = game_data().pokemons[pkm.as_str()]
             .stages
             .unwrap_or(f64::NEG_INFINITY);
+        if pkm == Pkm::CHERUBI {
+            stages = 2.0;
+        }
         pool.extend(std::iter::repeat_n(
             pkm,
             get_pool_size(rarity, stages) as usize,
@@ -316,7 +319,7 @@ pub fn assign_shop(g: &mut Game, player: Seat, manual_refresh: bool) {
     let unown_shop = transcendence
         && ((!manual_refresh && !gp.shop_locked)
             || (manual_refresh
-                && gp.shops_since_last_unown_shop == rate("UNOWN_PSY7_NB_SHOPS_INTERVAL")));
+                && gp.shops_since_last_unown_shop == crate::data::effect_cfg("TRANSCENDENCE", "rerollInterval")));
     let size = crate::game::utils::SHOP_SIZE;
     if gp.shop.len() < size {
         gp.shop.resize(size, Pkm::DEFAULT);
@@ -349,195 +352,6 @@ pub fn assign_soothe_bell_shop(g: &mut Game, player: Seat, specific_types: &[Syn
         g.state.players[player].shop[i] =
             pick_pokemon(g, player, i as i32, true, Some(specific_types));
     }
-}
-
-// port of shop.ts:Shop.assignUniquePropositions(player, state, portalSynergies)
-// (its inner `filterCandidates` closure is `filter_candidates` below)
-pub fn assign_unique_propositions(g: &mut Game, player: Seat, portal_synergies: &[Synergy]) {
-    let stage = g.state.stage_level;
-    let stages = &game_data().portal_carousel_stages;
-    let kind = if stages.first() == Some(&stage) {
-        PlayerChoiceType::STARTER
-    } else if stages.get(1) == Some(&stage) {
-        PlayerChoiceType::UNIQUE
-    } else if stages.get(2) == Some(&stage) {
-        PlayerChoiceType::LEGENDARY
-    } else {
-        g.unsupported("game:shop:assignUniquePropositions:stage");
-        return;
-    };
-    let starter = kind == PlayerChoiceType::STARTER;
-    let rule = g.state.special_game_rule;
-    let mut candidates: Vec<_> =
-        if starter && stage == 0.0 && rule == Some(SpecialGameRule::FIRST_PARTNER) {
-            crate::game::side::scribbles::pick_first_partners(g, player)
-                .into_iter()
-                .map(PkmProposition::Pkm)
-                .collect()
-        } else if starter && !(stage == 0.0 && rule == Some(SpecialGameRule::UNIQUE_STARTER)) {
-            g.state
-                .shop
-                .common_pool
-                .iter()
-                .copied()
-                .map(PkmProposition::Pkm)
-                .collect()
-        } else {
-            let key = if kind == PlayerChoiceType::LEGENDARY {
-                "LegendaryPool"
-            } else {
-                "UniquePool"
-            };
-            config(key)
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|v| {
-                    let s = v.as_str()?;
-                    Some(
-                        Pkm::parse(s)
-                            .map(PkmProposition::Pkm)
-                            .unwrap_or_else(|| PkmProposition::Duo(s.to_string())),
-                    )
-                })
-                .collect()
-        };
-    let unique_count = rate("NB_UNIQUE_PROPOSITIONS") as usize;
-    let types = if portal_synergies.len() > unique_count {
-        pick_n_random_in(&mut g.world.rng, portal_synergies, unique_count)
-    } else {
-        portal_synergies.to_vec()
-    };
-    let count = if starter {
-        rate("NB_STARTERS") as usize
-    } else {
-        unique_count
-    };
-    let mut proposed = vec![];
-    let mut items = vec![];
-    for i in 0..count {
-        let wanted = types.get(i).copied();
-        let mut options: Vec<_> = candidates
-            .iter()
-            .filter(|p| filter_candidates(g, player, p, wanted, &proposed))
-            .cloned()
-            .collect();
-        let initially_empty = options.is_empty();
-        if initially_empty {
-            options = candidates
-                .iter()
-                .filter(|p| filter_candidates(g, player, p, None, &proposed))
-                .cloned()
-                .collect();
-        }
-        let Some(mut pick) = pick_random_in(&mut g.world.rng, &options) else {
-            g.unsupported("game:shop:assignUniquePropositions:empty");
-            return;
-        };
-        if let PkmProposition::Pkm(p) = pick {
-            if let Some(variants) = game_data().pkm_regional_variants.get(p.as_str()) {
-                let regional: Vec<_> = variants
-                    .iter()
-                    .filter_map(|s| Pkm::parse(s))
-                    .filter(|&v| {
-                        g.next_uuid();
-                        is_in_region(g, v, &g.world.players[player].map.clone())
-                    })
-                    .collect();
-                if !regional.is_empty() {
-                    pick = PkmProposition::Pkm(
-                        pick_random_in(&mut g.world.rng, &regional).unwrap_or(p),
-                    );
-                }
-            }
-        }
-        if let PkmProposition::Pkm(p) = pick {
-            if config("PkmAltFormsByPkm").get(p.as_str()).is_some() {
-                pick = PkmProposition::Pkm(get_alt_form_for_player(g, p, player));
-            }
-        }
-        if starter {
-            let components: Vec<_> = game_data()
-                .item_components_no_fossil_or_scarf
-                .iter()
-                .filter_map(|s| Item::parse(s))
-                .filter(|c| !items.contains(c))
-                .collect();
-            if let Some(item) = pick_random_in(&mut g.world.rng, &components) {
-                items.push(item);
-            }
-        }
-        if starter
-            && !proposed.contains(&PkmProposition::Pkm(Pkm::EEVEE))
-            && (chance(&mut g.world.rng, rate("EEVEE_RATE"), None, 1.0) || initially_empty)
-            && !matches!(
-                rule,
-                Some(SpecialGameRule::FIRST_PARTNER | SpecialGameRule::UNIQUE_STARTER)
-            )
-        {
-            pick = PkmProposition::Pkm(Pkm::EEVEE);
-            items[i] = Item::FOSSIL_STONE;
-        } else if kind == PlayerChoiceType::UNIQUE
-            && !proposed.contains(&PkmProposition::Pkm(Pkm::KECLEON))
-            && chance(&mut g.world.rng, rate("KECLEON_RATE"), None, 1.0)
-        {
-            pick = PkmProposition::Pkm(Pkm::KECLEON);
-        } else if kind == PlayerChoiceType::LEGENDARY
-            && !proposed.contains(&PkmProposition::Pkm(Pkm::ARCEUS))
-            && chance(&mut g.world.rng, rate("ARCEUS_RATE"), None, 1.0)
-        {
-            pick = PkmProposition::Pkm(Pkm::ARCEUS);
-        }
-        if let Some(j) = candidates.iter().position(|p| *p == pick) {
-            candidates.remove(j);
-        }
-        proposed.push(pick);
-    }
-    let choice = crate::game::models::schema::new_player_choice(g, kind, items, proposed, vec![]);
-    g.state.players[player].choices.push(choice);
-}
-
-// port of shop.ts:assignUniquePropositions.filterCandidates(proposition) (survey: filterCandidates2)
-pub fn filter_candidates(
-    g: &mut Game,
-    player: Seat,
-    proposition: &PkmProposition,
-    synergy_wanted: Option<Synergy>,
-    pokemons_proposed: &[PkmProposition],
-) -> bool {
-    let Some(pkm) = first_pkm(proposition) else {
-        return false;
-    };
-    let types = get_pokemon_data(pkm).types;
-    if synergy_wanted.is_some_and(|wanted| !types.contains(&wanted)) {
-        return false;
-    }
-    let row = &game_data().pokemons[pkm.as_str()];
-    if row.regional {
-        g.next_uuid();
-        if !is_in_region(g, pkm, &g.world.players[player].map.clone()) {
-            return false;
-        }
-    }
-    if pokemons_proposed.iter().filter_map(first_pkm).any(|p| {
-        game_data().pokemons[p.as_str()].family == row.family
-            || crate::game::precomputed::is_regional_variant(g, p, pkm)
-    }) {
-        return false;
-    }
-    if let Some(variants) = game_data().pkm_regional_variants.get(pkm.as_str()) {
-        for variant in variants.iter().filter_map(|s| Pkm::parse(s)) {
-            g.next_uuid();
-            if is_in_region(g, variant, &g.world.players[player].map.clone())
-                && synergy_wanted.is_some_and(|t| {
-                    types.contains(&t) && !get_pokemon_data(variant).types.contains(&t)
-                })
-            {
-                return false;
-            }
-        }
-    }
-    true
 }
 
 // port of shop.ts:Shop.getRandomPokemonFromPool(rarity, player, finals = new Set(), specificTypesWanted)
@@ -659,9 +473,9 @@ pub fn pick_pokemon(
     if shop_index == 5
         && !no_special
         && ((effects.has(EffectEnum::PRECOGNITION)
-            && rerolls % rate("UNOWN_PSY3_NB_SHOPS_INTERVAL") == 0.0)
+            && rerolls % crate::data::effect_cfg("PRECOGNITION", "shopInterval") == 0.0)
             || (effects.has(EffectEnum::AURA)
-                && rerolls % rate("UNOWN_PSY5_NB_SHOPS_INTERVAL") == 0.0))
+                && rerolls % crate::data::effect_cfg("AURA", "shopInterval") == 0.0))
     {
         return pick_random_in(&mut g.world.rng, &unowns(stage)).unwrap_or(Pkm::MAGIKARP);
     }
@@ -744,19 +558,20 @@ pub fn pick_pokemon(
     let Some(rarity) = rarity else {
         return Pkm::MAGIKARP;
     };
-    let repeat = board
+    let repeat = g.world.players[player]
+        .items
         .iter()
-        .filter(|id| g.world.pokemons[id.0 as usize].items.has(Item::REPEAT_BALL))
+        .filter(|i| **i == Item::REPEAT_BALL)
         .count();
-    if shop_index >= 0
-        && (shop_index as usize) < repeat
-        && !no_special
-        && rerolls % rate("REPEAT_BALL_UNIQUE_INTERVAL") == 0.0
-    {
-        if rerolls >= rate("REPEAT_BALL_LEGENDARY_CAP") {
+    if shop_index >= 0 && (shop_index as usize) < repeat && !no_special {
+        if rerolls >= rate("REPEAT_BALL_LEGENDARY_CAP")
+            && rerolls % rate("REPEAT_BALL_LEGENDARY_INTERVAL") == 0.0
+        {
             return first_pkm(&pick_special_pokemon(g, Rarity::LEGENDARY)).unwrap_or(Pkm::MAGIKARP);
         }
-        if rerolls >= rate("REPEAT_BALL_UNIQUE_CAP") {
+        if rerolls >= rate("REPEAT_BALL_UNIQUE_CAP")
+            && rerolls % rate("REPEAT_BALL_UNIQUE_INTERVAL") == 0.0
+        {
             return first_pkm(&pick_special_pokemon(g, Rarity::UNIQUE)).unwrap_or(Pkm::MAGIKARP);
         }
     }
@@ -876,6 +691,7 @@ pub fn magnet_pull_with_ap(g: &mut Game, ap: f64, luck: f64, player: Seat) -> Pk
         if get_pokemon_data(p).types.contains(&Synergy::STEEL) {
             return p;
         }
+        release_pokemon(g, p, player);
     }
     Pkm::MELTAN
 }
@@ -982,7 +798,7 @@ mod tests {
             check(&g, json!(p.as_str()));
             for stage in [0.0, 10.0, 20.0] {
                 g.state.stage_level = stage;
-                assign_unique_propositions(
+                crate::game::pools::assign_unique_propositions(
                     &mut g,
                     0,
                     &[

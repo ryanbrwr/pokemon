@@ -3,7 +3,7 @@ import { canSell } from './.upstream/app/core/pokemon-entity'
 import { EvolutionManager } from './.upstream/app/core/evolution-logic/evolution-manager'
 import Shop, { getBuyPrice, getSellPrice } from './.upstream/app/models/shop'
 import PokemonFactory from './.upstream/app/models/pokemon-factory'
-import { EvolutionRuleType } from './.upstream/app/types/EvolutionRules'
+import { EvolutionType } from './.upstream/app/types/EvolutionRules'
 import { Pkm, PkmFamily } from './.upstream/app/types/enum/Pokemon'
 import { getFirstAvailablePositionInBench, getMaxTeamSize } from './.upstream/app/utils/board'
 import { getLevelUpCost } from './.upstream/app/models/colyseus-models/experience-manager'
@@ -68,7 +68,7 @@ export function prepare(scenario: Scenario, actions: Action[], seed: number) {
       const name = player.shop[index]
       if (!name || name === Pkm.DEFAULT || player.money < getBuyPrice(name, rule)) return false
       const p = PokemonFactory.createPokemonFromName(name)
-      return free() !== null || (p.evolutionRule?.type === EvolutionRuleType.COUNT && EvolutionManager.canEvolveIfGettingOne(p, player))
+      return free() !== null || (p.evolutionRule?.type === EvolutionType.COUNT && EvolutionManager.canEvolveIfGettingOne(p, player))
     }
 
     for (const action of actions) {
@@ -100,7 +100,7 @@ export function prepare(scenario: Scenario, actions: Action[], seed: number) {
         player.shop[action.index] = Pkm.DEFAULT
         pokemon.onAcquired(player)
         for (const p of [...player.board.values()]) {
-          if (player.board.has(p.id) && p.hasEvolution && p.evolutionRule.type === EvolutionRuleType.COUNT) EvolutionManager.tryEvolve(p, player)
+          if (player.board.has(p.id) && p.hasEvolution && p.evolutionRule.type === EvolutionType.COUNT) EvolutionManager.tryEvolve(p, player, { type: EvolutionType.COUNT, state, stageLevel: state.stageLevel })
         }
       } else if (action.type === 'sell') {
         const unit = resolve(action.unit)

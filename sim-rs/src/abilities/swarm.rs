@@ -23,7 +23,7 @@ impl AbilityStrategy for SwarmStrategy {
         let Some(nest) = nest else { return };
 
         let d = crate::data::data();
-        let mut bugs: Vec<crate::models::pokemon::Pid> = units.into_iter().filter(|p| sim.pokemons[p.0 as usize].types.has(Synergy::BUG)).collect();
+        let mut bugs: Vec<crate::models::pokemon::Pid> = units.into_iter().filter(|p| { let t = &sim.pokemons[p.0 as usize].types; t.has(Synergy::BUG) || t.has(Synergy::STELLAR) }).collect();
         bugs.sort_by(|a, b| {
             let ca = d.rarity_cost.get(&sim.pokemons[a.0 as usize].rarity).copied().unwrap_or(f64::NAN);
             let cb = d.rarity_cost.get(&sim.pokemons[b.0 as usize].rarity).copied().unwrap_or(f64::NAN);
