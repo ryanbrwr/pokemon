@@ -91,7 +91,7 @@ export type Trace = {
   error?: string
 }
 
-const STATUS_BITS = ["burn", "silence", "fatigue", "freeze", "protect", "sleep", "confusion", "wound", "resurrection", "resurrecting", "paralysis", "pokerus", "possessed", "locked", "blinded", "armorReduction", "runeProtect", "charm", "flinch", "electricField", "psychicField", "grassField", "fairyField", "spikeArmor", "magicBounce", "reflect", "light", "curse", "enraged", "skydiving", "tree"] as const
+const STATUS_BITS = ["burn", "silence", "fatigue", "freeze", "protect", "sleep", "confusion", "wound", "resurrection", "resurrecting", "paralysis", "pokerus", "possessed", "locked", "blinded", "armorReduction", "safeguard", "charm", "flinch", "electricField", "psychicField", "grassField", "fairyField", "spikeArmor", "magicBounce", "reflect", "light", "curse", "enraged", "skydiving", "tree"] as const
 
 function statusBits(status: Record<string, unknown>) {
   let bits = 0
