@@ -13,6 +13,7 @@ import { Passive } from "../../.upstream/app/types/enum/Passive"
 import { FIGHTING_PHASE_DURATION } from "../../.upstream/app/config"
 import { getWeather } from "../../.upstream/app/utils/weather"
 import { AbilityStrategies } from "../../.upstream/app/core/abilities/abilities"
+import { PursuitStrategy } from "../../.upstream/app/core/abilities/pursuit"
 import PokemonFactory from "../../.upstream/app/models/pokemon-factory"
 import { Pkm } from "../../.upstream/app/types/enum/Pokemon"
 import { makePlayer as harnessPlayer, seededRandom, TICK_MS } from "../../engine"
@@ -111,6 +112,17 @@ for (const [skill, strategy] of Object.entries(AbilityStrategies)) {
     castLog?.(pokemon?.id ?? "", skill)
     return (process as any).call(this, pokemon, ...rest)
   } as typeof process
+}
+// PursuitEffect casts through a fresh `new PursuitStrategy()` (not the AbilityStrategies
+// instance), so its follow-up casts are logged on the class prototype as well. The instance in
+// AbilityStrategies keeps its own wrapper around the original function: no double logging.
+{
+  const proto = PursuitStrategy.prototype as any
+  const process = proto.process
+  proto.process = function (this: unknown, pokemon: any, ...rest: unknown[]) {
+    castLog?.(pokemon?.id ?? "", "PURSUIT")
+    return process.call(this, pokemon, ...rest)
+  }
 }
 
 export function runCase(fc: FightCase, tickMs = fc.tickMs ?? TICK_MS, recordFrames = true, onSetup?: (sim: Simulation, setupRngCalls: number) => void): Trace {

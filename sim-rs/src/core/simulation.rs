@@ -110,6 +110,9 @@ pub struct Simulation {
     /// `blueDpsMeter` / `redDpsMeter` (entries are never removed)
     pub blue_dps_meter: OrderedMap<Eid, Dps>,
     pub red_dps_meter: OrderedMap<Eid, Dps>,
+    /// environmental-effect keys of `blueDpsMeter` / `redDpsMeter` (getEffectDps)
+    pub blue_effect_dps: Vec<EffectEnum>,
+    pub red_effect_dps: Vec<EffectEnum>,
     pub id: String,
     pub blue_player_id: String,
     pub red_player_id: String,
@@ -168,6 +171,19 @@ impl IndexMut<Pid> for Simulation {
 }
 
 impl Simulation {
+    // port of simulation.ts:getEffectDps (only the meter key is tracked; damage totals are display-only)
+    pub fn get_effect_dps(&mut self, team: Team, effect: EffectEnum) {
+        let (keys, size) = if team == Team::BLUE_TEAM {
+            (&mut self.blue_effect_dps, &mut self.blue_dps_meter_size)
+        } else {
+            (&mut self.red_effect_dps, &mut self.red_dps_meter_size)
+        };
+        if !keys.contains(&effect) {
+            keys.push(effect);
+            *size += 1;
+        }
+    }
+
     /// The process/room state before any Player exists (Math.random seeded, uuid counter at 0).
     pub fn blank(seed: i32, room: Room) -> Simulation {
         Simulation {
@@ -192,6 +208,8 @@ impl Simulation {
             red_dps_meter_size: 0,
             blue_dps_meter: OrderedMap::new(),
             red_dps_meter: OrderedMap::new(),
+            blue_effect_dps: Vec::new(),
+            red_effect_dps: Vec::new(),
             id: String::new(),
             blue_player_id: String::new(),
             red_player_id: String::new(),
@@ -1331,7 +1349,7 @@ impl Simulation {
                         p.add_speed(self, speed_bonus, p, 0.0, false, false);
                         p.add_shield(self, shield, p, 0.0, false);
                     } else {
-                        p.handle_damage(self, lightning_damage, AttackType::SPECIAL, None, false, false);
+                        crate::core::pokemon_state::handle_damage_effect(self, p, lightning_damage, AttackType::SPECIAL, None, Some(EffectEnum::LIGHTNING_STRIKE), false, false);
                     }
                 }
             }
@@ -1607,7 +1625,7 @@ impl Simulation {
                     }
                 } else {
                     let v = tidal_wave_level * (damage_percent_per_level / 100.0) * self[p].max_hp;
-                    p.handle_damage(self, v, AttackType::TRUE, None, false, false);
+                    crate::core::pokemon_state::handle_damage_effect(self, p, v, AttackType::TRUE, None, Some(EffectEnum::TIDAL_WAVE), false, false);
                     let mut new_y = y;
                     if is_red {
                         while new_y > 0 && self.board.get_entity_on_cell(x, new_y - 1).is_none() {

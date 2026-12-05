@@ -327,6 +327,21 @@ pub fn handle_damage(
     should_target_gain_mana: bool,
     is_retaliation: bool,
 ) -> DamageResult {
+    handle_damage_effect(sim, pokemon, incoming_damage, attack_type, attacker, None, should_target_gain_mana, is_retaliation)
+}
+
+// port of pokemon-state.ts:handleDamage with its `effect` argument (environmental damage source)
+#[allow(clippy::too_many_arguments)]
+pub fn handle_damage_effect(
+    sim: &mut Simulation,
+    pokemon: Eid,
+    incoming_damage: f64,
+    attack_type: AttackType,
+    attacker: Option<Eid>,
+    effect: Option<EffectEnum>,
+    should_target_gain_mana: bool,
+    is_retaliation: bool,
+) -> DamageResult {
     let mut death = false;
     let mut taken_damage = 0.0;
     let mut damage = incoming_damage;
@@ -560,6 +575,11 @@ pub fn handle_damage(
                         _ => {}
                     }
                 }
+            } else if let Some(effect) = effect.filter(|e| BOARD_EFFECTS.contains(e) || *e == EffectEnum::CURSE) {
+                // board effect damage has no attacker: credit it to the team opposing the victim
+                // (only the dps meter entry is kept: its size feeds board.getFallenAlliesCount)
+                let team = if sim[pokemon].team == Team::BLUE_TEAM { Team::RED_TEAM } else { Team::BLUE_TEAM };
+                sim.get_effect_dps(team, effect);
             }
         }
 
@@ -721,7 +741,7 @@ pub fn update(sim: &mut Simulation, pokemon: Eid, dt: f64, player: Option<usize>
                 pokemon.add_speed(sim, nb_smooth_rocks, pokemon, 0.0, false, false);
             }
             if !pokemon.has_synergy(sim, Synergy::GROUND) && !sim[pokemon].effects.has(EffectEnum::IMMUNITY_WEATHER) {
-                pokemon.handle_damage(sim, sandstorm_damage, AttackType::SPECIAL, None, false, false);
+                handle_damage_effect(sim, pokemon, sandstorm_damage, AttackType::SPECIAL, None, Some(EffectEnum::SANDSTORM), false, false);
             }
         }
     }
@@ -792,12 +812,12 @@ pub fn update_each_second(sim: &mut Simulation, pokemon: Eid) {
     let immune = |sim: &Simulation| sim[pokemon].effects.has(EffectEnum::IMMUNITY_BOARD_EFFECTS);
     if sim[pokemon].effects.has(EffectEnum::STEALTH_ROCKS) && !pokemon.has_synergy(sim, Synergy::ROCK) && !immune(sim) {
         let (dps, dur) = (effect_cfg("STEALTH_ROCKS", "damagePerSecond"), effect_cfg("STEALTH_ROCKS", "durationSeconds"));
-        pokemon.handle_damage(sim, dps, AttackType::PHYSICAL, None, true, false);
+        handle_damage_effect(sim, pokemon, dps, AttackType::PHYSICAL, None, Some(EffectEnum::STEALTH_ROCKS), true, false);
         status::trigger_wound(sim, pokemon, dur * 1000.0, None);
     }
     if sim[pokemon].effects.has(EffectEnum::SPIKES) && !pokemon.has_synergy(sim, Synergy::FLYING) && !pokemon.has_synergy(sim, Synergy::STEEL) && !immune(sim) {
         let (dps, dur) = (effect_cfg("SPIKES", "damagePerSecond"), effect_cfg("SPIKES", "durationSeconds"));
-        pokemon.handle_damage(sim, dps, AttackType::TRUE, None, true, false);
+        handle_damage_effect(sim, pokemon, dps, AttackType::TRUE, None, Some(EffectEnum::SPIKES), true, false);
         status::trigger_armor_reduction(sim, pokemon, dur * 1000.0);
     }
     if sim[pokemon].effects.has(EffectEnum::TOXIC_SPIKES) && !pokemon.has_synergy(sim, Synergy::POISON) && !immune(sim) {
@@ -806,13 +826,13 @@ pub fn update_each_second(sim: &mut Simulation, pokemon: Eid) {
     }
     if sim[pokemon].effects.has(EffectEnum::HAIL) && !pokemon.has_synergy(sim, Synergy::ICE) && !immune(sim) {
         let (damage, dur) = (effect_cfg("HAIL", "damage"), effect_cfg("HAIL", "durationSeconds"));
-        pokemon.handle_damage(sim, damage, AttackType::SPECIAL, None, true, false);
+        handle_damage_effect(sim, pokemon, damage, AttackType::SPECIAL, None, Some(EffectEnum::HAIL), true, false);
         status::trigger_freeze(sim, pokemon, dur * 1000.0, None);
         sim[pokemon].effects.delete(EffectEnum::HAIL);
     }
     if sim[pokemon].effects.has(EffectEnum::EMBER) && !(pokemon.has_synergy(sim, Synergy::FIRE) || pokemon.has_synergy(sim, Synergy::FLYING)) && !immune(sim) {
         let (dps, dur) = (effect_cfg("EMBER", "damagePerSecond"), effect_cfg("EMBER", "durationSeconds"));
-        pokemon.handle_damage(sim, dps, AttackType::SPECIAL, None, true, false);
+        handle_damage_effect(sim, pokemon, dps, AttackType::SPECIAL, None, Some(EffectEnum::EMBER), true, false);
         status::trigger_burn(sim, pokemon, dur * 1000.0, None);
     }
     if let Some(p) = pokemon.player(sim) {
