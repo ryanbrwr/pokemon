@@ -137,8 +137,6 @@ pub fn apply_event(g: &mut Game, ev: &Value) -> Result<(), String> {
         "T" => g.state.time = num(1)?,
         "G" => handle::apply_grant(g, text(1)?, &ev[2].to_string())?,
         "V" => crate::game::mini_game::apply_vector(g, text(1)?, num(2)?, num(3)?),
-        // v7 Atlas (game-parity README "A" event): GameRoom Transfer.ATLAS_NODE -> atlasManager.unlockNode.
-        "A" => g.unsupported(&format!("game:atlas:unlockNode:{}", text(2)?)),
         "P" => {
             if let Some(seat) = g.seat_of(text(1)?)
                 && let Some(index) = ev[3].as_u64()
