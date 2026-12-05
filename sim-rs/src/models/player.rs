@@ -180,7 +180,9 @@ impl Player {
             *slot = pick_random_in(rng, &SYNERGY_GEMS_BURIED);
         }
         for slot in buried.iter_mut().take(7).skip(3) {
-            *slot = pick_random_in(rng, &[Item::TRASH, Item::LEFTOVERS, Item::COIN, Item::NUGGET, Item::FOSSIL_STONE]);
+            let mut trash = pick_random_in(rng, &BURIED_TRASH);
+            if trash == Some(Item::FOSSIL_STONE) { trash = pick_random_in(rng, &FOSSIL_STONES); }
+            *slot = trash;
         }
         buried[7] = if chance(rng, 0.5, None, 1.0) { pick_random_in(rng, &TOOLS_BURIED) } else { pick_random_in(rng, &[Item::TREASURE_BOX, Item::BIG_NUGGET]) };
         shuffle_array(rng, &mut buried);
