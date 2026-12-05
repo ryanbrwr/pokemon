@@ -618,31 +618,5 @@ pub fn pick_gift(g: &mut Game, gift: Gift, player: Seat) {
 
 // port of GiftShop.ts:Gifts
 pub fn is_gift(item: Item) -> bool {
-    matches!(
-        item,
-        Item::BERRIES_GIFT
-            | Item::SWEETS_GIFT
-            | Item::DITTO_GIFT
-            | Item::TICKET_BUNDLE
-            | Item::HATCH_BUNDLE
-            | Item::REGIONAL_TOUR
-            | Item::BANQUET
-            | Item::SMALL_EXP_GIFT
-            | Item::GEMS_BUNDLE
-            | Item::POTION
-            | Item::FORAGE_BAG
-            | Item::PRETTY_BOX
-            | Item::COLLECTION_BOX
-            | Item::LARGE_EXP_GIFT
-            | Item::UNCOMMON_GIFT
-            | Item::RARE_GIFT
-            | Item::COMMON_GIFT
-            | Item::EPIC_GIFT
-            | Item::ULTRA_GIFT
-            | Item::UNIQUE_GIFT
-            | Item::LEGENDARY_GIFT
-            | Item::STAR_GIFT
-            | Item::TOOLBOX
-            | Item::DELUXE_BOX
-    )
+    GIFTS.contains(&item)
 }

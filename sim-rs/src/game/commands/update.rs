@@ -1108,11 +1108,11 @@ pub fn on_pokemon_change_position_from(
         g.world.players[player].items.extend(&items);
         pokemon::remove_items(g, pid, &items, player);
         let pk = &mut g.world[pid];
+        if pk.items.has(Item::Z_RING) && pk.tm == Ability::KNOWLEDGE_IS_POWER {
+            pk.skill = Ability::KNOWLEDGE_IS_POWER;
+        }
         if pk.tm != Ability::DEFAULT {
-            if let Some(tm) = Item::ALL
-                .into_iter()
-                .find(|i| ability_per_tm(*i) == Some(pk.tm))
-            {
+            if let Some(tm) = tm_per_ability(pk.tm) {
                 pk.tm = Ability::DEFAULT;
                 pk.skill = pk.base_skill;
                 pk.max_pp = pk.base_max_pp;
@@ -1123,7 +1123,8 @@ pub fn on_pokemon_change_position_from(
     if g.world[pid].passive != Passive::NONE {
         let p = &g.world.players[player];
         let lit = p.has_synergy_active(Synergy::LIGHT)
-            && ((x == p.light_x && y == p.light_y) || g.world[pid].items.has(Item::SHINY_STONE));
+            && x == p.light_x
+            && y == p.light_y;
         pokemon::effects::on_change_position(g, player, pid);
         pokemon::effects::on_spotlight_change(g, player, pid, lit);
     }
@@ -1138,7 +1139,7 @@ pub fn on_pokemon_change_position_from(
                         player,
                         EvolveArgs {
                             has_board: true,
-                            ..Default::default()
+                            ..EvolveArgs::of(manager::EvolutionType::PLACEMENT)
                         },
                     );
                 }

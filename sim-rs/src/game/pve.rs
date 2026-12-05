@@ -67,10 +67,16 @@ pub fn get_rewards(g: &mut Game, stage: f64, player: Seat, shiny: bool) -> Vec<I
             let p = &world.players[player];
             let has_charcadet = p.board.keys().iter().any(|pid| world.pokemons[pid.0 as usize].name == Pkm::CHARCADET)
                 || g.state.players[player].pokemons_training_in_dojo.iter().any(|entry| world.pokemons[entry.pokemon.0 as usize].name == Pkm::CHARCADET);
-            if !has_charcadet { return vec![]; }
             let psychic = p.synergies.get(Synergy::PSYCHIC).unwrap_or(0.0);
             let ghost = p.synergies.get(Synergy::GHOST).unwrap_or(0.0);
-            vec![if psychic > ghost || (psychic == ghost && world.rng.next() < 0.5) { Item::AUSPICIOUS_ARMOR } else { Item::MALICIOUS_ARMOR }]
+            let mut rewards = vec![];
+            if has_charcadet {
+                rewards.push(if psychic > ghost || (psychic == ghost && world.rng.next() < 0.5) { Item::AUSPICIOUS_ARMOR } else { Item::MALICIOUS_ARMOR });
+            }
+            if shiny {
+                rewards.push(Item::EXP_SHARE);
+            }
+            rewards
         }
         19.0 => {
             let weights: Vec<_> = components.iter().map(|&i| (i, if given.contains(&i) { 1.0 } else { 2.0 })).collect();
@@ -81,25 +87,40 @@ pub fn get_rewards(g: &mut Game, stage: f64, player: Seat, shiny: bool) -> Vec<I
             given.extend(&rewards);
             rewards
         }
-        24.0 if world.players[player].board.keys().iter().any(|pid| world.pokemons[pid.0 as usize].name == Pkm::ZACIAN) => vec![Item::RUSTED_SWORD],
+        24.0 | 28.0 | 32.0 | 36.0 => {
+            let mut rewards = vec![];
+            if stage == 24.0 {
+                for pid in world.players[player].board.keys() {
+                    if world.pokemons[pid.0 as usize].name == Pkm::ZACIAN {
+                        rewards.push(Item::RUSTED_SWORD);
+                    }
+                }
+            }
+            if world.players[player].atlas.has("marowak") {
+                rewards.extend(world.pick_random_in(&CRAFTABLE_NO_STONES_OR_SCARVES));
+            }
+            rewards
+        }
         40.0 => {
-            world.unsupported("core:pve-rewards:v7");
-            vec![]
+            let mut rewards = vec![Item::RARE_CANDY, Item::STAR_PIECE, Item::GOLD_BOW];
+            if world.players[player].atlas.has("marowak") {
+                rewards.extend([Item::Z_RING, Item::TERA_ORB, Item::LOOPLET]);
+            }
+            rewards
         }
         _ => vec![]
     }
 }
 
 // port of pve-stages.ts:PVEStages[stage].getRewardsPropositions
-pub fn get_rewards_propositions(g: &mut Game, stage: f64, player: Seat, shiny: bool) -> Vec<Item> {
+pub fn get_rewards_propositions(g: &mut Game, stage: f64, player: Seat, _shiny: bool) -> Vec<Item> {
     let components = &ITEM_COMPONENTS_NO_FOSSIL_OR_SCARF;
     let options: Vec<Item> = match stage {
         2.0 => components.iter().copied().filter(|i| !g.state.players[player].random_components_given.contains(i)).collect(),
-        14.0 if shiny => {
-            g.world.unsupported("core:pve-rewards:v7");
-            vec![]
+        14.0 => {
+            let fossil = g.world.pick_random_in(&FOSSIL_STONES);
+            components.iter().copied().chain(fossil).collect()
         }
-        14.0 => components.iter().copied().chain([Item::FOSSIL_STONE]).collect(),
         24.0 | 28.0 | 32.0 | 36.0 => {
             let mut rewards = crate::utils::random::pick_n_random_in(&mut g.world.rng, &CRAFTABLE_NO_STONES_OR_SCARVES, 2);
             let eligible: Vec<_> = CRAFTABLE_ITEMS_NO_SCARVES.iter().copied().filter(|i| !rewards.contains(i)).collect();
@@ -156,6 +177,9 @@ mod tests {
                 }
             }
             g.world.players[0].synergies.set(Synergy::PSYCHIC, if sample == 2 { 3.0 } else { 0.0 });
+            if sample == 2 {
+                g.world.players[0].atlas.add("marowak");
+            }
             g.world.uuid_counter = 0;
             let names = |v: Vec<Item>| json!(v.into_iter().map(Item::as_str).collect::<Vec<_>>());
             assert_eq!(names(get_rewards(&mut g, stage, 0, shiny)), case["rewards"]);

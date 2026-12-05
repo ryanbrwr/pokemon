@@ -1400,16 +1400,21 @@ pub fn give_random_egg(sim: &mut Simulation, player: usize, shiny: bool) -> Opti
 // port of player.ts:addExperience + experience-manager.ts:addExperience; returns the xp actually gained
 pub fn add_experience(sim: &mut Simulation, player: usize, value: f64) -> f64 {
     let exp_table = |level: f64| data().config["experience"]["ExpTable"][crate::js::json_number(level)].as_f64().unwrap_or(f64::NAN);
-    let max_level = data().config["experience"]["MAX_LEVEL"].as_f64().unwrap_or(9.0);
+    let max_level = sim.players[player].max_level;
     let mut exp_to_add = value;
+    let can_level_up = sim.players[player].level < max_level;
     // canLevelUpWithXP
-    while sim.players[player].experience + exp_to_add >= exp_table(sim.players[player].level) && sim.players[player].level < max_level {
+    while can_level_up && sim.players[player].experience + exp_to_add >= exp_table(sim.players[player].level) && sim.players[player].level < max_level {
         exp_to_add -= exp_table(sim.players[player].level);
         sim.players[player].level += 1.0;
     }
-    if sim.players[player].level < max_level {
+    if !can_level_up {
+        exp_to_add = value;
+    } else if sim.players[player].level < max_level {
         sim.players[player].experience += exp_to_add;
         exp_to_add = 0.0;
+    } else {
+        sim.players[player].experience = 0.0;
     }
     if sim.players[player].level >= 9.0 && sim.players[player].items.contains(&Item::MISSION_ORDER_BLUE) {
         complete_mission_order(sim, player, Item::MISSION_ORDER_BLUE);

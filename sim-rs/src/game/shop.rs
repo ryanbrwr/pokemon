@@ -225,9 +225,12 @@ pub fn add_additional_pokemon(g: &mut Game, pkm_proposition: &PkmProposition) {
     g.state.additional_pokemons.push(pkm);
     let rarity = get_pokemon_data(pkm).rarity;
     if let Some(pool) = get_pool(&mut g.state.shop, rarity) {
-        let stages = game_data().pokemons[pkm.as_str()]
+        let mut stages = game_data().pokemons[pkm.as_str()]
             .stages
             .unwrap_or(f64::NEG_INFINITY);
+        if pkm == Pkm::CHERUBI {
+            stages = 2.0;
+        }
         pool.extend(std::iter::repeat_n(
             pkm,
             get_pool_size(rarity, stages) as usize,
@@ -316,7 +319,7 @@ pub fn assign_shop(g: &mut Game, player: Seat, manual_refresh: bool) {
     let unown_shop = transcendence
         && ((!manual_refresh && !gp.shop_locked)
             || (manual_refresh
-                && gp.shops_since_last_unown_shop == rate("UNOWN_PSY7_NB_SHOPS_INTERVAL")));
+                && gp.shops_since_last_unown_shop == crate::data::effect_cfg("TRANSCENDENCE", "rerollInterval")));
     let size = crate::game::utils::SHOP_SIZE;
     if gp.shop.len() < size {
         gp.shop.resize(size, Pkm::DEFAULT);
@@ -470,9 +473,9 @@ pub fn pick_pokemon(
     if shop_index == 5
         && !no_special
         && ((effects.has(EffectEnum::PRECOGNITION)
-            && rerolls % rate("UNOWN_PSY3_NB_SHOPS_INTERVAL") == 0.0)
+            && rerolls % crate::data::effect_cfg("PRECOGNITION", "shopInterval") == 0.0)
             || (effects.has(EffectEnum::AURA)
-                && rerolls % rate("UNOWN_PSY5_NB_SHOPS_INTERVAL") == 0.0))
+                && rerolls % crate::data::effect_cfg("AURA", "shopInterval") == 0.0))
     {
         return pick_random_in(&mut g.world.rng, &unowns(stage)).unwrap_or(Pkm::MAGIKARP);
     }
@@ -555,19 +558,20 @@ pub fn pick_pokemon(
     let Some(rarity) = rarity else {
         return Pkm::MAGIKARP;
     };
-    let repeat = board
+    let repeat = g.world.players[player]
+        .items
         .iter()
-        .filter(|id| g.world.pokemons[id.0 as usize].items.has(Item::REPEAT_BALL))
+        .filter(|i| **i == Item::REPEAT_BALL)
         .count();
-    if shop_index >= 0
-        && (shop_index as usize) < repeat
-        && !no_special
-        && rerolls % rate("REPEAT_BALL_UNIQUE_INTERVAL") == 0.0
-    {
-        if rerolls >= rate("REPEAT_BALL_LEGENDARY_CAP") {
+    if shop_index >= 0 && (shop_index as usize) < repeat && !no_special {
+        if rerolls >= rate("REPEAT_BALL_LEGENDARY_CAP")
+            && rerolls % rate("REPEAT_BALL_LEGENDARY_INTERVAL") == 0.0
+        {
             return first_pkm(&pick_special_pokemon(g, Rarity::LEGENDARY)).unwrap_or(Pkm::MAGIKARP);
         }
-        if rerolls >= rate("REPEAT_BALL_UNIQUE_CAP") {
+        if rerolls >= rate("REPEAT_BALL_UNIQUE_CAP")
+            && rerolls % rate("REPEAT_BALL_UNIQUE_INTERVAL") == 0.0
+        {
             return first_pkm(&pick_special_pokemon(g, Rarity::UNIQUE)).unwrap_or(Pkm::MAGIKARP);
         }
     }
@@ -687,6 +691,7 @@ pub fn magnet_pull_with_ap(g: &mut Game, ap: f64, luck: f64, player: Seat) -> Pk
         if get_pokemon_data(p).types.contains(&Synergy::STEEL) {
             return p;
         }
+        release_pokemon(g, p, player);
     }
     Pkm::MELTAN
 }
@@ -793,7 +798,7 @@ mod tests {
             check(&g, json!(p.as_str()));
             for stage in [0.0, 10.0, 20.0] {
                 g.state.stage_level = stage;
-                assign_unique_propositions(
+                crate::game::pools::assign_unique_propositions(
                     &mut g,
                     0,
                     &[
