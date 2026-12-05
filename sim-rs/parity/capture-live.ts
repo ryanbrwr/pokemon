@@ -33,7 +33,7 @@ if (dir) {
     weatherRocks: [...p.weatherRocks], tms: [...p.tms], scarvesItems: [...p.scarvesItems],
     regionalPokemons: [...p.regionalPokemons], pokemonsPlayed: [...p.pokemonsPlayed], titles: [...p.titles],
     flowerPots: p.flowerPots.map((f: any) => ({ name: f.name, stars: f.stars, hp: f.hp, maxHP: f.maxHP, atk: f.atk, def: f.def, speDef: f.speDef, ap: f.ap, items: [...f.items] })),
-    isBot: p.isBot, shopFreeRolls: p.shopFreeRolls,
+    isBot: p.isBot, shopFreeRolls: p.shopFreeRolls, atlasUnlockedNodes: [...p.atlasManager.unlockedNodes],
   })
   const r6 = (v: number) => Math.round(v * 1e6) / 1e6
   const setupOf = (sim: any) => [sim.blueTeam, sim.redTeam].map((team: any) => [...team.values()].map((e: any) =>

@@ -340,6 +340,18 @@ function playerStateCase(feature: string, k: number): FightCase | null {
       return fc
     }
   }
+  if (feature.startsWith("playerState:atlas:")) {
+    const node = feature.slice("playerState:atlas:".length)
+    const looplet = node.startsWith("looplet_")
+    const specs = randomSpecs(int(4, 6), 0.4)
+    if (looplet) specs[0].items = ["LOOPLET"]
+    const blue = side("blue", specs)
+    const red = side("red", randomSpecs(5, 0.5))
+    // Ampharos counts unlocked encounter nodes; add a few so its shield is not trivially 10.
+    const extra = node === "ampharos" ? ["croagunk", "wobbuffet", "lapras"].slice(0, 1 + (k % 3)) : []
+    return withState(mk("pstate", ...Object.values(maybeSwap(blue, red, subjectTeam === "red")) as [Side, Side]),
+      { atlasUnlockedNodes: ["root", ...extra, node] })
+  }
   return null
 }
 
