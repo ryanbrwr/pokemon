@@ -147,7 +147,8 @@ pub fn player_team(sim: &Simulation, player: usize) -> crate::core::pokemon_enti
 
 // port of passives.ts:drumBeat
 pub fn drum_beat(sim: &mut Simulation, pokemon: Eid) {
-    let speed = if sim[pokemon].status.paralysis { sim[pokemon].speed / 2.0 } else { sim[pokemon].speed };
+    let speed_factor = 1.0 - crate::data::status_cfg("PARALYSIS", "speedReductionPercent") / 100.0;
+    let speed = if sim[pokemon].status.paralysis { sim[pokemon].speed * speed_factor } else { sim[pokemon].speed };
     pokemon.reset_cooldown(sim, 1000.0, Some(speed)); // use attack state cooldown
     if sim[pokemon].pp >= sim[pokemon].max_pp && pokemon.can_cast(sim) {
         // CAST ABILITY
@@ -161,7 +162,7 @@ pub fn drum_beat(sim: &mut Simulation, pokemon: Eid) {
 
     sim[pokemon].count.attack_count += 1.0;
     sim[pokemon].target_y = -1;
-    let pp_gained = js::by_stars(&[2.0, 3.0, 5.0], sim[pokemon].stars, 5.0);
+    let pp_gained = js::by_stars(&[2.0, 3.0, 5.0, 7.0], sim[pokemon].stars, 7.0);
     let cells = sim.board.get_adjacent_cells(sim[pokemon].position_x, sim[pokemon].position_y, false);
     for cell in cells {
         if let Some(v) = cell.value {
@@ -367,8 +368,10 @@ pub fn supercharge_tadbulb(sim: &mut Simulation, pokemon: Eid) {
 
     if !sim[pokemon].status.electric_field {
         sim[pokemon].status.electric_field = true;
-        pokemon.add_speed(sim, 20.0, pokemon, 0.0, false, false);
-        pokemon.add_shield(sim, 30.0, pokemon, 0.0, false);
+        let speed_bonus = crate::data::effect_cfg("SUPERCHARGE", "speedBonus");
+        let shield = crate::data::effect_cfg("SUPERCHARGE", "shield");
+        pokemon.add_speed(sim, speed_bonus, pokemon, 0.0, false, false);
+        pokemon.add_shield(sim, shield, pokemon, 0.0, false);
     }
     let cells = sim.board.get_adjacent_cells(sim[pokemon].position_x, sim[pokemon].position_y, false);
     for cell in cells {
@@ -488,7 +491,27 @@ pub struct ZygardeCellsEffect {
     pub timer: Cell<f64>,
     pub count: Cell<f64>,
     pub cells_count: Rc<Cell<f64>>,
+    pub max_hp_from_cells: Rc<Cell<f64>>,
 }
+
+// port of passives.ts:applyZygarde100Stats
+fn apply_zygarde_100_stats(sim: &mut Simulation, pokemon: Eid, previous_form: Pkm) {
+    if previous_form == Pkm::ZYGARDE_10 {
+        pokemon.add_defense(sim, 2.0, pokemon, 0.0, false, false);
+        pokemon.add_special_defense(sim, 2.0, pokemon, 0.0, false, false);
+        pokemon.add_max_hp(sim, 5.0, pokemon, 0.0, false, false);
+        pokemon.add_speed(sim, -12.0, pokemon, 0.0, false, false);
+        sim[pokemon].range = js::at_least(1.0, sim[pokemon].range + 1.0);
+    } else if previous_form == Pkm::ZYGARDE_50 {
+        pokemon.add_attack(sim, 5.0, pokemon, 0.0, false, false);
+        pokemon.add_defense(sim, 5.0, pokemon, 0.0, false, false);
+        pokemon.add_special_defense(sim, 5.0, pokemon, 0.0, false, false);
+        pokemon.add_max_hp(sim, 35.0, pokemon, 0.0, false, false);
+        pokemon.add_speed(sim, -5.0, pokemon, 0.0, false, false);
+        sim[pokemon].range = js::at_least(1.0, sim[pokemon].range - 1.0);
+    }
+}
+
 impl Effect for ZygardeCellsEffect {
     fn kind(&self) -> HookKind {
         HookKind::Periodic
@@ -521,7 +544,7 @@ impl ZygardeCellsEffect {
         }
         let mut fully_dug: Vec<usize> = vec![];
         for i in 0..24 {
-            if sim.players[player].ground_holes.get(i).copied() == Some(5.0) {
+            if sim.players[player].ground_holes.get(i).copied() == Some(crate::data::synergy_cfg("GROUND", "maxDepth")) {
                 fully_dug.push(i);
             }
         }
@@ -537,29 +560,26 @@ impl ZygardeCellsEffect {
         let me_ptr = self as *const ZygardeCellsEffect;
         let me = sim[pokemon].effects_set.values().into_iter().find(|e| std::ptr::addr_eq(Rc::as_ptr(e), me_ptr));
         let cells_count = self.cells_count.clone();
+        let max_hp_from_cells_cell = self.max_hp_from_cells.clone();
         sim[pokemon].commands.push(SimulationCommand::delayed(
             move |sim| {
                 if sim[pokemon].name == Pkm::ZYGARDE_100 {
                     return;
                 }
                 pokemon.add_max_hp(sim, cells_spawned, pokemon, 0.0, false, false);
+                max_hp_from_cells_cell.set(max_hp_from_cells_cell.get() + cells_spawned);
                 if cells_count.get() >= 95.0 {
                     let h = 0.2 * sim[pokemon].max_hp;
                     pokemon.handle_heal(sim, h, pokemon, 0.0, false);
-                    if sim[pokemon].name == Pkm::ZYGARDE_10 {
-                        pokemon.add_defense(sim, 2.0, pokemon, 0.0, false, false);
-                        pokemon.add_special_defense(sim, 2.0, pokemon, 0.0, false, false);
-                        pokemon.add_max_hp(sim, 5.0, pokemon, 0.0, false, false);
-                        pokemon.add_speed(sim, -12.0, pokemon, 0.0, false, false);
-                        sim[pokemon].range = js::at_least(1.0, sim[pokemon].range + 1.0);
-                    } else if sim[pokemon].name == Pkm::ZYGARDE_50 {
-                        pokemon.add_attack(sim, 5.0, pokemon, 0.0, false, false);
-                        pokemon.add_defense(sim, 5.0, pokemon, 0.0, false, false);
-                        pokemon.add_special_defense(sim, 5.0, pokemon, 0.0, false, false);
-                        pokemon.add_max_hp(sim, 35.0, pokemon, 0.0, false, false);
-                        pokemon.add_speed(sim, -5.0, pokemon, 0.0, false, false);
-                        sim[pokemon].range = js::at_least(1.0, sim[pokemon].range - 1.0);
-                    }
+                    let previous_form = sim[pokemon].name;
+                    let max_hp_from_cells = max_hp_from_cells_cell.get();
+                    apply_zygarde_100_stats(sim, pokemon, previous_form);
+                    let e = crate::effects::OnResurrectionEffect::new(Some(Origin::Passive(Passive::ZYGARDE)), move |sim, args| {
+                        let pokemon = args.pokemon;
+                        pokemon.add_max_hp(sim, max_hp_from_cells, pokemon, 0.0, false, false);
+                        apply_zygarde_100_stats(sim, pokemon, previous_form);
+                    });
+                    sim[pokemon].effects_set.add(e);
                     set_name_and_index(sim, pokemon, Pkm::ZYGARDE_100);
                     pokemon.change_passive(sim, Passive::NONE);
                     sim[pokemon].skill = Ability::CORE_ENFORCER;

@@ -23,7 +23,7 @@ fn smoke_ball_effect(sim: &mut Simulation, pokemon: Eid) {
     }
     pokemon.remove_item(sim, Item::SMOKE_BALL, false);
     if sim[pokemon].hp > 0.0 {
-        pokemon.add_shield(sim, 50.0, pokemon, 0.0, false);
+        pokemon.add_shield(sim, 70.0, pokemon, 0.0, false);
         pokemon.fly_away(sim, Some(false), Some(false));
     }
 }

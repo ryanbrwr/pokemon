@@ -9,7 +9,7 @@ import PokemonFactory from "../.full-upstream/app/models/pokemon-factory"
 import { getPokemonData } from "../.full-upstream/app/models/precomputed/precomputed-pokemon-data"
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
 import { getBuyPrice } from "../.full-upstream/app/models/shop"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { Item, ItemComponents, ItemRecipe, UnholdableItems, SynergyGivenByItem } from "../.full-upstream/app/types/enum/Item"
 import { Pkm, PkmDuos, PkmFamily, type PkmDuo } from "../.full-upstream/app/types/enum/Pokemon"
 import { getMaxTeamSize } from "../.full-upstream/app/utils/board"
@@ -56,10 +56,10 @@ function evolutionTargets(me: Player, room: TrainingRoom) {
     const name = family(unit.name) as Pkm
     if (targets.has(name) || unit.name !== name) continue
     const cost = getBuyPrice(name, room.state.specialGameRule)
-    const fielded = units.find(other => other.positionY > 0 && other.name === name && !other.items.has(Item.EVIOLITE))
+    const fielded = units.find(other => other.positionY > 0 && other.name === name)
     if (!fielded && (!cosmog || cost > 2)) continue
     const copy = PokemonFactory.createPokemonFromName(name)
-    if (copy.evolutionRule.type !== EvolutionRuleType.COUNT || !EvolutionManager.canEvolveIfGettingOne(copy, me)) continue
+    if (copy.evolutionRule.type !== EvolutionType.COUNT || !EvolutionManager.canEvolveIfGettingOne(copy, me)) continue
     targets.set(name, { name, cost, impact: fielded ? "fieldUpgrade" : "cosmogProgress", carryItems: fielded?.items.size ?? 0 })
   }
   return [...targets.values()].sort((a, b) => b.carryItems - a.carryItems || a.cost - b.cost).slice(0, 3)
@@ -300,7 +300,7 @@ export function coachDecision(room: TrainingRoom) {
       const eligible = current.filter(unit => {
         const live = liveUnits.get(unit.id)
         return live?.canHoldItems && unit.items.length < 3 && !unit.items.includes(item) &&
-          live.evolutionRule.type !== EvolutionRuleType.ITEM &&
+          live.evolutionRule.type !== EvolutionType.ITEM &&
           !PassiveEffects[live.passive]?.some(effect => effect instanceof OnItemDroppedEffect)
       })
       const assignments = eligible.map(unit => {

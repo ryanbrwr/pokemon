@@ -1,7 +1,7 @@
 //! port of core/effects/items.ts:ItemEffects[Item.RUNNING_SHOES]
 use crate::core::simulation::Simulation;
 use crate::effects::items::ItemRegistry;
-use crate::effects::{Effect, EffectDecl, HookKind, OnItemRemovedEffect};
+use crate::effects::{Effect, EffectDecl, HookKind, OnItemLostInCombatEffect};
 use crate::enums::Item;
 use std::any::Any;
 use std::cell::Cell;
@@ -37,7 +37,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
         // needs new instance of effect for each pokemon due to internal stack counter
         EffectDecl::factory(|_sim| Rc::new(RunningShoesOnMoveEffect { stacks: Cell::new(0.0) })),
         EffectDecl::Instance(sim.singleton("item:RUNNING_SHOES/1", || {
-            OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
+            OnItemLostInCombatEffect::new(None, |sim, pokemon, _item| {
                 // upstream reads `Object.values(pokemon.effectsSet)`, which is always [] for a Set,
                 // so `stacks` is always 0 here
                 let stacks = 0.0;

@@ -4,7 +4,7 @@ import { OnItemDroppedEffect } from "../.full-upstream/app/core/effects/effect"
 import { ItemEffects } from "../.full-upstream/app/core/effects/items"
 import { PassiveEffects } from "../.full-upstream/app/core/effects/passives"
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { ItemComponents, Item, Scarves } from "../.full-upstream/app/types/enum/Item"
 import { fight } from "../engine"
 import { captureSide } from "../replays"
@@ -29,7 +29,7 @@ function project(board: Side, option: CraftOption): Side | undefined {
   // Redirected drops, equipment evolutions and Normal's scarves change live state
   // outside the combat board. Leave their handling to the normal craft planner.
   if (!unit || !holder.canHoldItems || unit.items.includes(item)
-    || holder.evolutionRule.type === EvolutionRuleType.ITEM || Scarves.includes(item)
+    || holder.evolutionRule.type === EvolutionType.ITEM || Scarves.includes(item)
     || ItemEffects[item]?.some(effect => effect instanceof OnItemDroppedEffect)
     || PassiveEffects[holder.passive]?.some(effect => effect instanceof OnItemDroppedEffect)
     || option.loose.some(part => ItemEffects[part]?.some(effect => effect instanceof OnItemDroppedEffect))) return

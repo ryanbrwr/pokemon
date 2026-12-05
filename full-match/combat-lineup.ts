@@ -8,7 +8,7 @@ import { ItemEffects } from "../.full-upstream/app/core/effects/items"
 import { PassiveEffects } from "../.full-upstream/app/core/effects/passives"
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
 import type { IPokemon } from "../.full-upstream/app/types"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { Ability } from "../.full-upstream/app/types/enum/Ability"
 import { GamePhaseState } from "../.full-upstream/app/types/enum/Game"
 import { Item, ItemComponents, RemovableItems, Scarves, SynergyGivenByItem, UnholdableItems } from "../.full-upstream/app/types/enum/Item"
@@ -46,7 +46,7 @@ const strength = (unit: Unit) => (unit.stats?.maxHP ?? 0) / 29 + (unit.stars ?? 
   + ((unit.stats?.def ?? 0) + (unit.stats?.speDef ?? 0)) / 8 + unit.items.length * 4
 
 function ordinaryMove(unit: Pokemon) {
-  return !unsafeMoves.has(unit.name) && unit.evolutionRule.type !== EvolutionRuleType.PLACEMENT &&
+  return !unsafeMoves.has(unit.name) && unit.evolutionRule.type !== EvolutionType.PLACEMENT &&
     !PassiveEffects[unit.passive]?.some(effect => effect instanceof OnChangePositionEffect || effect instanceof OnSpotlightChangeEffect)
 }
 
@@ -55,7 +55,7 @@ function reclaimItems(incoming: Pokemon, outgoing: Pokemon, rule: SpecialGameRul
   const held = [...outgoing.items]
   if (!held.length) return []
   if (!incoming.canHoldItems || incoming.items.size + held.length > 3
-    || incoming.evolutionRule.type === EvolutionRuleType.ITEM
+    || incoming.evolutionRule.type === EvolutionType.ITEM
     || PassiveEffects[incoming.passive]?.some(effect => effect instanceof OnItemDroppedEffect)) return
   for (const item of held) {
     const released = RemovableItems.includes(item) || rule === SpecialGameRule.SLAMINGO && item !== Item.RARE_CANDY

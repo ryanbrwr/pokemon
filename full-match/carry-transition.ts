@@ -1,6 +1,6 @@
 import { SetSchema } from "../.full-upstream/node_modules/@colyseus/schema"
 import { SynergyTiersThresholds } from "../.full-upstream/app/config"
-import { OnChangePositionEffect, OnItemDroppedEffect, OnSpotlightChangeEffect } from "../.full-upstream/app/core/effects/effect"
+import { OnChangePositionEffect, OnItemDroppedEffect, OnItemUnequippedEffect, OnSpotlightChangeEffect } from "../.full-upstream/app/core/effects/effect"
 import { ItemEffects } from "../.full-upstream/app/core/effects/items"
 import { PassiveEffects } from "../.full-upstream/app/core/effects/passives"
 import { canSell } from "../.full-upstream/app/core/pokemon-entity"
@@ -10,7 +10,7 @@ import { computeSynergies } from "../.full-upstream/app/models/colyseus-models/s
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
 import { OnSellPokemonCommand } from "../.full-upstream/app/rooms/commands/game-commands"
 import type { IPokemon } from "../.full-upstream/app/types"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { Ability } from "../.full-upstream/app/types/enum/Ability"
 import { GamePhaseState, Rarity } from "../.full-upstream/app/types/enum/Game"
 import { Item, ItemComponents, RemovableItems, SynergyGivenByItem, UnholdableItems } from "../.full-upstream/app/types/enum/Item"
@@ -29,7 +29,7 @@ const equipmentTraits = [Synergy.NORMAL, Synergy.ARTIFICIAL, Synergy.HUMAN,
 
 const bypassesSwap = new Set([Pkm.DITTO, Pkm.MELTAN, Pkm.MANTYKE, Pkm.REMORAID])
 const ordinaryMove = (unit: Pokemon) => !bypassesSwap.has(unit.name) &&
-  unit.evolutionRule.type !== EvolutionRuleType.PLACEMENT &&
+  unit.evolutionRule.type !== EvolutionType.PLACEMENT &&
   !PassiveEffects[unit.passive]?.some(effect => effect instanceof OnChangePositionEffect || effect instanceof OnSpotlightChangeEffect)
 const transferrable = (item: Item) => !ItemComponents.includes(item) &&
   !(RemovableItems as readonly Item[]).includes(item) && !(UnholdableItems as readonly Item[]).includes(item) &&
@@ -44,12 +44,12 @@ function candidateTransitions(room: TrainingRoom, player: Player, side: Side): T
     unit.positionY > 0 && unit.canBeBenched && unit.doesCountForTeamSize && ordinaryMove(unit) &&
     unit.items.size > 0 && [...unit.items].every(transferrable) &&
     (!unit.tm || unit.tm === Ability.DEFAULT) && unit.afterSell === Pokemon.prototype.afterSell &&
-    unit.onItemRemoved === Pokemon.prototype.onItemRemoved &&
+    ![...unit.items].some(item => ItemEffects[item]?.some(effect => effect instanceof OnItemUnequippedEffect)) &&
     unit.rarity !== Rarity.LEGENDARY && unit.rarity !== Rarity.UNIQUE &&
     canSell(unit.name, room.state.specialGameRule))
   const replacements = roster.filter(unit =>
     unit.positionY === 0 && unit.canBePlaced && unit.canHoldItems && unit.doesCountForTeamSize && ordinaryMove(unit) &&
-    unit.evolutionRule.type !== EvolutionRuleType.ITEM &&
+    unit.evolutionRule.type !== EvolutionType.ITEM &&
     !PassiveEffects[unit.passive]?.some(effect => effect instanceof OnItemDroppedEffect))
   const results: Transition[] = []
   for (const outgoing of sellable) for (const incoming of replacements) {

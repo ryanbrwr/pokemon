@@ -1,7 +1,7 @@
 //! port of core/effects/items.ts:ItemEffects[Item.MAX_REVIVE]
 use crate::core::simulation::Simulation;
 use crate::effects::items::ItemRegistry;
-use crate::effects::{EffectDecl, OnItemGainedEffect, OnItemRemovedEffect};
+use crate::effects::{EffectDecl, OnItemGainedEffect, OnItemLostInCombatEffect};
 use crate::enums::Item;
 use crate::models::status;
 
@@ -17,7 +17,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             })
         })),
         EffectDecl::Instance(sim.singleton("item:MAX_REVIVE/1", || {
-            OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
+            OnItemLostInCombatEffect::new(None, |sim, pokemon, _item| {
                 sim[pokemon].status.resurrection = false;
             })
         })),

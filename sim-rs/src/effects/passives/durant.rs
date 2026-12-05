@@ -14,7 +14,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             let pokemon = args.pokemon;
             if let Some(target) = args.target {
                 let team = sim[pokemon].team;
-                let bug_allies = sim.board.cells.iter().flatten().filter(|e| sim[**e].team == team && sim[**e].types.has(Synergy::BUG)).count() as f64 - 1.0;
+                let bug_allies = sim.board.cells.iter().flatten().filter(|e| sim[**e].team == team && e.has_synergy(sim, Synergy::BUG)).count() as f64 - 1.0;
                 if bug_allies > 0.0 {
                     target.handle_damage(sim, bug_allies, AttackType::TRUE, Some(pokemon), true, false);
                 }

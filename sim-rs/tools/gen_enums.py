@@ -41,6 +41,9 @@ MAPS = [
     ("ZMoves", "ZMovesByCrystal", "z_moves_by_crystal", "Item", "Ability"),
     ("Item", "SynergyGivenByGem", "synergy_given_by_gem", "Item", "Synergy"),
     ("Item", "TMPerAbility", "tm_per_ability", "Ability", "Item"),
+    ("Item", "TeraShardsBySynergy", "tera_shards_by_synergy", "Synergy", "Item"),
+    ("Item", "ZCrystalsBySynergy", "z_crystals_by_synergy", "Synergy", "Item"),
+    ("Item", "SynergyByTeraShards", "synergy_by_tera_shards", "Item", "Synergy"),
 ]
 # ordered list-valued maps exported as (key, &[values]) slices
 LIST_MAPS = [
