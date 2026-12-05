@@ -2227,6 +2227,8 @@ struct RlShard {
     ep_bq: Vec<f32>,
     pending_bq: f32,
     board_value: Vec<f32>,
+    ckpt_phi: Vec<f32>,
+    ckpt_stage: Vec<f32>,
 }
 
 /// Future stages whose opening shop and held items feed the privileged critic (`PAC_PRIV_STAGES`, 0 = off).
@@ -2305,12 +2307,43 @@ impl RlShard {
             return;
         }
         let term_r = (4.5 - place as f32) / 3.5 + terminal_bonus;
+        let ckpt_pot: Vec<f32> = match crate::worker::resources::ckpt() {
+            Some(c) if self.ckpt_phi.len() == n => {
+                let mut held = 0.0f32;
+                (0..n)
+                    .map(|t| {
+                        let st = self.ckpt_stage[t] as f64;
+                        if st < c.from {
+                            0.0
+                        } else if st <= c.to {
+                            held = self.ckpt_phi[t];
+                            held
+                        } else if c.hold {
+                            held
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect()
+            }
+            _ => Vec::new(),
+        };
         self.reward.resize(n, 0.0);
         for t in 0..n {
             // Round feedback arrives on the step AFTER combat; attribute shaping to step t.
             let next_hp = if t + 1 < n { self.round_hp_delta[t + 1] } else { 0.0 };
             let next_res = if t + 1 < n { self.round_result[t + 1] as f32 } else { 0.0 };
             let mut shp = shape_scale * (0.003 * next_hp.clamp(-30.0, 30.0) + 0.01 * next_res);
+            if self.ckpt_phi.len() == n {
+                let phi_next = if t + 1 < n {
+                    ckpt_pot[t + 1]
+                } else if crate::worker::resources::ckpt().is_some_and(|c| c.hold) {
+                    ckpt_pot[t]
+                } else {
+                    0.0
+                };
+                shp += phi_next - ckpt_pot[t];
+            }
             if self.board_value.len() == n && t + 1 < n {
                 shp += crate::worker::resources::value_shape() * (self.board_value[t + 1] - self.board_value[t]) / 100.0;
             }
@@ -2549,6 +2582,10 @@ pub fn rollout_entity_net(
                                 seat_bufs[s].append_step(&out, a as i16, lp, net_out.value, mask_move, &h_prev[..d_model]);
                                 if crate::worker::resources::value_shape() > 0.0 {
                                     seat_bufs[s].board_value.push(crate::worker::resources::fielded_gold(&slot.g, s) as f32);
+                                }
+                                if let Some(c) = crate::worker::resources::ckpt() {
+                                    seat_bufs[s].ckpt_phi.push(crate::worker::resources::ckpt_phi(&slot.g, s, c));
+                                    seat_bufs[s].ckpt_stage.push(slot.g.state.stage_level as f32);
                                 }
                                 (a, net_out.steer)
                             } else {
