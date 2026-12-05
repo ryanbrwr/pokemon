@@ -16,7 +16,6 @@ use crate::models::count::Count;
 use crate::models::pokemon::Pid;
 use crate::models::status::{self, Status};
 use crate::utils::distance::{distance_c, distance_m};
-use crate::utils::is_on_bench;
 use std::rc::Rc;
 
 /// Combat checks effect membership every tick. Keep the ordered JS slots for
@@ -290,7 +289,7 @@ impl Eid {
     // port of pokemon-entity.ts:canCast
     pub fn can_cast(self, sim: &Simulation) -> bool {
         let p = &sim[self];
-        !p.status.silence && !p.items.has(Item::NULLIFY_BANDANNA) && !p.effects.has(EffectEnum::TELEPORT_NEXT_ATTACK)
+        !p.status.silence && !p.effects.has(EffectEnum::TELEPORT_NEXT_ATTACK)
     }
 
     // port of pokemon-entity.ts:canBeMoved
@@ -423,7 +422,7 @@ impl Eid {
                 sim[a].effects.delete(EffectEnum::DOUBLE_DAMAGE);
             }
         }
-        if sim[self].effects.has(EffectEnum::STRANGE_STEAM_BOARD_EFFECT) || attacker.map(|a| sim[a].effects.has(EffectEnum::STRANGE_STEAM_BOARD_EFFECT)).unwrap_or(false) {
+        if sim[self].effects.has(EffectEnum::STRANGE_STEAM) || attacker.map(|a| sim[a].effects.has(EffectEnum::STRANGE_STEAM)).unwrap_or(false) {
             special_damage *= 1.2;
         }
         if let (true, Some(a)) = (crit, attacker) {
@@ -603,10 +602,6 @@ impl Eid {
 
     // port of pokemon-entity.ts:addAbilityPower
     pub fn add_ability_power(self, sim: &mut Simulation, value: f64, caster: Eid, ap_boost: f64, crit: bool, permanent: bool) {
-        if sim[self].items.has(Item::NULLIFY_BANDANNA) {
-            self.add_attack(sim, js::round(0.2 * value), caster, 0.0, false, false); // AP is gained as Attack instead
-            return;
-        }
         let mut value = js::round(value * (1.0 + (ap_boost * sim[caster].ap) / 100.0) * if crit { sim[caster].crit_power } else { 1.0 });
         value = apply_big_eater_belt_stat_buff(sim, self, value, caster.into(), 0);
         value = apply_twist_band_buff(sim, self, value, caster.into());
@@ -719,8 +714,7 @@ impl Eid {
         let has_evolution = sim.pokemons[r.0 as usize].has_evolution();
         if sim[self].items.size() >= 3
             || (SYNERGY_STONES.contains(&item) && ty.map(|t| sim[self].types.has(t)).unwrap_or(false))
-            || ((item == Item::EVIOLITE || item == Item::RARE_CANDY) && !has_evolution)
-            || (item == Item::RARE_CANDY && sim[self].items.has(Item::EVIOLITE))
+            || (item == Item::RARE_CANDY && !has_evolution)
         {
             return;
         }
@@ -1212,49 +1206,7 @@ impl Eid {
             p.count.sound_cry_count = 0.0;
         }
 
-        if sim[self].items.has(Item::SACRED_ASH) {
-            let team_list = sim.team_values(sim[self].team);
-            let allies_alive: Vec<Eid> = team_list.into_iter().filter(|e| sim[*e].hp > 0.0 || sim[*e].status.resurrecting).collect();
-            // (pid, shiny, emotion) of the candidates
-            let mut ko_allies: Vec<Pid> = vec![];
-            if let Some(player) = self.player(sim) {
-                let my_ref_id = sim.pokemons[r.0 as usize].id.clone();
-                for pid in sim.players[player].board.keys() {
-                    let p = &sim.pokemons[pid.0 as usize];
-                    if p.id != my_ref_id
-                        && !is_on_bench(p)
-                        && !allies_alive.iter().any(|ally| sim.pokemons[sim[*ally].ref_to_board_pokemon.0 as usize].id == p.id)
-                        && !(p.name == Pkm::COMFEY && allies_alive.iter().any(|ally| sim[*ally].items.has(Item::COMFEY)))
-                    {
-                        ko_allies.push(pid);
-                    }
-                }
-            } else if sim[self].name == Pkm::HO_OH {
-                // HoOh marowak pve round
-                if !allies_alive.iter().any(|p| sim[*p].name == Pkm::LUGIA) {
-                    let shiny = sim[self].shiny;
-                    let lugia = crate::models::pokemon_factory::create_pokemon_from_name_custom(sim, Pkm::LUGIA, shiny, "Angry");
-                    ko_allies.push(lugia);
-                }
-            }
-            let spawns = crate::utils::random::pick_n_random_in(&mut sim.rng, &ko_allies, 3);
-            for spawn in spawns {
-                let Some(coord) = sim.get_closest_free_cell_to_pokemon_entity(self, None) else { continue };
-                let sp = &sim.pokemons[spawn.0 as usize];
-                let (name, shiny, emotion) = (sp.name, sp.shiny, sp.emotion.clone());
-                let mon = crate::models::pokemon_factory::create_pokemon_from_name_custom(sim, name, shiny, &emotion);
-                let spawned = sim.add_pokemon(mon, coord.0, coord.1, team, true, false);
-                sim[spawned].shield = 0.0; // remove existing shield
-                for effect in spawned.get_effects_class(sim, "FlyingProtectionEffect") {
-                    crate::effects::synergies::reset_flying_protection(&effect);
-                }
-                for e in synergy_tiers(Synergy::FOSSIL) {
-                    sim[spawned].effects.delete(*e);
-                }
-            }
-        }
-
-        for item in [Item::DYNAMAX_BAND, Item::SACRED_ASH, Item::MAX_REVIVE] {
+        for item in [Item::DYNAMAX_BAND, Item::MAX_REVIVE] {
             if sim[self].items.has(item) {
                 self.remove_item(sim, item, false);
             }

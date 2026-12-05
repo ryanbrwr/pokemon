@@ -566,7 +566,6 @@ fn travel(g: &mut Game, player: Seat, pokemon: Pid) {
 fn rare_candy(g: &mut Game, player: Seat, pokemon: Pid) {
     let evolution = manager::get_evolution(g, pokemon, player, Default::default());
     if evolution == Pkm::DEFAULT
-        || g.world[pokemon].items.has(Item::EVIOLITE)
         || g.world[pokemon].items.size() >= 3
     {
         return;
@@ -735,7 +734,6 @@ fn item_allows_equip(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bo
             remove(&mut g.world.players[player].items, item);
         }
         Item::CHEF_HAT => return p.types.has(Synergy::GOURMET),
-        Item::EVIOLITE => return p.has_evolution(),
         Item::PICNIC_SET => {
             if pokemon::can_eat(g, pokemon) {
                 let (x, y) = (p.position_x, p.position_y);

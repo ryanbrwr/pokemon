@@ -40,7 +40,7 @@ impl AbilityStrategy for ShadowPunchStrategy {
                 sim[pokemon].orientation = o;
                 pokemon.move_to(sim, cx, cy, false);
             }
-            sim[pokemon].effects.add(EffectEnum::SHADOW_PUNCH_NEXT_ATTACK);
+            sim.unsupported("ability:SHADOW_PUNCH:v7-next-attack");
         }
     }
 }

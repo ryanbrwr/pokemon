@@ -7,7 +7,7 @@ import { join } from "node:path"
 import PokemonFactory from "../../.upstream/app/models/pokemon-factory"
 import { Pkm } from "../../.upstream/app/types/enum/Pokemon"
 import { Ability } from "../../.upstream/app/types/enum/Ability"
-import { CraftableItems, ItemComponents, Item, Berries, SynergyStones, Tools, ShinyItems, WeatherRocks, TMs } from "../../.upstream/app/types/enum/Item"
+import { CraftableItems, ItemComponents, Item, Berries, SynergyStones, Tools, AtlasItems, WeatherRocks, TMs, ZCrystals, TeraShards, FossilStones } from "../../.upstream/app/types/enum/Item"
 import { seededRandom } from "../../engine"
 import type { Side, Unit } from "../../types"
 import type { FightCase } from "./oracle"
@@ -29,7 +29,7 @@ for (const name of Object.values(Pkm)) {
 }
 const fighters = [...profiles.values()].filter(p => p.name !== Pkm.DEFAULT && p.skill !== Ability.DEFAULT || p.passive)
 
-const holdable = [...new Set<Item>([...ItemComponents, ...CraftableItems, ...Berries, ...SynergyStones, ...Tools, ...ShinyItems, ...WeatherRocks])]
+const holdable = [...new Set<Item>([...ItemComponents, ...CraftableItems, ...Berries, ...SynergyStones, ...Tools, ...AtlasItems, ...WeatherRocks, ...ZCrystals, ...TeraShards, ...FossilStones])]
   .filter(i => !(TMs as readonly Item[]).includes(i))
 
 // Melee in front, ranged behind, filling rows 3 → 1 (y=1 is the back row of the player's half).

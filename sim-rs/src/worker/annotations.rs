@@ -181,9 +181,7 @@ fn early(
     let mut owned: HashMap<Pkm, Vec<Pid>> = HashMap::new();
     for id in g.world.players[s].board.keys() {
         let u = &g.world[id];
-        if !u.items.has(Item::EVIOLITE) {
-            owned.entry(u.name).or_default().push(id)
-        }
+        owned.entry(u.name).or_default().push(id)
     }
     let immed: Vec<_> = shop
         .iter()
@@ -287,7 +285,7 @@ fn town(
             let matching: Vec<_> = units
                 .iter()
                 .copied()
-                .filter(|&id| g.world[id].name == name && !g.world[id].items.has(Item::EVIOLITE))
+                .filter(|&id| g.world[id].name == name)
                 .collect();
             if let Some(&id) = matching.first() {
                 let u = &g.world[id];

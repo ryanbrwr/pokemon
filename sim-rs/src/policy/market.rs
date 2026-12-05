@@ -49,7 +49,7 @@ fn upgrade(
         .board
         .keys()
         .into_iter()
-        .filter(|&key| g.world[key].name == n && !g.world[key].items.has(Item::EVIOLITE))
+        .filter(|&key| g.world[key].name == n)
         .collect();
     let need = data().units[&n].number_required? - stock.len() as f64;
     let field = active(g, s);

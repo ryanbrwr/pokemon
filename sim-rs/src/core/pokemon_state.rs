@@ -111,10 +111,6 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
         let charge_damage = damage * tier_factor * sim[pokemon].count.ult * (1.0 + ap / 100.0);
         special_damage += js::ceil(charge_damage);
     }
-    if sim[pokemon].items.has(Item::NULLIFY_BANDANNA) {
-        special_damage += sim[pokemon].pp;
-        sim[pokemon].pp = 0.0;
-    }
     if sim[pokemon].passive == Passive::SPOT_PANDA && sim[target].status.confusion {
         special_damage += 1.0 * damage * (1.0 + ap / 100.0);
     }
@@ -150,24 +146,6 @@ pub fn attack(sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, is_triple
         let base = js::by_stars(&[15.0, 30.0, 60.0, 120.0], stars, f64::NAN);
         special_damage += js::ceil(base * (1.0 + ap / 100.0) * if ability_crit { 1.0 + (crit_power - 1.0) * crit_reduction_factor } else { 1.0 });
         sim[pokemon].effects.delete(EffectEnum::TELEPORT_NEXT_ATTACK);
-    }
-    if sim[pokemon].effects.has(EffectEnum::SHADOW_PUNCH_NEXT_ATTACK) {
-        let ability_crit = sim[pokemon].effects.has(EffectEnum::ABILITY_CRIT) && crit;
-        special_damage += js::ceil(
-            js::by_stars(&[30.0, 60.0, 120.0, 240.0], stars, 240.0) * (1.0 + ap / 100.0) * if ability_crit { 1.0 + (crit_power - 1.0) * crit_reduction_factor } else { 1.0 },
-        );
-        sim[pokemon].effects.delete(EffectEnum::SHADOW_PUNCH_NEXT_ATTACK);
-    }
-    if sim[pokemon].effects.has(EffectEnum::ATTACK_ORDER_NEXT_ATTACK) {
-        let ability_crit = sim[pokemon].effects.has(EffectEnum::ABILITY_CRIT) && crit;
-        let team = sim[pokemon].team;
-        let nb_comfee_allies = sim.board.cells.iter().flatten().filter(|a| sim[**a].team == team && sim[**a].name == Pkm::COMBEE).count() as f64;
-        special_damage += js::ceil(
-            (js::by_stars(&[20.0, 40.0, 60.0, 120.0], stars, 120.0) + nb_comfee_allies * js::by_stars(&[10.0, 20.0, 30.0, 60.0], stars, 60.0))
-                * (1.0 + ap / 100.0)
-                * if ability_crit { 1.0 + (crit_power - 1.0) * crit_reduction_factor } else { 1.0 },
-        );
-        sim[pokemon].effects.delete(EffectEnum::ATTACK_ORDER_NEXT_ATTACK);
     }
 
     if true_damage_part > 0.0 {

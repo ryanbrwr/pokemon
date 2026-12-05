@@ -38,7 +38,7 @@ impl AbilityStrategy for AttackOrderStrategy {
             let team = sim[pokemon].team;
             sim.add_pokemon(combee, coord.x, coord.y, team, true, false);
         }
-        sim[pokemon].effects.add(EffectEnum::ATTACK_ORDER_NEXT_ATTACK);
+        sim.unsupported("ability:ATTACK_ORDER:v7-next-attack");
         for y in 0..sim.board.rows {
             for x in 0..sim.board.columns {
                 if let Some(p) = sim.board.get_entity_on_cell(x, y) {

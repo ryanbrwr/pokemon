@@ -56,9 +56,6 @@
  "BURMY_TRASH": [
   "isInRegion"
  ],
- "CASCOON": [
-  "isInRegion"
- ],
  "CASTFORM": [
   "beforeSimulationStart"
  ],
@@ -97,22 +94,17 @@
  ],
  "DEFAULT": [
   "postConstructor",
-  "final",
   "canBePlaced",
   "canBeCloned",
   "canEat",
   "hasEvolution",
   "doesCountForTeamSize",
-  "onItemRemoved",
+  "hasSynergy",
   "onAcquired",
   "afterSell",
   "beforeSimulationStart",
   "onSpawn",
   "isInRegion",
-  "addItem",
-  "addItems",
-  "removeItem",
-  "removeItems",
   "applyStat",
   "addPP",
   "addCritChance",
@@ -125,7 +117,42 @@
   "addSpecialDefense",
   "addAttack",
   "addSpeed",
-  "addMaxHP"
+  "addMaxHP",
+  "id",
+  "name",
+  "types",
+  "rarity",
+  "index",
+  "evolution",
+  "evolutions",
+  "positionX",
+  "positionY",
+  "speed",
+  "def",
+  "speDef",
+  "atk",
+  "hp",
+  "maxHP",
+  "shield",
+  "critChance",
+  "critPower",
+  "range",
+  "stars",
+  "pp",
+  "maxPP",
+  "ap",
+  "luck",
+  "skill",
+  "tm",
+  "passive",
+  "items",
+  "dishes",
+  "shiny",
+  "emotion",
+  "action",
+  "stacks",
+  "stacksRequired",
+  "supercharged"
  ],
  "DEOXYS": [
   "onAcquired",
@@ -145,9 +172,6 @@
  ],
  "DIPPLIN": [
   "onAcquired"
- ],
- "DUSTOX": [
-  "isInRegion"
  ],
  "FALINKS_BRASS": [
   "onAcquired",
@@ -380,9 +404,6 @@
  ],
  "PIDOVE": [
   "isInRegion"
- ],
- "PIKACHU_SURFER": [
-  "onItemRemoved"
  ],
  "PRIMAL_GROUDON": [
   "onAcquired"

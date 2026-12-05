@@ -82,7 +82,10 @@ pub fn get_rewards(g: &mut Game, stage: f64, player: Seat, shiny: bool) -> Vec<I
             rewards
         }
         24.0 if world.players[player].board.keys().iter().any(|pid| world.pokemons[pid.0 as usize].name == Pkm::ZACIAN) => vec![Item::RUSTED_SWORD],
-        40.0 => vec![Item::RARE_CANDY, Item::SACRED_ASH, Item::GOLD_BOW],
+        40.0 => {
+            world.unsupported("core:pve-rewards:v7");
+            vec![]
+        }
         _ => vec![]
     }
 }
@@ -92,7 +95,10 @@ pub fn get_rewards_propositions(g: &mut Game, stage: f64, player: Seat, shiny: b
     let components = &ITEM_COMPONENTS_NO_FOSSIL_OR_SCARF;
     let options: Vec<Item> = match stage {
         2.0 => components.iter().copied().filter(|i| !g.state.players[player].random_components_given.contains(i)).collect(),
-        14.0 if shiny => SHINY_ITEMS.iter().copied().filter(|i| *i != Item::RED_SCALE).collect(),
+        14.0 if shiny => {
+            g.world.unsupported("core:pve-rewards:v7");
+            vec![]
+        }
         14.0 => components.iter().copied().chain([Item::FOSSIL_STONE]).collect(),
         24.0 | 28.0 | 32.0 | 36.0 => {
             let mut rewards = crate::utils::random::pick_n_random_in(&mut g.world.rng, &CRAFTABLE_NO_STONES_OR_SCARVES, 2);

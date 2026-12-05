@@ -691,7 +691,7 @@ fn scarves_with_nb(sim: &Simulation, player: usize, mut n: i64) -> Vec<Item> {
     let mut out = vec![];
     while n > 0 {
         let scarf = sim.players[player].scarves_items.get(i).copied().unwrap_or(Item::SILK_SCARF);
-        n -= if scarf == Item::NULLIFY_BANDANNA { 2 } else { 1 };
+        n -= 1;
         if n >= 0 {
             out.push(scarf);
             i += 1;
@@ -985,10 +985,10 @@ fn get_evolution(sim: &Simulation, player: usize, pid: Pid) -> Pkm {
 pub fn try_evolve(sim: &mut Simulation, player: usize, pid: Pid, money: Option<f64>) -> Option<Pid> {
     let p = &sim.pokemons[pid.0 as usize];
     let can = match p.evolution_rule.as_str() {
-        "stack" => !p.items.has(Item::EVIOLITE) && sim.players[player].board.has(pid) && p.stacks >= p.stacks_required,
+        "stack" => sim.players[player].board.has(pid) && p.stacks >= p.stacks_required,
         "money" => {
             let required = data().units.get(&p.name).and_then(|u| u.money_required).unwrap_or(f64::NAN);
-            !p.items.has(Item::EVIOLITE) && sim.players[player].board.has(pid) && money.unwrap_or(f64::NAN) >= required
+            sim.players[player].board.has(pid) && money.unwrap_or(f64::NAN) >= required
         }
         // port of count-evolution-handler.ts:canEvolve. Every in-fight tryEvolve target that has
         // the count rule is a final form (the evolution of a stack/money unit), so hasEvolution is
@@ -1000,13 +1000,13 @@ pub fn try_evolve(sim: &mut Simulation, player: usize, pid: Pid, money: Option<f
                 false
             } else {
                 let required = data().units.get(&p.name).and_then(|u| u.number_required).unwrap_or(3.0);
-                let copies = sim.players[player].board.keys().into_iter().filter(|q| sim.pokemons[q.0 as usize].name == p.name && !sim.pokemons[q.0 as usize].items.has(Item::EVIOLITE)).count() as f64;
+                let copies = sim.players[player].board.keys().into_iter().filter(|q| sim.pokemons[q.0 as usize].name == p.name).count() as f64;
                 copies >= required
             }
         }
         // port of hatch-evolution-handler.ts:canEvolve (mutates stacksRequired)
         "hatch" => {
-            if p.items.has(Item::EVIOLITE) || !sim.players[player].board.has(pid) {
+            if !sim.players[player].board.has(pid) {
                 false
             } else {
                 let required = get_hatch_time(sim, player, pid);

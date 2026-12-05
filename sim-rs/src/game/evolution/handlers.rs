@@ -166,7 +166,7 @@ fn count_check(g: &Game, pid: Pid, player: Seat, getting_one: bool) -> bool {
         if p.name == Pkm::BERGMITE && matches!(other.name, Pkm::AVALUGG | Pkm::HISUI_AVALUGG) {
             return false;
         }
-        if p.name == other.name && !other.items.has(Item::EVIOLITE) {
+        if p.name == other.name {
             count += 1.0;
         }
     }
@@ -202,7 +202,7 @@ pub(super) fn count_evolve_with_args(
     let mut copies = vec![];
     for pid in g.world.players[player].board.keys() {
         let p = &g.world.pokemons[pid.0 as usize];
-        if p.name != name || p.items.has(Item::EVIOLITE) || copies.len() >= required {
+        if p.name != name || copies.len() >= required {
             continue;
         }
         let best = match coord {
@@ -289,8 +289,7 @@ pub(super) fn transform(g: &mut Game, pid: Pid, seat: Seat, args: EvolveArgs) ->
 
 // port of stack-, money-, hatch-, placement-, state-evolution-handler.ts:canEvolve (shared guards)
 fn eligible(g: &Game, pid: Pid, seat: Seat) -> bool {
-    !g.world.pokemons[pid.0 as usize].items.has(Item::EVIOLITE)
-        && g.world.players[seat].board.has(pid)
+    g.world.players[seat].board.has(pid)
 }
 
 // port of item-evolution-handler.ts:canEvolve
@@ -301,9 +300,6 @@ pub(super) fn item_can_evolve_with_args(
     args: EvolveArgs,
 ) -> bool {
     let p = &g.world.pokemons[pid.0 as usize];
-    if p.items.has(Item::EVIOLITE) {
-        return false;
-    }
     let name = p.name;
     let data = &crate::game::data::game_data().pokemons[name.as_str()];
     let has_trigger = p

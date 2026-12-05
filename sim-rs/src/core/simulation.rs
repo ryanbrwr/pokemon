@@ -970,7 +970,7 @@ impl Simulation {
                     self[me].effects.add(E::DIAMOND_STORM);
                 }
             }
-            E::AROMATIC_MIST | E::FAIRY_WIND | E::STRANGE_STEAM | E::MOON_FORCE => {
+            E::AROMATIC_MIST | E::FAIRY_AURA | E::STRANGE_STEAM | E::MOON_FORCE => {
                 if has(self, Synergy::FAIRY) {
                     self[me].effects.add(effect);
                     if me.player_has_item(self, Item::LONG_WAND) && self[me].range > 1.0 {

@@ -89,7 +89,7 @@ fn star_gift(g: &mut Game, seat: Seat) {
             .into_iter()
             .partition(|pid| {
                 let p = &g.world.pokemons[pid.0 as usize];
-                p.evolution_rule == "count" && p.has_evolution() && !p.items.has(Item::EVIOLITE)
+                p.evolution_rule == "count" && p.has_evolution()
             });
     if !can.is_empty() {
         if let Some(pid) = pick_random_in(&mut g.world.rng, &can) {
@@ -221,7 +221,7 @@ pub fn open_gift(g: &mut Game, gift: Gift, to: Seat, from: Seat) {
             items(g, to, 2, &NON_SPECIAL_BERRIES);
         }
         Item::PRETTY_BOX => items(g, to, 2, &CRAFTABLE_ITEMS_NO_SCARVES),
-        Item::DELUXE_BOX => items(g, to, 1, &SHINY_ITEMS),
+        Item::DELUXE_BOX => g.world.unsupported("core:gift:DELUXE_BOX:v7"),
         Item::TOOLBOX => items(g, to, 3, &TOOLS),
         Item::SMALL_EXP_GIFT | Item::LARGE_EXP_GIFT => {
             let amount = if gift == Item::SMALL_EXP_GIFT {
