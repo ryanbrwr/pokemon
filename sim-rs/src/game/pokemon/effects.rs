@@ -122,10 +122,7 @@ fn ground_dig(g: &mut Game, player: Seat) {
     }
     for pid in g.world.players[player].board.keys() {
         let p = &g.world[pid];
-        if !p.types.has(Synergy::GROUND)
-            || p.position_y == 0
-            || (p.items.has(Item::CHEF_HAT) && get_synergy_tier(g, player, Synergy::GOURMET) > 0)
-        {
+        if !pokemon::has_synergy(g, pid, Synergy::GROUND) || p.position_y == 0 {
             continue;
         }
         let index = ((p.position_y - 1) * 8 + p.position_x) as usize;
@@ -225,7 +222,7 @@ pub fn on_synergy_stage_start(g: &mut Game, player: Seat, tier: EffectEnum) {
                 .board
                 .keys()
                 .into_iter()
-                .filter(|p| g.world[*p].types.has(Synergy::BUG) && !pokemon::is_final(g, *p))
+                .filter(|p| pokemon::has_synergy(g, *p, Synergy::BUG) && !pokemon::is_final(g, *p))
                 .min_by(|a, b| {
                     crate::data::data().rarity_cost[&g.world[*a].rarity]
                         .total_cmp(&crate::data::data().rarity_cost[&g.world[*b].rarity])
@@ -237,14 +234,6 @@ pub fn on_synergy_stage_start(g: &mut Game, player: Seat, tier: EffectEnum) {
                     game_data().baseline(g.world[pid].name),
                     SpawnAnim::NEST,
                 );
-            }
-        }
-        EffectEnum::DESOLATE_LAND => {
-            if get_synergy_tier(g, player, Synergy::FIRE) == 4
-                && !g.world.players[player].items.contains(&Item::FIRE_SHARD)
-                && g.world.players[player].life > 2.0
-            {
-                g.world.players[player].items.push(Item::FIRE_SHARD);
             }
         }
         EffectEnum::INGRAIN | EffectEnum::GROWTH | EffectEnum::SPORE | EffectEnum::OVERGROW => {
