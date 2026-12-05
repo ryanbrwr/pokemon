@@ -30,6 +30,17 @@ static ITEM_VALUE: LazyLock<Value> = LazyLock::new(|| {
     json(include_str!("../../../full-match/benchmark/item-effects-2.json"))["base"].take()
 });
 
+/// The 6.11.2 component slots: the 8 basic components, FOSSIL_STONE, SILK_SCARF. v7 splits the
+/// fossil into nine fossil stones; all of them (and the generic FOSSIL_STONE) share the fossil slot.
+fn component_slot(item: Item) -> Option<usize> {
+    if item == Item::FOSSIL_STONE || FOSSIL_STONES.contains(&item) {
+        return Some(8);
+    }
+    if item == Item::SILK_SCARF {
+        return Some(9);
+    }
+    ITEM_COMPONENTS_NO_FOSSIL_OR_SCARF.iter().position(|c| *c == item).filter(|&i| i < 8)
+}
 /// Measured unit value; a unit measured before it existed (v7 Megas, Terapagos Terastal...) takes
 /// the value of the form it evolves from, the nearest measured one up the chain.
 fn unit_value(name: Pkm) -> f64 {
@@ -379,7 +390,7 @@ pub fn rich_observation(g: &Game, seat: Seat) -> Vec<f64> {
     // Held items (22): components, completed count, granted stats, measured value, makeable recipes, synergy items.
     let mut components = [0.; 10];
     for item in &p.items {
-        if let Some(i) = ITEM_COMPONENTS.iter().position(|c| c == item) {
+        if let Some(i) = component_slot(*item) {
             components[i] += 1.;
         }
     }

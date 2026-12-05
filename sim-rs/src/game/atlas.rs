@@ -21,6 +21,11 @@ fn tree() -> &'static serde_json::Value {
     &game_data().config["AtlasTree"]
 }
 
+/// AtlasTree.nodes ids in declaration order.
+pub fn node_ids() -> Vec<&'static str> {
+    tree()["nodes"].as_object().map(|m| m.keys().map(String::as_str).collect()).unwrap_or_default()
+}
+
 fn node(id: &str) -> Option<&'static serde_json::Value> {
     tree()["nodes"].get(id)
 }

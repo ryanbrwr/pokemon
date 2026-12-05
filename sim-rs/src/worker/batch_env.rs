@@ -747,6 +747,7 @@ impl EnvSlot {
             if phase == GamePhaseState::PICK && self.last_prep != stage {
                 self.last_prep = stage;
                 self.fast = false;
+                crate::policy::atlas::spend_all(&mut self.g);
                 if self.all_seats {
                     self.seat_queue.clear();
                     for s in 0..self.g.seats() {

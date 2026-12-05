@@ -115,7 +115,8 @@ mod tests {
         let path = std::path::PathBuf::from(format!("{dir}/public-elite-boards.json"));
         let boards = crate::worker::batch_env::load_training_boards(&path, 0).unwrap();
         let reference = crate::worker::batch_env::load_elite_boards(&path, 0).unwrap();
-        assert_eq!(reference.len() - boards.len(), 56);
+        // 56 leaked boards under 6.11.2; one of them holds an item v7 removed, so neither loader parses it.
+        assert_eq!(reference.len() - boards.len(), 55);
         for name in ["recorded-ranked-winners-256.json", "holdout-public-elite-2026-11-23.json", "holdout-leaderboard-2026-11-26.json"] {
             for row in bench(name) {
                 assert!(!crate::worker::human_meta::prior_boards().iter().any(|b| board_key(b) == board_key(&row)));
