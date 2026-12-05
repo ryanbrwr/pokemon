@@ -523,6 +523,7 @@ def main() -> None:
     parser.add_argument("--ent-coef", type=float, default=0.005)
     parser.add_argument("--kl-start", type=float, default=0.03)
     parser.add_argument("--kl-end", type=float, default=0.0)
+    parser.add_argument("--kl-decay-updates", type=int, default=0, help="Reach --kl-end at this update and hold it (0 = linear over --updates).")
     parser.add_argument("--shape-start", type=float, default=0.25)
     parser.add_argument("--shape-end", type=float, default=0.0)
     parser.add_argument("--temperature", type=float, default=0.75)
@@ -629,7 +630,8 @@ def main() -> None:
 
     def schedule(update: int) -> tuple[float, float]:
         frac = (update - 1) / max(1, args.updates - 1)
-        kl = args.kl_start + (args.kl_end - args.kl_start) * frac
+        kl_frac = min(1.0, (update - 1) / max(1, args.kl_decay_updates - 1)) if args.kl_decay_updates > 0 else frac
+        kl = args.kl_start + (args.kl_end - args.kl_start) * kl_frac
         shp = args.shape_start + (args.shape_end - args.shape_start) * frac
         return kl, shp
 
