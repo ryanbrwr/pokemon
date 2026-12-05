@@ -23,4 +23,5 @@ pub struct Count {
     pub soul_dew_count: f64,
     pub sound_cry_count: f64,
     pub damage_received_count: f64,
+    pub swallow_count: f64,
 }

@@ -20,6 +20,9 @@ pub fn can_level_up(g: &Game, player: Seat) -> bool {
 
 // port of experience-manager.ts:addExperience(quantity) -> xp actually gained
 pub fn add_experience(g: &mut Game, player: Seat, quantity: f64) -> f64 {
+    if !can_level_up(g, player) {
+        return 0.0;
+    }
     let mut remaining = quantity;
     while can_level_up_with_xp(g, player, remaining) {
         let level = g.world.players[player].level;
@@ -31,6 +34,8 @@ pub fn add_experience(g: &mut Game, player: Seat, quantity: f64) -> f64 {
     if can_level_up(g, player) {
         g.world.players[player].experience += remaining;
         remaining = 0.0;
+    } else {
+        g.world.players[player].experience = 0.0;
     }
     g.state.players[player].experience_manager.experience = g.world.players[player].experience;
     quantity - remaining

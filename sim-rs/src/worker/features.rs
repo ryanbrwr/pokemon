@@ -715,7 +715,7 @@ fn preview<A: ActionView>(
                     data::data()
                         .item_effects
                         .get(&i)
-                        .is_some_and(|e| e.iter().any(|v| v.base == "OnItemRemovedEffect"))
+                        .is_some_and(|e| e.iter().any(|v| v.base == "OnItemLostInCombatEffect"))
                         || g.state.special_game_rule == Some(SpecialGameRule::SLAMINGO)
                         || synergy_given_by_item(i).is_some()
                             && game_data()

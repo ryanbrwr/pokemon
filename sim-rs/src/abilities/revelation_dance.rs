@@ -21,7 +21,7 @@ impl AbilityStrategy for RevelationDanceStrategy {
         let speed_buff = by_stars(&[3.0, 6.0, 10.0, 15.0], stars, 15.0);
         let spe_def_buff = by_stars(&[2.0, 4.0, 6.0, 10.0], stars, 10.0);
         let atk_buff = by_stars(&[2.0, 4.0, 6.0, 10.0], stars, 10.0);
-        let shield_buff = by_stars(&[15.0, 30.0, 50.0, 80.0], stars, 80.0);
+        let shield_buff = by_stars(&[10.0, 20.0, 40.0, 80.0], stars, 80.0);
         let damage = by_stars(&[15.0, 30.0, 50.0, 80.0], stars, 80.0);
         let cells = sim.board.get_adjacent_cells(sim[pokemon].position_x, sim[pokemon].position_y, false);
         for cell in cells {

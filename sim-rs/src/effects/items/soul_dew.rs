@@ -1,7 +1,7 @@
 //! port of core/effects/items.ts:ItemEffects[Item.SOUL_DEW] (+ class SoulDewEffect)
 use crate::core::simulation::Simulation;
 use crate::effects::items::ItemRegistry;
-use crate::effects::{downcast, Effect, EffectDecl, OnItemGainedEffect, OnItemRemovedEffect, Origin, PeriodicEffect};
+use crate::effects::{downcast, Effect, EffectDecl, OnItemGainedEffect, OnItemLostInCombatEffect, Origin, PeriodicEffect};
 use crate::enums::Item;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -34,7 +34,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             })
         })),
         EffectDecl::Instance(sim.singleton("item:SOUL_DEW/1", || {
-            OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
+            OnItemLostInCombatEffect::new(None, |sim, pokemon, _item| {
                 for effect in sim[pokemon].effects_set.values() {
                     if effect.class_name() == "SoulDewEffect" {
                         let count = downcast::<PeriodicEffect>(&effect).map(|e| e.count.get()).unwrap_or(0.0);

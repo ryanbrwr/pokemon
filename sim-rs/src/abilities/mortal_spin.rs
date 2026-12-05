@@ -39,7 +39,7 @@ impl AbilityStrategy for MortalSpinStrategy {
                 } else if ay - 1 > 0 {
                     new_y = ay - 1;
                 }
-                if new_y != -1 && sim.board.get_entity_on_cell(ax, ay + 1).is_none() {
+                if new_y != -1 && sim.board.get_entity_on_cell(ax, new_y).is_none() {
                     ability_target.move_to(sim, ax, new_y, true);
                     sim[ability_target].cooldown = 500.0;
                 }

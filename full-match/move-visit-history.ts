@@ -1,6 +1,6 @@
 import { OnChangePositionEffect, OnSpotlightChangeEffect } from "../.full-upstream/app/core/effects/effect"
 import { PassiveEffects } from "../.full-upstream/app/core/effects/passives"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { Pkm } from "../.full-upstream/app/types/enum/Pokemon"
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
 import type { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokemon"
@@ -19,7 +19,7 @@ const blank = "\0"
 const positionSensitive = new Set([Pkm.DITTO, Pkm.MELTAN, Pkm.MANTYKE, Pkm.REMORAID, Pkm.PIKACHU_SURFER])
 
 export function ordinaryPositionChange(unit: Pokemon) {
-  return !positionSensitive.has(unit.name) && unit.evolutionRule.type !== EvolutionRuleType.PLACEMENT &&
+  return !positionSensitive.has(unit.name) && unit.evolutionRule.type !== EvolutionType.PLACEMENT &&
     !PassiveEffects[unit.passive]?.some(effect =>
       effect instanceof OnChangePositionEffect || effect instanceof OnSpotlightChangeEffect)
 }

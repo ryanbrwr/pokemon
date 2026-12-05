@@ -1,7 +1,7 @@
 //! port of core/effects/items.ts:ItemEffects[Item.COMFEY]
 use crate::core::simulation::Simulation;
 use crate::effects::items::ItemRegistry;
-use crate::effects::{EffectDecl, OnAbilityCastEffect, OnDeathArgs, OnDeathEffect, OnItemGainedEffect, OnItemRemovedEffect, OnResurrectingEffect, Origin};
+use crate::effects::{EffectDecl, OnAbilityCastEffect, OnDeathArgs, OnDeathEffect, OnItemGainedEffect, OnItemLostInCombatEffect, OnResurrectingEffect, Origin};
 use crate::enums::{Ability, Item, Pkm};
 use crate::models::pokemon_factory::create_pokemon_from_name;
 
@@ -39,7 +39,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             })
         })),
         EffectDecl::Instance(sim.singleton("item:COMFEY/1", || {
-            OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
+            OnItemLostInCombatEffect::new(None, |sim, pokemon, _item| {
                 let (hp, atk, def, spe_def) = comfey_stats(sim);
                 pokemon.add_max_hp(sim, -hp, pokemon, 0.0, false, false);
                 pokemon.add_attack(sim, -atk, pokemon, 0.0, false, false);

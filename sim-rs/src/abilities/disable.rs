@@ -17,8 +17,8 @@ impl AbilityStrategy for DisableStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        let damage = by_stars(&[12.0, 25.0, 50.0, 100.0], sim[pokemon].stars, 100.0);
-        let duration = by_stars(&[2000.0, 3000.0, 4000.0, 8000.0], sim[pokemon].stars, 8000.0);
+        let damage = by_stars(&[12.0, 25.0, 50.0, 100.0, 200.0], sim[pokemon].stars, 200.0);
+        let duration = by_stars(&[2000.0, 3000.0, 4000.0, 8000.0, 15000.0], sim[pokemon].stars, 15000.0);
         let cells = sim.board.get_adjacent_cells(sim[target].position_x, sim[target].position_y, true);
         for cell in cells {
             if let Some(v) = cell.value {

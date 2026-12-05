@@ -1,5 +1,5 @@
 //! port of core/bot-manager.ts and core/bot.ts. The host delivers Mongo step data at lookup completion.
-use crate::enums::{Item, Passive, Pkm, Synergy, ability_per_tm};
+use crate::enums::{Item, Passive, Pkm, Synergy, T_MS, ability_per_tm};
 use crate::game::{
     Game, Seat,
     models::player,
@@ -183,28 +183,38 @@ fn update_player_team(g: &mut Game, seat: Seat, step: &BotStep) {
         );
         g.world[pid].position_x = unit.x;
         g.world[pid].position_y = unit.y;
-        if g.world[pid].passive != Passive::NONE {
-            let p = &g.world.players[seat];
-            let spot = p.has_synergy_active(Synergy::LIGHT)
-                && ((unit.x == p.light_x && unit.y == p.light_y)
-                    || g.world[pid].items.has(Item::SHINY_STONE));
-            effects::on_change_position(g, seat, pid);
-            effects::on_spotlight_change(g, seat, pid, spot);
-        }
         for &item in &unit.items {
-            if let Some(ability) = ability_per_tm(item) {
-                if g.world[pid].types.has(Synergy::HUMAN) {
-                    g.world[pid].tm = ability;
-                    g.world[pid].skill = ability;
-                    g.world[pid].max_pp = 100.;
+            if T_MS.contains(&item) {
+                let Some(ability) = ability_per_tm(item) else { continue };
+                if !g.world[pid].types.has(Synergy::HUMAN) {
+                    continue;
                 }
-            } else {
+                g.world[pid].tm = ability;
+                g.world[pid].skill = ability;
+                g.world[pid].max_pp = 100.;
+            } else if !g.world[pid].items.has(item) {
                 g.world[pid].items.add(item);
+                effects::on_item_dropped(g, seat, pid, item);
             }
         }
         g.world.players[seat].board.set(pid, ());
     }
     player::update_synergies(g, seat);
+    // apply passives once the whole board is set (live Map iteration)
+    let mut slot = 0;
+    while slot < g.world.players[seat].board.slot_count() {
+        if let Some((pid, _)) = g.world.players[seat].board.slot(slot) {
+            if g.world[pid].passive != Passive::NONE {
+                let p = &g.world.players[seat];
+                let spot = p.has_synergy_active(Synergy::LIGHT)
+                    && g.world[pid].position_x == p.light_x
+                    && g.world[pid].position_y == p.light_y;
+                effects::on_change_position(g, seat, pid);
+                effects::on_spotlight_change(g, seat, pid, spot);
+            }
+        }
+        slot += 1;
+    }
 }
 
 // port of bot.ts:updateFlowerPots
@@ -239,7 +249,26 @@ pub fn get_category(_g: &mut Game, pkm: Pkm) -> String {
         let stages = tables.pokemons.get(pkm.as_str()).and_then(|p| p.stages);
         category.push_str(if stages == Some(2.0) { " 2S" } else { " 3S" });
     }
-    category.push_str(&format!(" T{}", data.stars));
+    let stars = if matches!(
+        pkm,
+        Pkm::DUDUNSPARCE
+            | Pkm::OVERQWIL
+            | Pkm::WYRDEER
+            | Pkm::MEGA_SABLEYE
+            | Pkm::HYDRAPPLE
+            | Pkm::MAUSHOLD_FOUR
+            | Pkm::PRIMAL_KYOGRE
+            | Pkm::PRIMAL_GROUDON
+            | Pkm::MEGA_RAYQUAZA
+            | Pkm::SHAYMIN_SKY
+            | Pkm::ULTRA_NECROZMA
+            | Pkm::ZACIAN_CROWNED
+    ) {
+        3.0
+    } else {
+        data.stars
+    };
+    category.push_str(&format!(" T{}", stars));
     if tables
         .pkm_duos
         .values()

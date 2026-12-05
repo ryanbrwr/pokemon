@@ -76,19 +76,25 @@ fn pokemon(g: &Game, pid: Pid) -> Value {
     };
     let mut state = record!(
         "id":p.id,"name":p.name.as_str(),"types":names!(p.types.values()),"rarity":p.rarity.as_str(),"index":p.index,
-        "evolution":p.evolution.as_str(),"positionX":p.position_x,"positionY":p.position_y,"speed":number(p.speed),
+        "evolution":p.evolution.as_str(),"evolutions":names!(p.evolutions),"positionX":p.position_x,"positionY":p.position_y,"speed":number(p.speed),
         "def":number(p.def),"speDef":number(p.spe_def),"atk":number(p.atk),"hp":number(p.hp),"maxHP":number(p.max_hp),
         "shield":number(p.shield),"critChance":number(p.crit_chance),"critPower":number(p.crit_power),"range":number(p.range),
         "stars":number(p.stars),"pp":number(p.pp),"maxPP":number(p.max_pp),"ap":number(p.ap),"luck":number(p.luck),
         "skill":p.skill.as_str(),"tm":p.tm.as_str(),"passive":p.passive.as_str(),"items":names!(p.items.values()),"dishes":names!(p.dishes.values()),
         "shiny":p.shiny,"emotion":p.emotion,"action":p.action,"stacks":number(p.stacks),"stacksRequired":number(p.stacks_required),
         "supercharged":p.supercharged,"dodge":number(p.dodge),"deathCount":number(p.death_count),"killCount":number(p.kill_count),
-        "evolutions":names!(p.evolutions),"evolutionRule":rule,"additional":p.additional,"regional":p.regional,
+        "evolutionRule":rule,"additional":p.additional,"regional":p.regional,
         "canHoldItems":p.can_hold_items,"canBeBenched":baseline["canBeBenched"],"canBeSold":baseline["canBeSold"],
-        "baseSkill":p.base_skill.as_str(),"baseMaxPP":number(p.base_max_pp)
+        "baseSkill":p.base_skill.as_str(),"baseMaxPP":number(p.base_max_pp),"baseAtk":baseline["atk"]
     );
     if !p.original_map.is_empty() {
         state["originalMap"] = json!(p.original_map);
+    }
+    if let Some(cook) = g.state.cooks.get(&pid) {
+        let (active, paused, elapsed, time) = g.clock.handle_state(cook.cooking_process).unwrap_or((false, false, 0.0, 500.0));
+        state["cook"] = json!({"dishesMade":names!(cook.dishes_made),
+            "fedPokemonsId":cook.fed_pokemons_id.iter().map(|f| &g.world.pokemons[f.0 as usize].id).collect::<Vec<_>>(),
+            "cookingProcess":{"active":active,"paused":paused,"elapsedTime":number(elapsed),"args":[],"time":number(time),"type":0}});
     }
     state
 }
@@ -120,14 +126,14 @@ fn player(g: &Game, seat: Seat, policy: bool) -> Value {
         "maxPhysicalDamage":number(stats.max_physical_damage), "maxSpecialDamage":number(stats.max_special_damage),
         "maxTrueDamage":number(stats.max_true_damage), "maxShield":number(stats.max_shield), "maxHeal":number(stats.max_heal),
         "maxWinStreak":number(stats.max_win_streak),"dittosUsed":number(stats.dittos_used),"rerollCount":number(stats.reroll_count),
-        "totalMoneyEarned":number(p.total_money_earned),"totalPlayerDamageDealt":number(p.total_player_damage_dealt),
+        "totalMoneyEarned":number(p.total_money_earned),"totalInterestsEarned":number(p.total_interests_earned),"totalPlayerDamageDealt":number(p.total_player_damage_dealt),
         "rerollCountSinceLastDitto":number(stats.reroll_count_since_last_ditto)
     });
-    let choices: Vec<_> = gp.choices.iter().map(|c| json!({
+    let choices: Vec<_> = gp.choices.iter().map(|c| (json!({
         "id":c.id, "type":c.kind.as_str(),"items":names!(c.items),"pokemons":c.pokemons.iter().map(|p| match p {
             PkmProposition::Pkm(name) => name.as_str(), PkmProposition::Duo(duo) => duo.as_str()
         }).collect::<Vec<_>>(),"costs":c.costs.iter().copied().map(number).collect::<Vec<_>>()
-    })).collect();
+    }), c)).map(|(mut v, c)| { if c.on_choice.is_none() { v["onChoice"] = Value::Null; } v }).collect();
     let history: Vec<_> = p.history.iter().map(|h| json!({"id":h.id,"name":h.name,"result":h.result,"avatar":h.avatar,"weather":h.weather.as_str()})).collect();
     let wanderers = object(gp.wanderers.iter().map(|w| (w.id.clone(),json!({"id":w.id,"pkm":w.pkm.as_str(),"shiny":w.shiny,"type":w.kind.as_str(),"behavior":w.behavior.as_str(),"data":w.data}))));
     let mut out = Map::new();
@@ -139,6 +145,8 @@ fn player(g: &Game, seat: Seat, policy: bool) -> Value {
         (&g.world.pokemons[id.0 as usize].id, board_unit(g, id, policy)))));
     fields!(
         "shop"=>names!(gp.shop),"experienceManager"=>json!({"level":number(p.level),"experience":number(p.experience),"expNeeded":number(xp.exp_needed),"maxLevel":number(xp.max_level)}),
+        "atlasManager"=>json!({"emera":number(p.atlas.emera),"unlockedNodes":p.atlas.unlocked_nodes,"legendaries":p.atlas.legendaries,
+            "symbols":names!(p.atlas.symbols),"grovyleRewardStage":p.atlas.grovyle_reward_stage.map(number)}),
         "synergies"=>object(p.synergies.entries().into_iter().map(|(s,v)| (s.as_str(),number(v)))),
         "money"=>number(p.money),"life"=>number(p.life),"shopLocked"=>gp.shop_locked,"shopFreeRolls"=>number(p.shop_free_rolls),
         "streak"=>number(p.streak),"maxInterest"=>number(p.max_interest),"interest"=>number(gp.interest),
@@ -152,11 +160,12 @@ fn player(g: &Game, seat: Seat, policy: bool) -> Value {
         "pveRewardsPropositions"=>names!(gp.pve_rewards_propositions),"loadingProgress"=>number(gp.loading_progress),
         "berryTreesType"=>names!(p.berry_trees_type),"berryTreesStages"=>p.berry_trees_stages.iter().copied().map(number).collect::<Vec<_>>(),
         "flowerPots"=>p.flower_pots.iter().map(|&pid| pokemon(g,pid)).collect::<Vec<_>>(),"mulch"=>number(gp.mulch),"mulchCap"=>number(gp.mulch_cap),
-        "groundHoles"=>p.ground_holes.iter().copied().map(number).collect::<Vec<_>>(),"map"=>p.map,"effects"=>json!({"deletedItems":{}}),
+        "groundHoles"=>p.ground_holes.iter().copied().map(number).collect::<Vec<_>>(),"map"=>p.map,"effects"=>names!(p.effects.values()),
         "regionalPokemons"=>names!(p.regional_pokemons),"eggChance"=>number(gp.egg_chance),"goldenEggChance"=>number(gp.golden_egg_chance),
-        "cellBattery"=>number(p.cell_battery),"wanderers"=>wanderers,"gameStats"=>game_stats,
+        "cellBattery"=>number(p.cell_battery),"wanderers"=>wanderers,"gameStats"=>game_stats,"isBot"=>p.is_bot,
         "commonRegionalPool"=>names!(gp.common_regional_pool),"uncommonRegionalPool"=>names!(gp.uncommon_regional_pool),
         "rareRegionalPool"=>names!(gp.rare_regional_pool),"epicRegionalPool"=>names!(gp.epic_regional_pool),"ultraRegionalPool"=>names!(gp.ultra_regional_pool),
+        "pendingPokemonsToGive"=>p.pending_pokemons_to_give.iter().map(|&pid| pokemon(g,pid)).collect::<Vec<_>>(),
         "opponents"=>object(gp.opponents.iter().map(|(k,v)|(k,number(*v)))),"titles"=>p.titles,"artificialItems"=>names!(p.artificial_items),
         "fairyWandsOptions"=>p.fairy_wands_options.iter().map(|v| names!(v)).collect::<Vec<_>>(),
         "buriedItems"=>p.buried_items.iter().map(|x|x.map(|v|v.as_str())).collect::<Vec<_>>(),"tms"=>names!(p.tms),
@@ -165,8 +174,8 @@ fn player(g: &Game, seat: Seat, policy: bool) -> Value {
         "bonusSynergies"=>object(p.bonus_synergies.iter().map(|(s,v)|(s.as_str(),number(*v)))),"pokemonsPlayed"=>p.pokemons_played,
         "pokemonsTrainingInDojo"=>gp.pokemons_training_in_dojo.iter().map(|t| json!({"pokemon":pokemon(g,t.pokemon),"ticketLevel":number(t.ticket_level),"returnStage":number(t.return_stage)})).collect::<Vec<_>>(),
         "specialGameRule"=>p.special_game_rule.map(|x|x.as_str()),"shopsSinceLastUnownShop"=>number(gp.shops_since_last_unown_shop),
-        "regions"=>gp.regions,"unownReminiscences"=>number(gp.unown_reminiscences),"doubleUpEliminationRound"=>number(gp.double_up_elimination_round),
-        "isBot"=>p.is_bot,"lightX"=>p.light_x,"lightY"=>p.light_y
+        "regions"=>gp.regions,"extraScarves"=>number(p.extra_scarves),"unownReminiscences"=>number(gp.unown_reminiscences),"doubleUpEliminationRound"=>number(gp.double_up_elimination_round),
+        "lifeByStage"=>p.life_by_stage.iter().map(|x| x.map(number)).collect::<Vec<_>>(),"lightX"=>p.light_x,"lightY"=>p.light_y
     );
     if let Some(pkm) = gp.first_partner {
         fields!("firstPartner"=>pkm.as_str());
@@ -183,7 +192,7 @@ pub(crate) fn room_state(g: &Game) -> Value {
     let items = object(s.floating_items.iter().map(|a| (&a.id,json!({"id":a.id,"name":a.name.as_str(),"x":number(a.x),"y":number(a.y),"avatarId":a.avatar_id,"index":number(a.index)}))));
     let portals = object(s.portals.iter().map(|a| (&a.id,json!({"id":a.id,"x":number(a.x),"y":number(a.y),"avatarId":a.avatar_id,"map":a.map,"index":number(a.index)}))));
     let symbols = object(s.symbols.iter().map(|a| (&a.id,json!({"id":a.id,"x":number(a.x),"y":number(a.y),"synergy":a.synergy.as_str(),"portalId":a.portal_id,"index":number(a.index)}))));
-    record!("roundTime":number(s.round_time),"phase":s.phase as i32,"avatars":avatars,"floatingItems":items,"portals":portals,
+    record!("roundTime":number(s.round_time),"phase":if s.phase_unset { serde_json::Value::Null } else { serde_json::json!(s.phase as i32) },"avatars":avatars,"floatingItems":items,"portals":portals,
         "symbols":symbols,"additionalPokemons":names!(s.additional_pokemons),"stageLevel":number(s.stage_level),"weather":s.weather.as_str(),
         "shinyEncounter":s.shiny_encounter,"gameMode":s.game_mode.as_str(),"lightX":number(s.light_x),"lightY":number(s.light_y),
         "specialGameRule":s.special_game_rule.map(|r|r.as_str()),"townEncounter":s.town_encounter.map(|p|p.as_str()),

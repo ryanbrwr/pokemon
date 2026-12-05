@@ -33,7 +33,7 @@ impl AbilityStrategy for ChloroblastStrategy {
         }
         if !sim[pokemon].items.has(Item::PROTECTIVE_PADS) {
             let d = 0.5 * sim[pokemon].max_hp;
-            pokemon.handle_special_damage(sim, d, AttackType::TRUE, Some(pokemon), crit, true);
+            pokemon.handle_special_damage(sim, d, AttackType::TRUE, Some(pokemon), false, false);
         }
     }
 }

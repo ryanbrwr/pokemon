@@ -21,23 +21,18 @@ impl AbilityStrategy for BarbBarrageStrategy {
         let damage = by_stars(&[15.0, 30.0, 45.0, 60.0, 120.0], sim[pokemon].stars, 120.0);
         let opponent_team = if sim[pokemon].team == Team::BLUE_TEAM { Team::RED_TEAM } else { Team::BLUE_TEAM };
         let most_surrounded = pokemon_state::get_most_surrounded_coordinate_available_place(sim, opponent_team);
+        let mut enemies_hit: Vec<Eid> = vec![];
         if let Some((x, y)) = most_surrounded {
             pokemon.move_to(sim, x, y, false);
-            let tteam = sim[target].team;
-            let mut list: Vec<Eid> = sim
-                .board
-                .get_adjacent_cells(sim[target].position_x, sim[target].position_y, false)
-                .iter()
-                .filter_map(|v| v.value)
-                .filter(|v| sim[*v].team == tteam)
-                .collect();
-            list.push(target);
-            for v in list {
-                status::trigger_poison(sim, v, 3000.0, Some(pokemon));
-                v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-            }
-        } else {
-            target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+            let team = sim[pokemon].team;
+            enemies_hit = sim.board.get_adjacent_cells(x, y, false).iter().filter_map(|v| v.value).filter(|v| sim[*v].team != team).collect();
+        }
+        if enemies_hit.is_empty() {
+            enemies_hit.push(target); // ensure to at least hit current target
+        }
+        for v in enemies_hit {
+            status::trigger_poison(sim, v, 3000.0, Some(pokemon));
+            v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
         }
     }
 }

@@ -3,8 +3,7 @@
 // a game trace: a canonical state snapshot (as a diff) after every command and phase transition.
 //
 // Build + run (from the lab root):
-//   .full-upstream/node_modules/.bin/esbuild sim-rs/game-parity/game-oracle.ts --bundle --platform=node \
-//     --format=cjs --packages=external --tsconfig=tsconfig.full.json --outfile=sim-rs/game-parity/.build/game-oracle.cjs
+//   node sim-rs/tools/bundle.mjs sim-rs/game-parity/game-oracle.ts sim-rs/game-parity/.build/game-oracle.cjs
 //   NODE_PATH=$PWD/.full-upstream/node_modules node sim-rs/game-parity/.build/game-oracle.cjs \
 //     <log.jsonl.gz | dir>... [--out=<trace dir>] [--no-trace] [--no-check] [--reverse] [--repeat=N] [--quiet]
 //
@@ -13,11 +12,12 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "n
 import { basename, join } from "node:path"
 import { gunzipSync, gzipSync } from "node:zlib"
 import { performance } from "node:perf_hooks"
-import { Server, matchMaker } from "../../.full-upstream/node_modules/colyseus"
-import { WebSocketTransport } from "../../.full-upstream/node_modules/@colyseus/ws-transport"
+import { Server, matchMaker } from "colyseus"
+import { WebSocketTransport } from "@colyseus/ws-transport"
 import GameRoom from "../../.full-upstream/app/rooms/game-room"
 import Simulation from "../../.full-upstream/app/core/simulation"
 import { OnUpdateCommand } from "../../.full-upstream/app/rooms/commands/game-commands"
+import type { AtlasNodeId } from "../../.full-upstream/app/config/game/atlas"
 import { activeRooms, TrainingRoom } from "../../full-match/room"
 import {
   installHarness, rng, uuid, clock, seeded, commandClasses, decodePayload, expand, snapshot, hashOf, placements, diff,
@@ -26,6 +26,9 @@ import {
 
 installHarness()
 applySchemaTracking(process.env.PAC_NO_SCHEMA_TRACKING)
+// PAC_TRACE_EVENTS=from:to: also write a step after every event in that range (debugging)
+const [traceFrom, traceTo] = (process.env.PAC_TRACE_EVENTS ?? "-1:-1").split(":").map(Number)
+const traceWindow = (ev: number) => ev >= traceFrom && ev <= traceTo
 
 // Per-event replay context for nested room.pickChoice calls (see recorder "X" events).
 let nestedPlan: Map<number, unknown[][]> | undefined
@@ -33,7 +36,7 @@ let nestedOrdinal = 0
 let inEvent = false
 
 class ReplayRoom extends TrainingRoom {
-  pickChoice(playerId: string, choiceId: string, choiceIndex: number, bypassLackOfSpace = false) {
+  pickChoice(playerId: string, choiceId: string, choiceIndex: number) {
     if (inEvent) {
       const supers = nestedPlan?.get(nestedOrdinal++)
       if (supers) {
@@ -41,7 +44,7 @@ class ReplayRoom extends TrainingRoom {
         return
       }
     }
-    return GameRoom.prototype.pickChoice.call(this, playerId, choiceId, choiceIndex, bypassLackOfSpace)
+    return GameRoom.prototype.pickChoice.call(this, playerId, choiceId, choiceIndex)
   }
 }
 
@@ -182,7 +185,8 @@ export async function replay(file: string, traceOut?: string, quiet = false, che
           room.dispatcher.dispatch(new Command(), decodePayload(ev[2]))
           break
         }
-        case "P": GameRoom.prototype.pickChoice.call(room, ev[1] as string, ev[2] as string, ev[3] as number, ev[4] as boolean); break
+        case "P": GameRoom.prototype.pickChoice.call(room, ev[1] as string, ev[2] as string, ev[3] as number); break
+        case "A": room.unlockAtlasNode(ev[1] as string, ev[2] as AtlasNodeId); break
         case "G": room.applyPolicyGrant(state.players.get(ev[1]), ev[2]); break
         case "V": room.miniGame.applyVector(ev[1], ev[2], ev[3]); break
         default: throw new Error("unknown event " + JSON.stringify(ev))
@@ -234,8 +238,8 @@ export async function replay(file: string, traceOut?: string, quiet = false, che
       timing.events++
       lastKind = ev[0] === "D" ? ev[1] as string : ev[0] as string
       const transition = before0 !== state.phase || before1 !== state.stageLevel || before2 !== state.gameFinished
-      const command = ev[0] === "D" || ev[0] === "P" || ev[0] === "V" || ev[0] === "G"
-      if (gz && (transition || command)) {
+      const command = ev[0] === "D" || ev[0] === "P" || ev[0] === "V" || ev[0] === "G" || ev[0] === "A"
+      if (gz && (transition || command || traceWindow(evIndex))) {
         const t1 = performance.now()
         const cur = snapshot(room)
         const d = diff(prev, cur)

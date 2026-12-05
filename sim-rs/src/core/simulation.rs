@@ -7,7 +7,7 @@
 use crate::core::board::{self, Board};
 use crate::core::pokemon_entity::{Eid, PokemonEntity, Team};
 use crate::core::simulation_command::SimulationCommand;
-use crate::data::{self, synergy_tiers};
+use crate::data::{self, effect_cfg, synergy_cfg, synergy_cfg_value, synergy_tiers, weather_cfg};
 use crate::effects::{self, HookKind, OnSimulationStartArgs};
 use crate::enums::*;
 use crate::js::{self, OrderedMap, OrderedSet, Rng};
@@ -110,6 +110,9 @@ pub struct Simulation {
     /// `blueDpsMeter` / `redDpsMeter` (entries are never removed)
     pub blue_dps_meter: OrderedMap<Eid, Dps>,
     pub red_dps_meter: OrderedMap<Eid, Dps>,
+    /// environmental-effect keys of `blueDpsMeter` / `redDpsMeter` (getEffectDps)
+    pub blue_effect_dps: Vec<EffectEnum>,
+    pub red_effect_dps: Vec<EffectEnum>,
     pub id: String,
     pub blue_player_id: String,
     pub red_player_id: String,
@@ -129,6 +132,7 @@ pub struct Simulation {
     pub storm_lightning_timer: f64,
     pub tidal_wave_timer: f64,
     pub tidal_wave_counter: f64,
+    pub board_burn_timer: f64,
     /// `this.entities` (every entity added, in order)
     pub entities_added: Vec<Eid>,
     pub finished_at: f64,
@@ -167,6 +171,19 @@ impl IndexMut<Pid> for Simulation {
 }
 
 impl Simulation {
+    // port of simulation.ts:getEffectDps (only the meter key is tracked; damage totals are display-only)
+    pub fn get_effect_dps(&mut self, team: Team, effect: EffectEnum) {
+        let (keys, size) = if team == Team::BLUE_TEAM {
+            (&mut self.blue_effect_dps, &mut self.blue_dps_meter_size)
+        } else {
+            (&mut self.red_effect_dps, &mut self.red_dps_meter_size)
+        };
+        if !keys.contains(&effect) {
+            keys.push(effect);
+            *size += 1;
+        }
+    }
+
     /// The process/room state before any Player exists (Math.random seeded, uuid counter at 0).
     pub fn blank(seed: i32, room: Room) -> Simulation {
         Simulation {
@@ -191,6 +208,8 @@ impl Simulation {
             red_dps_meter_size: 0,
             blue_dps_meter: OrderedMap::new(),
             red_dps_meter: OrderedMap::new(),
+            blue_effect_dps: Vec::new(),
+            red_effect_dps: Vec::new(),
             id: String::new(),
             blue_player_id: String::new(),
             red_player_id: String::new(),
@@ -210,6 +229,7 @@ impl Simulation {
             storm_lightning_timer: 0.0,
             tidal_wave_timer: 0.0,
             tidal_wave_counter: 0.0,
+            board_burn_timer: 0.0,
             entities_added: vec![],
             finished_at: 0.0,
             reinforcements_sent: false,
@@ -356,7 +376,7 @@ impl Simulation {
                 if let Some((pid, _)) = self.players[player].board.slot(i) {
                     crate::models::pokemon::before_simulation_start(self, pid, player, team);
                     let p = &self.pokemons[pid.0 as usize];
-                    if is_on_bench(p) && self.team_effects(team).has(EffectEnum::COACHING) && p.types.has(Synergy::FIGHTING) {
+                    if is_on_bench(p) && self.team_effects(team).has(EffectEnum::COACHING) && crate::models::synergies::has_synergy(&p.types, Synergy::FIGHTING) {
                         // OnBenchedDuringFightEffect should be applied here
                         effects::synergies::fighting_training_effect_apply(self, pid, player);
                     }
@@ -372,9 +392,14 @@ impl Simulation {
 
         self.finished = false;
         self.winner_id = String::new();
-        self.storm_lightning_timer = self.random_between(4000.0, 8000.0);
+        let initial_delay_min_ms = weather_cfg("STORM", "initialDelayMinMs");
+        let initial_delay_max_ms = weather_cfg("STORM", "initialDelayMaxMs");
+        self.storm_lightning_timer = self.random_between(initial_delay_min_ms, initial_delay_max_ms);
         if synergy_tiers(Synergy::AQUATIC).iter().any(|e| self.blue_effects.has(*e) || self.red_effects.has(*e)) {
-            self.tidal_wave_timer = 7000.0;
+            self.tidal_wave_timer = synergy_cfg("AQUATIC", "firstWaveDelaySeconds") * 1000.0;
+        }
+        if self.blue_effects.has(EffectEnum::DESOLATE_LAND) || self.red_effects.has(EffectEnum::DESOLATE_LAND) {
+            self.board_burn_timer = 10000.0;
         }
 
         let blue_board = self.players[blue_player].board.keys();
@@ -614,14 +639,14 @@ impl Simulation {
             }
         }
         let ally_effects = self.team_effects(team).clone();
-        if (single_type == Some(Synergy::SOUND) || (single_type.is_none() && self[pokemon].types.has(Synergy::SOUND)))
+        if (single_type == Some(Synergy::SOUND) || (single_type.is_none() && pokemon.has_synergy(self, Synergy::SOUND)))
             && !synergy_tiers(Synergy::SOUND).iter().any(|e| ally_effects.has(*e))
         {
             // allow sound pokemon to always wake up allies without searching through the board twice
             let e = effects::synergies::sound_cry_effect(self, None);
             self[pokemon].effects_set.add(e);
         }
-        if self[pokemon].types.has(Synergy::ELECTRIC) {
+        if pokemon.has_synergy(self, Synergy::ELECTRIC) {
             if let Some(player) = pokemon.player(self) {
                 let nb_cell_batteries = self.players[player].items.iter().filter(|i| **i == Item::CELL_BATTERY).count() as f64;
                 if nb_cell_batteries > 0.0 {
@@ -633,8 +658,10 @@ impl Simulation {
         if self.pokemons[r.0 as usize].supercharged {
             self.pokemons[r.0 as usize].supercharged = false;
             status::add_electric_field(self, pokemon);
-            pokemon.add_speed(self, 20.0, pokemon, 0.0, false, false);
-            pokemon.add_shield(self, 30.0, pokemon, 0.0, false);
+            let speed_bonus = effect_cfg("SUPERCHARGE", "speedBonus");
+            let shield = effect_cfg("SUPERCHARGE", "shield");
+            pokemon.add_speed(self, speed_bonus, pokemon, 0.0, false, false);
+            pokemon.add_shield(self, shield, pokemon, 0.0, false);
         }
     }
 
@@ -659,7 +686,7 @@ impl Simulation {
                 }
             }
         }
-        if self.pokemons[pokemon.0 as usize].passive == Passive::GLUTTON {
+        if self.pokemons[pokemon.0 as usize].passive == Passive::GLUTTON && !entity.map(|e| e.is_ghost_opponent(self)).unwrap_or(false) {
             self.pokemons[pokemon.0 as usize].add_max_hp(20.0);
             if let Some(e) = entity {
                 e.add_max_hp(self, 20.0, e, 0.0, false, false);
@@ -732,6 +759,38 @@ impl Simulation {
             }
         }
 
+        // ATLAS EFFECTS
+        for team in [Team::BLUE_TEAM, Team::RED_TEAM] {
+            let player = if team == Team::BLUE_TEAM { self.blue_player } else { self.red_player };
+            let mut i = 0;
+            while i < self.team_map(team).slot_count() {
+                if let Some((pokemon, _)) = self.team_map(team).slot(i) {
+                    if let Some(pl) = player {
+                        if self.players[pl].atlas_has_node("ampharos") {
+                            let encounters_unlocked = self.players[pl]
+                                .atlas
+                                .unlocked_nodes
+                                .iter()
+                                .filter(|node_id| crate::game::atlas::node_type(node_id) == "encounter")
+                                .count() as f64;
+                            pokemon.add_shield(self, 10.0 * encounters_unlocked, pokemon, 0.0, false);
+                        }
+                        let rarity = self[pokemon].rarity;
+                        if (self.players[pl].atlas_has_node("azurill") && rarity == Rarity::COMMON)
+                            || (self.players[pl].atlas_has_node("bidoof") && rarity == Rarity::UNCOMMON)
+                            || (self.players[pl].atlas_has_node("loudred") && rarity == Rarity::RARE)
+                        {
+                            let stars = self[pokemon].stars;
+                            pokemon.add_max_hp(self, 30.0 * stars, pokemon, 0.0, false, false);
+                            pokemon.add_attack(self, 3.0 * stars, pokemon, 0.0, false, false);
+                            pokemon.add_ability_power(self, 10.0 * stars, pokemon, 0.0, false, false);
+                        }
+                    }
+                }
+                i += 1;
+            }
+        }
+
         // SUPPORT ITEMS EFFECTS (exp share, gracidea etc)
         for team in [Team::BLUE_TEAM, Team::RED_TEAM] {
             let mut i = 0;
@@ -747,7 +806,7 @@ impl Simulation {
                             if self[ally].team == self[pokemon].team {
                                 let v = js::ceil(0.2 * self[ally].max_hp);
                                 ally.add_shield(self, v, ally, 0.0, false);
-                                status::trigger_rune_protect(self, ally, 5000.0, Some(pokemon));
+                                status::trigger_safeguard(self, ally, 5000.0, Some(pokemon));
                             }
                         }
                     }
@@ -823,33 +882,41 @@ impl Simulation {
     pub fn apply_effect(&mut self, pokemon: Eid, effect: EffectEnum) {
         use EffectEnum as E;
         let player = pokemon.player(self);
-        let has = |s: &Simulation, t: Synergy| s[pokemon].types.has(t);
+        let has = |s: &Simulation, t: Synergy| pokemon.has_synergy(s, t);
         let me = pokemon;
         match effect {
             E::HONE_CLAWS => {
                 if has(self, Synergy::DARK) {
-                    me.add_crit_chance(self, 30.0, me, 0.0, false);
-                    me.add_crit_power(self, 40.0, me, 0.0, false);
+                    let crit_chance_percent = effect_cfg("HONE_CLAWS", "critChancePercent");
+                    let crit_power_percent = effect_cfg("HONE_CLAWS", "critPowerPercent");
+                    me.add_crit_chance(self, crit_chance_percent, me, 0.0, false);
+                    me.add_crit_power(self, crit_power_percent, me, 0.0, false);
                     self[me].effects.add(E::HONE_CLAWS);
                 }
             }
             E::ASSURANCE => {
                 if has(self, Synergy::DARK) {
-                    me.add_crit_chance(self, 40.0, me, 0.0, false);
-                    me.add_crit_power(self, 60.0, me, 0.0, false);
+                    let crit_chance_percent = effect_cfg("ASSURANCE", "critChancePercent");
+                    let crit_power_percent = effect_cfg("ASSURANCE", "critPowerPercent");
+                    me.add_crit_chance(self, crit_chance_percent, me, 0.0, false);
+                    me.add_crit_power(self, crit_power_percent, me, 0.0, false);
                     self[me].effects.add(E::ASSURANCE);
                 }
             }
             E::BEAT_UP => {
                 if has(self, Synergy::DARK) {
-                    me.add_crit_chance(self, 50.0, me, 0.0, false);
-                    me.add_crit_power(self, 100.0, me, 0.0, false);
+                    let crit_chance_percent = effect_cfg("BEAT_UP", "critChancePercent");
+                    let crit_power_percent = effect_cfg("BEAT_UP", "critPowerPercent");
+                    me.add_crit_chance(self, crit_chance_percent, me, 0.0, false);
+                    me.add_crit_power(self, crit_power_percent, me, 0.0, false);
                     self[me].effects.add(E::BEAT_UP);
                 }
             }
             E::ANCIENT_POWER | E::ELDER_POWER | E::FORGOTTEN_POWER => {
                 if has(self, Synergy::FOSSIL) {
                     self[me].effects.add(effect);
+                    let e = effects::synergies::fossil_power_effect(self, effect);
+                    self[me].effects_set.add(e);
                 }
             }
             E::FLAME_BODY | E::WILDFIRE | E::BLAZE | E::DESOLATE_LAND => {
@@ -891,7 +958,7 @@ impl Simulation {
                 }
             }
             E::STEEL_SURGE | E::STEEL_SPIKE | E::CORKSCREW_CRASH | E::MAX_MELTDOWN => {
-                me.add_defense(self, 3.0, me, 0.0, false, false);
+                me.add_defense(self, synergy_cfg("STEEL", "teamDefense"), me, 0.0, false, false);
                 if has(self, Synergy::STEEL) {
                     self[me].effects.add(effect);
                 }
@@ -906,26 +973,24 @@ impl Simulation {
             E::PURSUIT | E::BRUTAL_SWING | E::POWER_TRIP | E::MERCILESS => {
                 if has(self, Synergy::MONSTER) {
                     self[me].effects.add(effect);
-                    let e = effects::synergies::monster_kill_effect(self, effect);
-                    self[me].effects_set.add(e);
                 }
             }
             E::PRECOGNITION => {
                 if has(self, Synergy::PSYCHIC) {
                     self[me].effects.add(E::PRECOGNITION);
-                    me.add_ability_power(self, 50.0, me, 0.0, false, false);
+                    me.add_ability_power(self, effect_cfg("PRECOGNITION", "abilityPower"), me, 0.0, false, false);
                 }
             }
             E::AURA => {
                 if has(self, Synergy::PSYCHIC) {
                     self[me].effects.add(E::AURA);
-                    me.add_ability_power(self, 100.0, me, 0.0, false, false);
+                    me.add_ability_power(self, effect_cfg("AURA", "abilityPower"), me, 0.0, false, false);
                 }
             }
             E::TRANSCENDENCE => {
                 if has(self, Synergy::PSYCHIC) {
                     self[me].effects.add(E::TRANSCENDENCE);
-                    me.add_ability_power(self, 150.0, me, 0.0, false, false);
+                    me.add_ability_power(self, effect_cfg("TRANSCENDENCE", "abilityPower"), me, 0.0, false, false);
                 }
             }
             E::MEDITATE | E::FOCUS_ENERGY | E::CALM_MIND => {
@@ -954,23 +1019,23 @@ impl Simulation {
             }
             E::BATTLE_ARMOR => {
                 if has(self, Synergy::ROCK) {
-                    me.add_defense(self, 10.0, me, 0.0, false, false);
+                    me.add_defense(self, effect_cfg("BATTLE_ARMOR", "defense"), me, 0.0, false, false);
                     self[me].effects.add(E::BATTLE_ARMOR);
                 }
             }
             E::MOUTAIN_RESISTANCE => {
                 if has(self, Synergy::ROCK) {
-                    me.add_defense(self, 25.0, me, 0.0, false, false);
+                    me.add_defense(self, effect_cfg("MOUTAIN_RESISTANCE", "defense"), me, 0.0, false, false);
                     self[me].effects.add(E::MOUTAIN_RESISTANCE);
                 }
             }
             E::DIAMOND_STORM => {
                 if has(self, Synergy::ROCK) {
-                    me.add_defense(self, 50.0, me, 0.0, false, false);
+                    me.add_defense(self, effect_cfg("DIAMOND_STORM", "defense"), me, 0.0, false, false);
                     self[me].effects.add(E::DIAMOND_STORM);
                 }
             }
-            E::AROMATIC_MIST | E::FAIRY_WIND | E::STRANGE_STEAM | E::MOON_FORCE => {
+            E::AROMATIC_MIST | E::FAIRY_AURA | E::PIXILATE | E::MOON_FORCE => {
                 if has(self, Synergy::FAIRY) {
                     self[me].effects.add(effect);
                     if me.player_has_item(self, Item::LONG_WAND) && self[me].range > 1.0 {
@@ -981,7 +1046,7 @@ impl Simulation {
                         self[me].effects_set.add(e);
                     }
                     if effect == E::MOON_FORCE {
-                        me.add_luck(self, 5.0, me, 0.0, false, false);
+                        me.add_luck(self, effect_cfg("MOON_FORCE", "luck"), me, 0.0, false, false);
                     }
                 }
             }
@@ -992,35 +1057,38 @@ impl Simulation {
                         let mut dragon_level = 0.0;
                         for pid in self.players[pl].board.keys() {
                             let p = &self.pokemons[pid.0 as usize];
-                            if p.types.has(Synergy::DRAGON) && !is_on_bench(p) {
+                            if crate::models::synergies::has_synergy(&p.types, Synergy::DRAGON) && !is_on_bench(p) {
                                 dragon_level += p.stars;
                             }
                         }
                         if effect == E::DRAGON_SCALES || effect == E::DRAGON_DANCE {
-                            me.add_shield(self, dragon_level * 5.0, me, 0.0, false);
+                            let shield = dragon_level * effect_cfg("DRAGON_SCALES", "shieldPerStar");
+                            me.add_shield(self, shield, me, 0.0, false);
                         }
                         if effect == E::DRAGON_DANCE {
-                            me.add_ability_power(self, dragon_level, me, 0.0, false, false);
-                            me.add_speed(self, dragon_level, me, 0.0, false, false);
+                            let ability_power_per_star = effect_cfg("DRAGON_DANCE", "abilityPowerPerStar");
+                            let speed_per_star = effect_cfg("DRAGON_DANCE", "speedPerStar");
+                            me.add_ability_power(self, dragon_level * ability_power_per_star, me, 0.0, false, false);
+                            me.add_speed(self, dragon_level * speed_per_star, me, 0.0, false, false);
                         }
                     }
                 }
             }
             E::CHILLY => {
                 self[me].effects.add(E::CHILLY);
-                me.add_special_defense(self, 4.0, me, 0.0, false, false);
+                me.add_special_defense(self, effect_cfg("CHILLY", "specialDefense"), me, 0.0, false, false);
             }
             E::FROSTY => {
                 self[me].effects.add(E::FROSTY);
-                me.add_special_defense(self, 12.0, me, 0.0, false, false);
+                me.add_special_defense(self, effect_cfg("FROSTY", "specialDefense"), me, 0.0, false, false);
             }
             E::FREEZING => {
                 self[me].effects.add(E::FREEZING);
-                me.add_special_defense(self, 25.0, me, 0.0, false, false);
+                me.add_special_defense(self, effect_cfg("FREEZING", "specialDefense"), me, 0.0, false, false);
             }
             E::SHEER_COLD => {
                 self[me].effects.add(E::SHEER_COLD);
-                me.add_special_defense(self, 50.0, me, 0.0, false, false);
+                me.add_special_defense(self, effect_cfg("SHEER_COLD", "specialDefense"), me, 0.0, false, false);
             }
             E::POISONOUS | E::VENOMOUS | E::TOXIC => {
                 if has(self, Synergy::POISON) {
@@ -1052,8 +1120,14 @@ impl Simulation {
                     let base_atk = self[me].base_atk;
                     let max_hp = self[me].max_hp;
                     let (attack_boost, ap_boost, shield_boost) = match effect {
-                        E::LINK_CABLE => ((5.0 / 100.0) * base_atk, 5.0, (5.0 / 100.0) * max_hp),
-                        E::GOOGLE_SPECS => ((10.0 / 100.0) * base_atk, 10.0, (10.0 / 100.0) * max_hp),
+                        E::LINK_CABLE => {
+                            let b = effect_cfg("LINK_CABLE", "itemBonusPercent");
+                            ((b / 100.0) * base_atk, b, (b / 100.0) * max_hp)
+                        }
+                        E::GOOGLE_SPECS => {
+                            let b = effect_cfg("GOOGLE_SPECS", "itemBonusPercent");
+                            ((b / 100.0) * base_atk, b, (b / 100.0) * max_hp)
+                        }
                         _ => (0.0, 0.0, 0.0),
                     };
                     me.add_attack(self, attack_boost * nb_items, me, 0.0, false, false);
@@ -1090,18 +1164,22 @@ impl Simulation {
                 if me.in_spotlight(self) {
                     self[me].status.light = true;
                     self[me].effects.add(effect);
-                    let v = js::ceil(self[me].atk * 0.2);
+                    let base_attack_bonus_percent = effect_cfg("SHINING_RAY", "baseAttackBonusPercent");
+                    let ability_power = effect_cfg("SHINING_RAY", "abilityPower");
+                    let v = js::ceil(self[me].base_atk * (base_attack_bonus_percent / 100.0));
                     me.add_attack(self, v, me, 0.0, false, false);
-                    me.add_ability_power(self, 20.0, me, 0.0, false, false);
+                    me.add_ability_power(self, ability_power, me, 0.0, false, false);
                     if effect == E::ETERNAL_LIGHT || effect == E::MAX_ILLUMINATION {
-                        status::trigger_rune_protect(self, me, 8000.0, Some(me));
-                        let bd = 0.5 * self[me].base_def;
+                        let safeguard_duration_seconds = effect_cfg("ETERNAL_LIGHT", "safeguardDurationSeconds");
+                        let defense_bonus_percent = effect_cfg("ETERNAL_LIGHT", "defenseBonusPercent");
+                        status::trigger_safeguard(self, me, safeguard_duration_seconds * 1000.0, Some(me));
+                        let bd = (defense_bonus_percent / 100.0) * self[me].base_def;
                         me.add_defense(self, bd, me, 0.0, false, false);
-                        let bs = 0.5 * self[me].base_spe_def;
+                        let bs = (defense_bonus_percent / 100.0) * self[me].base_spe_def;
                         me.add_special_defense(self, bs, me, 0.0, false, false);
                     }
                     if effect == E::MAX_ILLUMINATION {
-                        me.add_shield(self, 100.0, me, 0.0, false);
+                        me.add_shield(self, effect_cfg("MAX_ILLUMINATION", "shield"), me, 0.0, false);
                         status::add_resurrection(self, me);
                     }
                 }
@@ -1109,21 +1187,23 @@ impl Simulation {
             E::QUICK_FEET => {
                 if has(self, Synergy::WILD) {
                     self[me].effects.add(E::QUICK_FEET);
-                    me.add_speed(self, 20.0, me, 0.0, false, false);
+                    me.add_speed(self, effect_cfg("QUICK_FEET", "speed"), me, 0.0, false, false);
                 }
             }
             E::RUN_AWAY => {
                 if has(self, Synergy::WILD) {
                     self[me].effects.add(E::RUN_AWAY);
-                    me.add_speed(self, 40.0, me, 0.0, false, false);
+                    me.add_speed(self, effect_cfg("RUN_AWAY", "speed"), me, 0.0, false, false);
                 }
             }
             E::HUSTLE => {
                 if has(self, Synergy::WILD) {
                     self[me].effects.add(E::HUSTLE);
-                    let v = js::ceil(0.4 * self[me].base_atk);
+                    let base_attack_bonus_percent = effect_cfg("HUSTLE", "baseAttackBonusPercent");
+                    let speed = effect_cfg("HUSTLE", "speed");
+                    let v = js::ceil((base_attack_bonus_percent / 100.0) * self[me].base_atk);
                     me.add_attack(self, v, me, 0.0, false, false);
-                    me.add_speed(self, 40.0, me, 0.0, false, false);
+                    me.add_speed(self, speed, me, 0.0, false, false);
                 }
             }
             E::BERSERK => {
@@ -1131,9 +1211,11 @@ impl Simulation {
                     self[me].effects.add(E::BERSERK);
                     let e = effects::synergies::wild_berserk_effect(self);
                     self[me].effects_set.add(e);
-                    let v = js::ceil(0.4 * self[me].base_atk);
+                    let base_attack_bonus_percent = effect_cfg("HUSTLE", "baseAttackBonusPercent");
+                    let speed = effect_cfg("HUSTLE", "speed");
+                    let v = js::ceil((base_attack_bonus_percent / 100.0) * self[me].base_atk);
                     me.add_attack(self, v, me, 0.0, false, false);
-                    me.add_speed(self, 40.0, me, 0.0, false, false);
+                    me.add_speed(self, speed, me, 0.0, false, false);
                 }
             }
             E::FLUID | E::SHAPELESS | E::ETHEREAL => {
@@ -1148,7 +1230,7 @@ impl Simulation {
             E::CURSE_OF_VULNERABILITY | E::CURSE_OF_WEAKNESS | E::CURSE_OF_TORMENT | E::CURSE_OF_FATE => {
                 if has(self, Synergy::GHOST) {
                     self[me].effects.add(effect);
-                    me.add_dodge_chance(self, 0.15, me, 0.0, false);
+                    me.add_dodge_chance(self, synergy_cfg_value("GHOST", &["effectChance", "value"]) / 100.0, me, 0.0, false);
                 }
             }
             E::VICTINI_PASSIVE => {
@@ -1165,22 +1247,26 @@ impl Simulation {
             }
             E::WINDY => {
                 let nb_float_stones = if player.is_some() { me.player_item_count(self, Item::FLOAT_STONE) } else { 0.0 };
-                let v = (if has(self, Synergy::FLYING) { 20.0 } else { 10.0 }) + nb_float_stones * 10.0;
+                let speed_buff = if has(self, Synergy::FLYING) { weather_cfg("WINDY", "flyingSpeedBonus") } else { weather_cfg("WINDY", "speedBonus") };
+                let v = speed_buff + nb_float_stones * 10.0;
                 me.add_speed(self, v, crate::core::pokemon_entity::Caster::Environment, 0.0, false, false);
             }
             E::SNOW => {
                 if !has(self, Synergy::ICE) {
-                    me.add_speed(self, -10.0, crate::core::pokemon_entity::Caster::Environment, 0.0, false, false);
+                    let speed_debuff = weather_cfg("SNOW", "speedReduction");
+                    me.add_speed(self, -1.0 * speed_debuff, crate::core::pokemon_entity::Caster::Environment, 0.0, false, false);
                 }
             }
             E::SMOG => {
                 let opponent_player = if self[me].team == Team::BLUE_TEAM { self.red_player } else { self.blue_player };
                 let nb = opponent_player.map(|p| self.players[p].items.iter().filter(|i| **i == Item::SMELLY_CLAY).count() as f64).unwrap_or(0.0);
-                me.add_dodge_chance(self, 0.15 - 0.05 * nb, crate::core::pokemon_entity::Caster::Environment, 0.0, false);
+                let dodge = weather_cfg("SMOG", "accuracyReductionPercent") / 100.0 - 0.05 * nb;
+                me.add_dodge_chance(self, dodge, crate::core::pokemon_entity::Caster::Environment, 0.0, false);
             }
             E::NIGHT => {
                 let nb = if player.is_some() { me.player_item_count(self, Item::BLACK_AUGURITE) } else { 0.0 };
-                me.add_crit_chance(self, 10.0 + 5.0 * nb, crate::core::pokemon_entity::Caster::Environment, 0.0, false);
+                let crit_chance = weather_cfg("NIGHT", "critChanceBonusPercent") + 5.0 * nb;
+                me.add_crit_chance(self, crit_chance, crate::core::pokemon_entity::Caster::Environment, 0.0, false);
             }
             E::DROUGHT => {
                 let nb = if player.is_some() { me.player_item_count(self, Item::HEAT_ROCK) } else { 0.0 };
@@ -1188,7 +1274,8 @@ impl Simulation {
             }
             E::MURKY => {
                 let nb = me.player_item_count(self, Item::ODD_KEYSTONE);
-                let luck_debuff = 10.0 * nb - if has(self, Synergy::GHOST) { 0.0 } else { 30.0 };
+                let reduction = if has(self, Synergy::GHOST) { 0.0 } else { weather_cfg("MURKY", "luckReduction") };
+                let luck_debuff = 10.0 * nb - reduction;
                 me.add_luck(self, luck_debuff, crate::core::pokemon_entity::Caster::Environment, 0.0, false, false);
             }
             E::MISTY => {
@@ -1198,6 +1285,13 @@ impl Simulation {
                 }
             }
             _ => {}
+        }
+
+        if matches!(effect, E::PURSUIT | E::BRUTAL_SWING | E::POWER_TRIP | E::MERCILESS) && self[me].effects.has(effect) {
+            let flinch = effects::synergies::monster_flinch_on_attack_effect(self, effect);
+            self[me].effects_set.add(flinch);
+            let kill = effects::synergies::monster_kill_effect(self, effect);
+            self[me].effects_set.add(kill);
         }
     }
 
@@ -1239,9 +1333,12 @@ impl Simulation {
         }
 
         if self.weather == Weather::STORM {
+            let interval_min_ms = weather_cfg("STORM", "intervalMinMs");
+            let interval_max_ms = weather_cfg("STORM", "intervalMaxMs");
+            let lightning_damage = weather_cfg("STORM", "lightningDamage");
             self.storm_lightning_timer -= dt;
             if self.storm_lightning_timer <= 0.0 && !self.finished {
-                self.storm_lightning_timer = self.random_between(2000.0, 6000.0);
+                self.storm_lightning_timer = self.random_between(interval_min_ms, interval_max_ms);
                 // trigger lightning
                 let x = self.random_between(0.0, (self.board.columns - 1) as f64) as i32;
                 let y = self.random_between(0.0, (self.board.rows - 1) as f64) as i32;
@@ -1250,12 +1347,14 @@ impl Simulation {
                     if nb_electric_quartz > 0.0 {
                         p.add_shield(self, 50.0 * nb_electric_quartz, p, 0.0, false);
                     }
-                    if self[p].types.has(Synergy::ELECTRIC) {
+                    if p.has_synergy(self, Synergy::ELECTRIC) {
+                        let speed_bonus = effect_cfg("SUPERCHARGE", "speedBonus");
+                        let shield = effect_cfg("SUPERCHARGE", "shield");
                         status::add_electric_field(self, p);
-                        p.add_speed(self, 20.0, p, 0.0, false, false);
-                        p.add_shield(self, 30.0, p, 0.0, false);
+                        p.add_speed(self, speed_bonus, p, 0.0, false, false);
+                        p.add_shield(self, shield, p, 0.0, false);
                     } else {
-                        p.handle_damage(self, 100.0, AttackType::SPECIAL, None, false, false);
+                        crate::core::pokemon_state::handle_damage_effect(self, p, lightning_damage, AttackType::SPECIAL, None, Some(EffectEnum::LIGHTNING_STRIKE), false, false);
                     }
                 }
             }
@@ -1268,8 +1367,15 @@ impl Simulation {
                 self.handle_tidal_wave_for_team(Team::BLUE_TEAM);
                 self.handle_tidal_wave_for_team(Team::RED_TEAM);
                 if self.red_effects.has(EffectEnum::SURGE_SURFER) || self.blue_effects.has(EffectEnum::SURGE_SURFER) || self.tidal_wave_counter < 2.0 {
-                    self.tidal_wave_timer = 7000.0;
+                    self.tidal_wave_timer = synergy_cfg("AQUATIC", "waveIntervalSeconds") * 1000.0;
                 }
+            }
+        }
+
+        if self.board_burn_timer > 0.0 {
+            self.board_burn_timer -= dt;
+            if self.board_burn_timer <= 0.0 {
+                self.burn_entire_board();
             }
         }
     }
@@ -1352,15 +1458,17 @@ impl Simulation {
 
             if self.winner_id == player_id {
                 if !is_pve && !is_ghost_player {
-                    let has_leaders_crest = opponent_player.map(|p| self.players[p].items.contains(&Item::LEADERS_CREST)).unwrap_or(false);
-                    let money_gain = if has_leaders_crest { 5.0 } else { 1.0 };
+                    let can_claim_leaders_crest = !is_ghost_opponent && opponent_player.map(|p| self.players[p].items.contains(&Item::LEADERS_CREST)).unwrap_or(false);
+                    let money_gain = if can_claim_leaders_crest { 5.0 } else { 1.0 };
                     crate::models::player::add_money(self, player, money_gain, true, None);
-                    if has_leaders_crest {
+                    if can_claim_leaders_crest {
                         if let Some(op) = opponent_player {
                             if let Some(i) = self.players[op].items.iter().position(|x| *x == Item::LEADERS_CREST) {
                                 self.players[op].items.remove(i);
                             }
-                            self.players[player].items.push(Item::LEADERS_CREST);
+                            if !self.players[player].items.contains(&Item::LEADERS_CREST) {
+                                self.players[player].items.push(Item::LEADERS_CREST);
+                            }
                         }
                     }
                 }
@@ -1418,7 +1526,7 @@ impl Simulation {
         let mut opponents = self.team_values(opponent_team_number);
         self.shuffle_array(&mut opponents);
         let cursable: Vec<Eid> = opponents.into_iter().filter(|p| self[*p].hp > 0.0).collect();
-        let curser = self.team_values(team).into_iter().find(|e| self[*e].types.has(Synergy::GHOST));
+        let curser = self.team_values(team).into_iter().find(|e| e.has_synergy(self, Synergy::GHOST));
         let Some(curser) = curser else { return };
 
         match effect {
@@ -1426,8 +1534,9 @@ impl Simulation {
                 let highest = cursable.iter().map(|p| self[*p].def + self[*p].spe_def).fold(f64::NEG_INFINITY, js::max);
                 let list: Vec<Eid> = cursable.iter().copied().filter(|p| self[*p].def + self[*p].spe_def == highest).collect();
                 if let Some(e) = self.pick_random_in(&list) {
-                    e.add_defense(self, -5.0, curser, 0.0, false, false);
-                    e.add_special_defense(self, -5.0, curser, 0.0, false, false);
+                    let defense_reduction = effect_cfg("CURSE_OF_VULNERABILITY", "defenseReduction");
+                    e.add_defense(self, -defense_reduction, curser, 0.0, false, false);
+                    e.add_special_defense(self, -defense_reduction, curser, 0.0, false, false);
                     self[e].status.curse_vulnerability = true;
                     status::trigger_flinch(self, e, 30000.0, Some(e));
                 }
@@ -1436,7 +1545,8 @@ impl Simulation {
                 let highest = cursable.iter().map(|p| self[*p].atk).fold(f64::NEG_INFINITY, js::max);
                 let list: Vec<Eid> = cursable.iter().copied().filter(|p| self[*p].atk == highest).collect();
                 if let Some(e) = self.pick_random_in(&list) {
-                    let v = js::round(-0.2 * self[e].atk);
+                    let attack_reduction_percent = effect_cfg("CURSE_OF_WEAKNESS", "attackReductionPercent");
+                    let v = js::round(-(attack_reduction_percent / 100.0) * self[e].atk);
                     e.add_attack(self, v, curser, 0.0, false, false);
                     self[e].status.curse_weakness = true;
                     status::trigger_paralysis(self, e, 30000.0, None, false);
@@ -1446,7 +1556,8 @@ impl Simulation {
                 let highest = cursable.iter().map(|p| self[*p].ap).fold(f64::NEG_INFINITY, js::max);
                 let list: Vec<Eid> = cursable.iter().copied().filter(|p| self[*p].ap == highest).collect();
                 if let Some(e) = self.pick_random_in(&list) {
-                    e.add_ability_power(self, -30.0, curser, 0.0, false, false);
+                    let ability_power_reduction = effect_cfg("CURSE_OF_TORMENT", "abilityPowerReduction");
+                    e.add_ability_power(self, -ability_power_reduction, curser, 0.0, false, false);
                     self[e].status.curse_torment = true;
                     status::trigger_fatigue(self, e, 30000.0, None, false);
                 }
@@ -1454,7 +1565,8 @@ impl Simulation {
             EffectEnum::CURSE_OF_FATE => {
                 if let Some(e) = crate::core::unit_score::get_strongest_unit(self, &cursable) {
                     self[e].status.curse_fate = true;
-                    status::trigger_curse(self, e, 8000.0);
+                    let delay = effect_cfg("CURSE_OF_FATE", "koDelaySeconds") * 1000.0;
+                    status::trigger_curse(self, e, delay);
                 }
             }
             _ => {}
@@ -1496,22 +1608,29 @@ impl Simulation {
 
     // port of simulation.ts:triggerTidalWave
     pub fn trigger_tidal_wave(&mut self, team: Team, tidal_wave_level: f64, heal_all: bool) {
+        let healing_percent_per_level = effect_cfg("TIDAL_WAVE", "healingPercentPerLevel");
+        let damage_percent_per_level = effect_cfg("TIDAL_WAVE", "damagePercentPerLevel");
         let is_red = team == Team::RED_TEAM;
         let rows: Vec<i32> = if is_red { (0..self.board.rows).collect() } else { (0..self.board.rows).rev().collect() };
+        let mut targets_hit: Vec<Eid> = vec![]; // a unit can move to a cell not visited yet
         for y in rows {
             for x in 0..self.board.columns {
                 let hit = self.board.get_entity_on_cell(x, y);
                 board::clear_board_effect(self, x, y, None);
                 let Some(p) = hit else { continue };
+                if targets_hit.contains(&p) {
+                    continue;
+                }
+                targets_hit.push(p);
                 if self[p].team == team {
                     status::clear_negative_status(self, p, None);
-                    if self[p].types.has(Synergy::AQUATIC) || heal_all {
-                        let v = tidal_wave_level * 0.1 * self[p].max_hp;
-                        p.handle_heal(self, v, p, 0.0, false);
+                    if p.has_synergy(self, Synergy::AQUATIC) || heal_all {
+                        let v = tidal_wave_level * (healing_percent_per_level / 100.0) * self[p].max_hp;
+                        p.handle_heal(self, v, effects::HealOrigin::Environment(EffectEnum::TIDAL_WAVE), 0.0, false);
                     }
                 } else {
-                    let v = tidal_wave_level * 0.05 * self[p].max_hp;
-                    p.handle_damage(self, v, AttackType::TRUE, None, false, false);
+                    let v = tidal_wave_level * (damage_percent_per_level / 100.0) * self[p].max_hp;
+                    crate::core::pokemon_state::handle_damage_effect(self, p, v, AttackType::TRUE, None, Some(EffectEnum::TIDAL_WAVE), false, false);
                     let mut new_y = y;
                     if is_red {
                         while new_y > 0 && self.board.get_entity_on_cell(x, new_y - 1).is_none() {
@@ -1524,7 +1643,7 @@ impl Simulation {
                     }
                     if new_y != y {
                         p.move_to(self, x, new_y, true); // push enemies away
-                        self[p].cooldown = 500.0;
+                        self[p].cooldown = effect_cfg("TIDAL_WAVE", "knockbackDelayMs");
                     }
                 }
                 if self[p].items.has(Item::SURFBOARD) {
@@ -1534,6 +1653,23 @@ impl Simulation {
                     let v = self[p].max_pp;
                     p.add_pp(self, v, p, 0.0, false);
                 }
+            }
+        }
+    }
+
+    // port of simulation.ts:burnEntireBoard
+    pub fn burn_entire_board(&mut self) {
+        let speed_buff = effect_cfg("DESOLATE_LAND", "speedBuff");
+        for team in [Team::BLUE_TEAM, Team::RED_TEAM] {
+            let mut i = 0;
+            while i < self.team_map(team).slot_count() {
+                if let Some((pokemon, _)) = self.team_map(team).slot(i) {
+                    status::trigger_burn(self, pokemon, 45000.0, None);
+                    if self[pokemon].effects.has(EffectEnum::DESOLATE_LAND) {
+                        pokemon.add_speed(self, speed_buff, crate::core::pokemon_entity::Caster::Environment, 0.0, false, false);
+                    }
+                }
+                i += 1;
             }
         }
     }

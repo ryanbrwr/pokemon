@@ -35,9 +35,10 @@ impl AbilityStrategy for AxeKickStrategy {
         }
         if let (Some(enemy), Some((fx, fy))) = (highest_pp_enemy, free_spot) {
             pokemon.move_to(sim, fx, fy, false);
-            let damage = by_stars(&[25.0, 50.0, 100.0], sim[pokemon].stars, 100.0);
+            let damage = by_stars(&[25.0, 50.0, 100.0, 200.0], sim[pokemon].stars, 200.0);
             enemy.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-            enemy.add_pp(sim, -15.0, pokemon, 1.0, crit);
+            let pp_burn = by_stars(&[15.0, 15.0, 30.0, 60.0], sim[pokemon].stars, 60.0);
+            enemy.add_pp(sim, -pp_burn, pokemon, 1.0, crit);
             if sim.chance(0.3, Some(pokemon)) {
                 status::trigger_confusion(sim, enemy, 3000.0, Some(pokemon), false);
             }

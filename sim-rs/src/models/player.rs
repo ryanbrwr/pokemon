@@ -72,6 +72,8 @@ pub struct PlayerState {
     pub is_bot: Option<bool>,
     pub shop_free_rolls: Option<f64>,
     pub team: Option<f64>,
+    /// v7 `player.atlasManager.unlockedNodes`
+    pub atlas_unlocked_nodes: Option<Vec<String>>,
 }
 
 /// `types.ts:Side` (+ the oracle's optional playerState)
@@ -153,6 +155,71 @@ pub struct Player {
     pub pending_wand_choice_ids: Vec<String>,
     /// ids of wand choices cancelled by updateFairyWands, in cancellation order
     pub cancelled_wand_choice_ids: Vec<String>,
+    /// `player.atlasManager` (atlas-manager.ts)
+    pub atlas: AtlasManager,
+    /// `player.experienceManager.maxLevel`
+    pub max_level: f64,
+    /// `player.extraScarves`
+    pub extra_scarves: f64,
+    /// `player.lifeByStage` (sparse JS array: `None` = hole)
+    pub life_by_stage: Vec<Option<f64>>,
+    /// `player.pendingPokemonsToGive`
+    pub pending_pokemons_to_give: Vec<Pid>,
+    /// `player.gameStats.totalInterestsEarned`
+    pub total_interests_earned: f64,
+    /// the `pokemon` of every `player.pokemonsTrainingInDojo` entry, in order (kept in sync by the game)
+    pub dojo_pokemons: Vec<Pid>,
+    /// updateChefsHats steps that need the room's `pokemon.cook` (drained by the game layer)
+    pub chef_events: Vec<ChefEvent>,
+}
+
+/// Parts of player.ts:updateChefsHats that read `pokemon.cook`, which lives in the game layer.
+#[derive(Clone, Debug)]
+pub enum ChefEvent {
+    /// `unequipItem(chef, Item.CHEF_HAT, this)` + the dish removal loop that follows it
+    HatUnequipped(Pid),
+    /// "hats have been updated, now update dishes made by chefs if needed"
+    DishesTier { previous: usize, new: usize, holders: Vec<Pid> },
+}
+
+/// port of models/colyseus-models/atlas-manager.ts (schema fields + grovyleRewardStage)
+#[derive(Clone, Debug)]
+pub struct AtlasManager {
+    pub emera: f64,
+    /// `unlockedNodes` SetSchema<AtlasNodeId>, insertion order
+    pub unlocked_nodes: Vec<String>,
+    /// `legendaries` ArraySchema<PkmProposition | "">
+    pub legendaries: Vec<String>,
+    pub symbols: Vec<Synergy>,
+    pub grovyle_reward_stage: Option<f64>,
+}
+
+impl Default for AtlasManager {
+    fn default() -> Self {
+        AtlasManager {
+            emera: 0.0,
+            unlocked_nodes: vec!["root".to_string()],
+            legendaries: vec![String::new(); NB_LEGENDARY_PROPOSITIONS],
+            symbols: vec![],
+            grovyle_reward_stage: None,
+        }
+    }
+}
+
+/// config/game/pokemons.ts:NB_LEGENDARY_PROPOSITIONS
+pub const NB_LEGENDARY_PROPOSITIONS: usize = 6;
+
+impl AtlasManager {
+    /// `unlockedNodes.has(node)`
+    pub fn has(&self, node: &str) -> bool {
+        self.unlocked_nodes.iter().any(|n| n == node)
+    }
+    /// `unlockedNodes.add(node)`
+    pub fn add(&mut self, node: &str) {
+        if !self.has(node) {
+            self.unlocked_nodes.push(node.to_string());
+        }
+    }
 }
 
 /// models/colyseus-models/history-item.ts
@@ -180,7 +247,9 @@ impl Player {
             *slot = pick_random_in(rng, &SYNERGY_GEMS_BURIED);
         }
         for slot in buried.iter_mut().take(7).skip(3) {
-            *slot = pick_random_in(rng, &[Item::TRASH, Item::LEFTOVERS, Item::COIN, Item::NUGGET, Item::FOSSIL_STONE]);
+            let mut trash = pick_random_in(rng, &BURIED_TRASH);
+            if trash == Some(Item::FOSSIL_STONE) { trash = pick_random_in(rng, &FOSSIL_STONES); }
+            *slot = trash;
         }
         buried[7] = if chance(rng, 0.5, None, 1.0) { pick_random_in(rng, &TOOLS_BURIED) } else { pick_random_in(rng, &[Item::TREASURE_BOX, Item::BIG_NUGGET]) };
         shuffle_array(rng, &mut buried);
@@ -269,6 +338,14 @@ impl Player {
             double_up_partner_id: String::new(),
             pending_wand_choice_ids: vec![],
             cancelled_wand_choice_ids: vec![],
+            atlas: AtlasManager::default(),
+            max_level: 9.0,
+            extra_scarves: 0.0,
+            life_by_stage: vec![],
+            pending_pokemons_to_give: vec![],
+            total_interests_earned: 0.0,
+            dojo_pokemons: vec![],
+            chef_events: vec![],
         }
     }
 
@@ -314,6 +391,11 @@ impl Player {
     }
 
     // port of synergies.ts:hasSynergyActive
+    /// `player.atlasManager.unlockedNodes.has(node)`
+    pub fn atlas_has_node(&self, node: &str) -> bool {
+        self.atlas.has(node)
+    }
+
     pub fn has_synergy_active(&self, t: Synergy) -> bool {
         self.synergies.get(t).unwrap_or(0.0) >= synergy_thresholds(t)[0]
     }
@@ -529,6 +611,9 @@ fn apply_player_state(sim: &mut Simulation, idx: usize, s: &PlayerState) {
     if let Some(v) = s.team {
         p.team = v;
     }
+    if let Some(v) = &s.atlas_unlocked_nodes {
+        p.atlas.unlocked_nodes = v.clone();
+    }
     if let Some(v) = &s.ground_holes {
         p.ground_holes = v.clone();
     }
@@ -623,7 +708,8 @@ pub fn update_synergies(sim: &mut Simulation, player: usize) {
         update_tms(sim, player, &previous);
     }
     if changed(Synergy::GOURMET) {
-        update_chefs_hats(sim, player);
+        let prev_gourmet = synergy_tier(previous.get(&Synergy::GOURMET).copied().unwrap_or(0.0), Synergy::GOURMET);
+        update_chefs_hats(sim, player, prev_gourmet);
     }
     if changed(Synergy::BUG) {
         update_bug_nest(sim, player);
@@ -686,12 +772,13 @@ fn update_artificial_items(sim: &mut Simulation, player: usize, prev: &[(Synergy
 }
 
 // port of player.ts:getScarvesItemsWithNbScarves
-fn scarves_with_nb(sim: &Simulation, player: usize, mut n: i64) -> Vec<Item> {
+fn scarves_with_nb(sim: &Simulation, player: usize, n: i64) -> Vec<Item> {
+    let mut n = n + sim.players[player].extra_scarves as i64;
     let mut i = 0;
     let mut out = vec![];
     while n > 0 {
         let scarf = sim.players[player].scarves_items.get(i).copied().unwrap_or(Item::SILK_SCARF);
-        n -= if scarf == Item::NULLIFY_BANDANNA { 2 } else { 1 };
+        n -= 1;
         if n >= 0 {
             out.push(scarf);
             i += 1;
@@ -744,13 +831,14 @@ fn update_tms(sim: &mut Simulation, player: usize, previous: &HashMap<Synergy, f
         for tm in tms.iter().skip(n).take(p - n) {
             remove_in_array(&mut sim.players[player].items, *tm);
             let ability = ability_per_tm(*tm);
-            let holder = sim.players[player].board.keys().into_iter().find(|q| Some(sim.pokemons[q.0 as usize].tm) == ability);
+            let mut candidates = sim.players[player].board.keys();
+            candidates.extend(sim.players[player].dojo_pokemons.iter().copied());
+            let holder = candidates.into_iter().find(|q| Some(sim.pokemons[q.0 as usize].tm) == ability);
             if let Some(h) = holder {
-                let base = crate::data::get_pokemon_data(sim.pokemons[h.0 as usize].name);
                 let q = &mut sim.pokemons[h.0 as usize];
                 q.tm = Ability::DEFAULT;
-                q.skill = base.skill;
-                q.max_pp = base.pp;
+                q.skill = q.base_skill;
+                q.max_pp = q.base_max_pp;
             }
         }
     }
@@ -882,18 +970,63 @@ pub fn carry_over_permanent_stats(sim: &mut Simulation, evolved: Pid, before: &[
         let total: f64 = before.iter().map(|p| get(&sim.pokemons[p.0 as usize]) - b).sum();
         apply_stat_board(sim, evolved, stat, total);
     }
-    let tms: Vec<Ability> = before.iter().map(|p| sim.pokemons[p.0 as usize].tm).filter(|t| *t != Ability::DEFAULT).collect();
-    if !tms.is_empty() {
-        let tm = sim.pick_random_in(&tms).unwrap();
+}
+
+// port of evolution-handler.ts:carryOverChangedAbilities (TMs and Z-Moves)
+pub fn carry_over_changed_abilities(sim: &mut Simulation, evolved: Pid, before: &[Pid], player: usize) {
+    let mut existing_tms: Vec<Ability> = before.iter().map(|p| sim.pokemons[p.0 as usize].tm).filter(|t| *t != Ability::DEFAULT).collect();
+    let existing_z_moves: Vec<Ability> = before.iter().map(|p| sim.pokemons[p.0 as usize].skill).filter(|s| Z_MOVES.contains(s)).collect();
+    if !existing_z_moves.is_empty() {
+        let skill = sim.pick_random_in(&existing_z_moves).unwrap_or(Ability::DEFAULT);
+        let max_pp = data().config["items"]["ZMOVE_MAX_PP"].as_f64().unwrap_or(f64::NAN);
+        let e = &mut sim.pokemons[evolved.0 as usize];
+        e.skill = skill;
+        e.max_pp = max_pp;
+        if !existing_tms.is_empty() {
+            sim.pokemons[evolved.0 as usize].tm = Ability::DEFAULT;
+            for tm_ability in existing_tms {
+                if let Some(tm) = tm_per_ability(tm_ability) {
+                    sim.players[player].items.push(tm);
+                }
+            }
+        }
+    } else if !existing_tms.is_empty() {
+        let tm = sim.pick_random_in(&existing_tms).unwrap_or(Ability::DEFAULT);
+        sim.pokemons[evolved.0 as usize].tm = tm;
+        if let Some(at) = existing_tms.iter().position(|t| *t == tm) {
+            existing_tms.remove(at);
+        }
+        for t in &existing_tms {
+            if let Some(item) = tm_per_ability(*t) {
+                sim.players[player].items.push(item);
+            }
+        }
         let skill = if tm == Ability::SKILL_SWAP {
             before.iter().find(|p| sim.pokemons[p.0 as usize].tm == Ability::SKILL_SWAP).map(|p| sim.pokemons[p.0 as usize].skill).unwrap_or(Ability::SKILL_SWAP)
         } else {
             tm
         };
         let e = &mut sim.pokemons[evolved.0 as usize];
-        e.tm = tm;
         e.skill = skill;
         e.max_pp = 100.0;
+    }
+}
+
+// port of evolution-handler.ts:carryOverTeraShards
+pub fn carry_over_tera_shards(sim: &mut Simulation, evolved: Pid, before: &[Pid]) {
+    let mut tera_types = vec![];
+    for p in before {
+        let p = &sim.pokemons[p.0 as usize];
+        let types_given_by_items: Vec<Synergy> = p.items.values().into_iter().filter(|i| SYNERGY_ITEMS.contains(i)).filter_map(synergy_given_by_item).collect();
+        let base_types = crate::data::get_pokemon_data(p.name).types;
+        for t in p.types.values() {
+            if !base_types.contains(&t) && !types_given_by_items.contains(&t) {
+                tera_types.push(t);
+            }
+        }
+    }
+    for t in tera_types {
+        sim.pokemons[evolved.0 as usize].types.add(t);
     }
 }
 
@@ -904,6 +1037,8 @@ pub fn transform_pokemon(sim: &mut Simulation, player: usize, pokemon: Pid, new_
     }
     let new_pokemon = create_pokemon_from_name(sim, new_entry);
     carry_over_permanent_stats(sim, new_pokemon, &[pokemon]);
+    carry_over_changed_abilities(sim, new_pokemon, &[pokemon], player);
+    carry_over_tera_shards(sim, new_pokemon, &[pokemon]);
     let (dishes, x, y) = {
         let p = &sim.pokemons[pokemon.0 as usize];
         (p.dishes.clone(), p.position_x, p.position_y)
@@ -937,11 +1072,11 @@ pub fn on_acquired(sim: &mut Simulation, _player: usize, pid: Pid) {
         Pkm::COSMOEM => {
             p.stacks = -1.0;
             p.hp -= 10.0;
-            p.hp -= 80.0;
+            p.hp -= 100.0;
             p.max_hp = p.hp;
         }
         Pkm::SOLGALEO | Pkm::LUNALA => {
-            p.hp -= 80.0;
+            p.hp -= 100.0;
             p.max_hp = p.hp;
         }
         Pkm::NAGANADEL => p.atk -= 10.0,
@@ -985,10 +1120,10 @@ fn get_evolution(sim: &Simulation, player: usize, pid: Pid) -> Pkm {
 pub fn try_evolve(sim: &mut Simulation, player: usize, pid: Pid, money: Option<f64>) -> Option<Pid> {
     let p = &sim.pokemons[pid.0 as usize];
     let can = match p.evolution_rule.as_str() {
-        "stack" => !p.items.has(Item::EVIOLITE) && sim.players[player].board.has(pid) && p.stacks >= p.stacks_required,
+        "stack" => sim.players[player].board.has(pid) && p.stacks >= p.stacks_required,
         "money" => {
             let required = data().units.get(&p.name).and_then(|u| u.money_required).unwrap_or(f64::NAN);
-            !p.items.has(Item::EVIOLITE) && sim.players[player].board.has(pid) && money.unwrap_or(f64::NAN) >= required
+            sim.players[player].board.has(pid) && money.unwrap_or(f64::NAN) >= required
         }
         // port of count-evolution-handler.ts:canEvolve. Every in-fight tryEvolve target that has
         // the count rule is a final form (the evolution of a stack/money unit), so hasEvolution is
@@ -1000,13 +1135,13 @@ pub fn try_evolve(sim: &mut Simulation, player: usize, pid: Pid, money: Option<f
                 false
             } else {
                 let required = data().units.get(&p.name).and_then(|u| u.number_required).unwrap_or(3.0);
-                let copies = sim.players[player].board.keys().into_iter().filter(|q| sim.pokemons[q.0 as usize].name == p.name && !sim.pokemons[q.0 as usize].items.has(Item::EVIOLITE)).count() as f64;
+                let copies = sim.players[player].board.keys().into_iter().filter(|q| sim.pokemons[q.0 as usize].name == p.name).count() as f64;
                 copies >= required
             }
         }
         // port of hatch-evolution-handler.ts:canEvolve (mutates stacksRequired)
         "hatch" => {
-            if p.items.has(Item::EVIOLITE) || !sim.players[player].board.has(pid) {
+            if !sim.players[player].board.has(pid) {
                 false
             } else {
                 let required = get_hatch_time(sim, player, pid);
@@ -1037,6 +1172,15 @@ pub fn try_evolve(sim: &mut Simulation, player: usize, pid: Pid, money: Option<f
     if sim.pokemons[pid.0 as usize].supercharged {
         sim.pokemons[evolved.0 as usize].supercharged = true;
     }
+    trigger_on_evolution_hooks(sim, player, evolved);
+    // check evolutions again if it can evolve twice in a row
+    try_evolve(sim, player, evolved, money);
+    Some(evolved)
+}
+
+// port of evolution-hooks.ts:triggerOnEvolutionHooks with the two hooks passives.ts registers
+// (OnEvolutionEffect of the evolved passive; COSMOG/COSMOEM stacks)
+pub fn trigger_on_evolution_hooks(sim: &mut Simulation, player: usize, evolved: Pid) {
     let passive = sim.pokemons[evolved.0 as usize].passive;
     if let Some(entries) = data().passive_effects.get(&passive) {
         if entries.iter().any(|e| HookKind::from_base_class(&e.base) == Some(HookKind::OnEvolution)) {
@@ -1056,9 +1200,6 @@ pub fn try_evolve(sim: &mut Simulation, player: usize, pid: Pid, money: Option<f
         }
         i += 1;
     }
-    // check evolutions again if it can evolve twice in a row
-    try_evolve(sim, player, evolved, money);
-    Some(evolved)
 }
 
 // port of player.ts:onLightChange (only OnSpotlightChange passive effects matter)
@@ -1069,11 +1210,10 @@ pub(crate) fn on_light_change(sim: &mut Simulation, player: usize, has_light_act
         if let Some((pid, _)) = sim.players[player].board.slot(i) {
             let (lx, ly) = (sim.players[player].light_x, sim.players[player].light_y);
             let p = &sim.pokemons[pid.0 as usize];
-            let in_spotlight = has_light_active && ((p.position_x == lx && p.position_y == ly) || p.items.has(Item::SHINY_STONE));
+            let in_spotlight = has_light_active && p.position_x == lx && p.position_y == ly;
             match p.passive {
                 // PassiveEffects[PRISM] / [BLOSSOM] OnSpotlightChangeEffect
                 Passive::PRISM | Passive::BLOSSOM => {
-                    let in_spotlight = in_spotlight || p.items.has(Item::SHINY_STONE);
                     let (base, lit) = if p.passive == Passive::PRISM { (Pkm::NECROZMA, Pkm::ULTRA_NECROZMA) } else { (Pkm::CHERRIM, Pkm::CHERRIM_SUNLIGHT) };
                     if p.name == base && in_spotlight {
                         transform_pokemon(sim, player, pid, lit);
@@ -1110,7 +1250,7 @@ fn synergy_tier(v: f64, t: Synergy) -> usize {
 }
 
 // port of player.ts:updateChefsHats (only the hat removal from a held unit touches the board)
-fn update_chefs_hats(sim: &mut Simulation, player: usize) {
+fn update_chefs_hats(sim: &mut Simulation, player: usize, previous_tier: usize) {
     let level = synergy_tier(sim.players[player].synergy(Synergy::GOURMET), Synergy::GOURMET);
     let new_nb = [0, 1, 1, 2].get(level).copied().unwrap_or(0) as i32;
     let holders: Vec<Pid> = sim.players[player].board.keys().into_iter().filter(|p| sim.pokemons[p.0 as usize].items.has(Item::CHEF_HAT)).collect();
@@ -1130,11 +1270,17 @@ fn update_chefs_hats(sim: &mut Simulation, player: usize) {
             items_hats -= 1;
             current -= 1;
         } else {
-            if let Some(h) = holders.pop() {
+            if let Some(&h) = holders.last() {
                 remove_item_board(sim, player, h, Item::CHEF_HAT);
+                sim.players[player].chef_events.push(ChefEvent::HatUnequipped(h));
             }
+            holders.pop();
             current -= 1;
         }
+    }
+    let nb_dishes = |tier: usize| [0, 1, 2, 2].get(tier).copied().unwrap_or(0);
+    if nb_dishes(previous_tier) != nb_dishes(level) && !holders.is_empty() {
+        sim.players[player].chef_events.push(ChefEvent::DishesTier { previous: previous_tier, new: level, holders });
     }
 }
 
@@ -1163,7 +1309,7 @@ fn update_bug_nest(sim: &mut Simulation, player: usize) {
     let nest = sim.players[player].board.keys().into_iter().find(|p| sim.pokemons[p.0 as usize].name == Pkm::BUG_NEST);
     match (has_nest, nest) {
         (true, None) => {
-            if let Some((x, y)) = get_first_available_position_on_board(sim, player, 1.0) {
+            if let Some((x, y)) = get_first_available_position_on_board(sim, player, 3.0) {
                 let pid = create_pokemon_from_name(sim, Pkm::BUG_NEST);
                 sim.pokemons[pid.0 as usize].position_x = x;
                 sim.pokemons[pid.0 as usize].position_y = y;
@@ -1242,7 +1388,8 @@ pub fn get_hatch_time(sim: &Simulation, player: usize, pid: Pid) -> f64 {
     let et = |k: &str| data().config["pokemons"]["EvolutionTime"][k].as_f64().unwrap_or(f64::NAN);
     if sim.pokemons[pid.0 as usize].name == Pkm::EGG {
         let fx = &sim.players[player].effects;
-        return if fx.has(EffectEnum::BREEDER) || fx.has(EffectEnum::GOLDEN_EGGS) { et("EGG_HATCH") - 1.0 } else { et("EGG_HATCH") };
+        let earlier = data().config["effects"]["EffectConfigs"]["BREEDER"]["hatchStagesEarlier"].as_f64().unwrap_or(f64::NAN);
+        return if fx.has(EffectEnum::BREEDER) || fx.has(EffectEnum::GOLDEN_EGGS) { et("EGG_HATCH") - earlier } else { et("EGG_HATCH") };
     }
     et("EVOLVE_HATCH")
 }
@@ -1265,7 +1412,10 @@ pub fn create_random_egg(sim: &mut Simulation, player: usize, shiny: bool) -> Pi
 // port of eggs.ts:giveRandomEgg
 pub fn give_random_egg(sim: &mut Simulation, player: usize, shiny: bool) -> Option<Pid> {
     let egg = create_random_egg(sim, player, shiny);
-    let x = (0..8).find(|x| get_pokemon_at(sim, player, *x, 0).is_none())?;
+    let Some(x) = (0..8).find(|x| get_pokemon_at(sim, player, *x, 0).is_none()) else {
+        sim.players[player].pending_pokemons_to_give.push(egg);
+        return Some(egg);
+    };
     sim.pokemons[egg.0 as usize].position_x = x;
     sim.pokemons[egg.0 as usize].position_y = 0;
     sim.players[player].board.set(egg, ());
@@ -1278,16 +1428,21 @@ pub fn give_random_egg(sim: &mut Simulation, player: usize, shiny: bool) -> Opti
 // port of player.ts:addExperience + experience-manager.ts:addExperience; returns the xp actually gained
 pub fn add_experience(sim: &mut Simulation, player: usize, value: f64) -> f64 {
     let exp_table = |level: f64| data().config["experience"]["ExpTable"][crate::js::json_number(level)].as_f64().unwrap_or(f64::NAN);
-    let max_level = data().config["experience"]["MAX_LEVEL"].as_f64().unwrap_or(9.0);
+    let max_level = sim.players[player].max_level;
     let mut exp_to_add = value;
+    let can_level_up = sim.players[player].level < max_level;
     // canLevelUpWithXP
-    while sim.players[player].experience + exp_to_add >= exp_table(sim.players[player].level) && sim.players[player].level < max_level {
+    while can_level_up && sim.players[player].experience + exp_to_add >= exp_table(sim.players[player].level) && sim.players[player].level < max_level {
         exp_to_add -= exp_table(sim.players[player].level);
         sim.players[player].level += 1.0;
     }
-    if sim.players[player].level < max_level {
+    if !can_level_up {
+        exp_to_add = value;
+    } else if sim.players[player].level < max_level {
         sim.players[player].experience += exp_to_add;
         exp_to_add = 0.0;
+    } else {
+        sim.players[player].experience = 0.0;
     }
     if sim.players[player].level >= 9.0 && sim.players[player].items.contains(&Item::MISSION_ORDER_BLUE) {
         complete_mission_order(sim, player, Item::MISSION_ORDER_BLUE);

@@ -2,12 +2,13 @@
 // Pokémon, ability, passive and holdable item at least once, plus real ranked boards.
 //
 // Usage: tsx --tsconfig tsconfig.full.json sim-rs/parity/gen-cases.ts <out.jsonl> [--per-unit=1] [--real=400] [--items=2]
+//        [--real7=600] [--v7-boards=full-match/benchmark/v7-scraped-boards.json]
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import PokemonFactory from "../../.upstream/app/models/pokemon-factory"
 import { Pkm } from "../../.upstream/app/types/enum/Pokemon"
 import { Ability } from "../../.upstream/app/types/enum/Ability"
-import { CraftableItems, ItemComponents, Item, Berries, SynergyStones, Tools, ShinyItems, WeatherRocks, TMs } from "../../.upstream/app/types/enum/Item"
+import { CraftableItems, ItemComponents, Item, Berries, SynergyStones, Tools, AtlasItems, WeatherRocks, TMs, ZCrystals, TeraShards, FossilStones } from "../../.upstream/app/types/enum/Item"
 import { seededRandom } from "../../engine"
 import type { Side, Unit } from "../../types"
 import type { FightCase } from "./oracle"
@@ -29,7 +30,7 @@ for (const name of Object.values(Pkm)) {
 }
 const fighters = [...profiles.values()].filter(p => p.name !== Pkm.DEFAULT && p.skill !== Ability.DEFAULT || p.passive)
 
-const holdable = [...new Set<Item>([...ItemComponents, ...CraftableItems, ...Berries, ...SynergyStones, ...Tools, ...ShinyItems, ...WeatherRocks])]
+const holdable = [...new Set<Item>([...ItemComponents, ...CraftableItems, ...Berries, ...SynergyStones, ...Tools, ...AtlasItems, ...WeatherRocks, ...ZCrystals, ...TeraShards, ...FossilStones])]
   .filter(i => !(TMs as readonly Item[]).includes(i))
 
 // Melee in front, ranged behind, filling rows 3 → 1 (y=1 is the back row of the player's half).
@@ -78,13 +79,31 @@ const lineups: { units: { name: string; items: string[] }[] }[] = []
 for (const file of ["ranked-finish-lineups.json", "recorded-ranked-winners-256.json", "fresh-ranked-elite-finishes.json"]) {
   try { lineups.push(...JSON.parse(readFileSync(join(root, "full-match", "benchmark", file), "utf8"))) } catch { /* optional */ }
 }
-const usable = lineups.map(l => l.units.filter(u => profiles.has(u.name))).filter(u => u.length >= 3)
+const knownItems = new Set<string>(Object.values(Item))
+const usableUnits = (units: { name: string; items: string[] }[]) =>
+  units.filter(u => profiles.has(u.name)).map(u => ({ ...u, items: u.items.filter(i => knownItems.has(i)) }))
+const usable = lineups.map(l => usableUnits(l.units)).filter(u => u.length >= 3)
 const real = Math.min(Number(args.real ?? 400), usable.length * 4)
 for (let k = 0; k < real && usable.length > 1; k++) {
   const a = pick(usable), b = pick(usable)
   add("real", 20 + Math.floor(random() * 15),
     side("blue", place(a.map(u => u.name), a.map(u => u.items))),
     side("red", place(b.map(u => u.name), b.map(u => u.items))))
+}
+
+// 3b. v7 boards scraped from public game histories (Mega/Tera/Z-crystal builds, v7 synergies).
+{
+  const file = args["v7-boards"] ?? join(root, "full-match", "benchmark", "v7-scraped-boards.json")
+  let boards: { units: { name: string; items: string[] }[] }[] = []
+  try { boards = JSON.parse(readFileSync(file, "utf8")) } catch { /* optional */ }
+  const usable7 = boards.map(b => usableUnits(b.units)).filter(u => u.length >= 3)
+  const real7 = Math.min(Number(args.real7 ?? 600), usable7.length * 4)
+  for (let k = 0; k < real7 && usable7.length > 1; k++) {
+    const a = pick(usable7), b = pick(usable7)
+    add("real7", 20 + Math.floor(random() * 15),
+      side("blue", place(a.map(u => u.name), a.map(u => u.items))),
+      side("red", place(b.map(u => u.name), b.map(u => u.items))))
+  }
 }
 
 // 4. Community bot boards at their scripted stages (early/mid game shapes, PvP rules).
@@ -94,7 +113,7 @@ try {
     .filter(b => b.units.length >= 2)
   for (let k = 0; k < Number(args.bots ?? 200) && boards.length > 1; k++) {
     const a = pick(boards), b = pick(boards)
-    const toUnits = (us: typeof a.units) => us.map((u, i) => ({ id: "b" + i, name: u.name, x: u.x, y: u.y, items: u.items ?? [] }))
+    const toUnits = (us: typeof a.units) => us.map((u, i) => ({ id: "b" + i, name: u.name, x: u.x, y: u.y, items: (u.items ?? []).filter(i => knownItems.has(i)) }))
     add("bot", Math.max(a.stage, 2), side("blue", toUnits(a.units)), side("red", toUnits(b.units)))
   }
 } catch { /* optional */ }

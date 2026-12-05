@@ -413,3 +413,62 @@ pub fn config_at(module: &str, name: &str, index: f64) -> f64 {
     let l = config_list(module, name);
     if index >= 0.0 && index.fract() == 0.0 && (index as usize) < l.len() { l[index as usize] } else { 0.0 }
 }
+
+/// A number from a v7 config table, e.g. `cfg("effects", "EffectConfigs", &["HONE_CLAWS", "critChancePercent"])`.
+/// NaN when the path does not exist (upstream would read `undefined`).
+pub fn cfg(module: &str, table: &str, path: &[&str]) -> f64 {
+    let mut v = &data().config[module][table];
+    for k in path {
+        v = &v[*k];
+    }
+    num(v)
+}
+
+/// The value at a config path (for lists and nested objects).
+pub fn cfg_value(module: &str, table: &str, path: &[&str]) -> &'static Value {
+    let mut v = &data().config[module][table];
+    for k in path {
+        v = &v[*k];
+    }
+    v
+}
+
+/// `EffectConfigs[effect][key]` (config/game/effects.ts).
+pub fn effect_cfg(effect: &str, key: &str) -> f64 {
+    cfg("effects", "EffectConfigs", &[effect, key])
+}
+
+/// `StatusConfigs[status][key]` (config/game/statuses.ts).
+pub fn status_cfg(status: &str, key: &str) -> f64 {
+    cfg("statuses", "StatusConfigs", &[status, key])
+}
+
+/// `WeatherConfigs[weather][key]` (config/game/weathers.ts).
+pub fn weather_cfg(weather: &str, key: &str) -> f64 {
+    cfg("weathers", "WeatherConfigs", &[weather, key])
+}
+
+/// `SynergyConfigs[synergy][key]` (config/game/synergies.ts).
+pub fn synergy_cfg(synergy: &str, key: &str) -> f64 {
+    cfg("synergies", "SynergyConfigs", &[synergy, key])
+}
+
+/// `1 - StatusConfigs.PARALYSIS.speedReductionPercent / 100`, cached (hot path).
+pub fn paralysis_speed_factor() -> f64 {
+    static F: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *F.get_or_init(|| 1.0 - status_cfg("PARALYSIS", "speedReductionPercent") / 100.0)
+}
+
+/// `EffectConfigs[effect][path...]` for nested values like `burnChance.value`.
+pub fn effect_cfg_value(effect: &str, path: &[&str]) -> f64 {
+    let mut full = vec![effect];
+    full.extend_from_slice(path);
+    cfg("effects", "EffectConfigs", &full)
+}
+
+/// `SynergyConfigs[synergy][path...]` for nested values like `freezeChance.value`.
+pub fn synergy_cfg_value(synergy: &str, path: &[&str]) -> f64 {
+    let mut full = vec![synergy];
+    full.extend_from_slice(path);
+    cfg("synergies", "SynergyConfigs", &full)
+}

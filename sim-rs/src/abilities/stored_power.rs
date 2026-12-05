@@ -18,8 +18,8 @@ impl AbilityStrategy for StoredPowerStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        let index = sim[target].index;
-        // `PkmClass ? new PkmClass(target.name).speed : DEFAULT_SPEED`: constructing the class
+        let index = sim[pokemon].index;
+        // `PkmClass ? new PkmClass(pokemon.name).speed : DEFAULT_SPEED`: constructing the class
         // allocates a model id (crypto.randomUUID), so spend one uuid exactly when it exists.
         let class = crate::enums::pkm_by_index(&index).and_then(|p| crate::data::data().units.get(&p));
         let base_speed = match class {
@@ -36,7 +36,25 @@ impl AbilityStrategy for StoredPowerStrategy {
         let boost_spe_def = js::at_least(0.0, p.spe_def / p.base_spe_def - 1.0);
         let boost_ap = js::at_least(0.0, p.ap / 100.0 - 1.0);
         let damage = js::round(by_stars(&[10.0, 15.0, 20.0, 40.0], p.stars, 40.0) * (1.0 + boost_atk + boost_def + boost_spe_def + boost_speed + boost_ap));
-        target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+        // STORED_POWER_TIMING = { target: 850, impact: 1050 }
+        sim[pokemon].commands.push(SimulationCommand::delayed(
+            move |sim| {
+                if sim[target].hp <= 0.0 {
+                    return;
+                }
+                // broadcastAbility STORED_POWER_TARGET dropped (visual)
+            },
+            850.0,
+        ));
+        sim[pokemon].commands.push(SimulationCommand::delayed(
+            move |sim| {
+                if sim[target].hp <= 0.0 {
+                    return;
+                }
+                target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+            },
+            1050.0,
+        ));
     }
 }
 

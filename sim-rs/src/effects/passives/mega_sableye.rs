@@ -11,6 +11,6 @@ pub fn register(r: &mut PassiveRegistry) {
 
 fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
     vec![EffectDecl::Instance(sim.singleton("passive:MEGA_SABLEYE/0", || {
-        OnSpawnEffect::new(None, |sim, entity, _player, _is_spawn| status::trigger_rune_protect(sim, entity, 60000.0, Some(entity)))
+        OnSpawnEffect::new(None, |sim, entity, _player, _is_spawn| status::trigger_safeguard(sim, entity, 60000.0, Some(entity)))
     }))]
 }

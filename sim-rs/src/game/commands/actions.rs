@@ -111,6 +111,8 @@ pub fn on_pokemon_catch(g: &mut Game, player: Seat, id: &str) {
             {
                 put_on_bench(g, player, pid);
                 room::check_evolutions_after_pokemon_acquired(g, player);
+            } else {
+                shop::release_pokemon(g, w.pkm, player);
             }
         }
         WandererType::OUTLAW => {
@@ -135,16 +137,16 @@ fn move_unit(g: &mut Game, player: Seat, pid: Pid, x: i32, y: i32) {
 
 // port of game-commands.ts:OnDragDropPokemonCommand.swapPokemonPositions
 pub fn swap_pokemon_positions(g: &mut Game, player: Seat, pokemon: Pid, x: i32, y: i32) {
-    if let Some(other) = get_pokemon_at(&g.world, player, x, y) {
-        move_unit(
-            g,
-            player,
-            other,
-            g.world[pokemon].position_x,
-            g.world[pokemon].position_y,
-        );
+    let other = get_pokemon_at(&g.world, player, x, y);
+    let (old_x, old_y) = (g.world[pokemon].position_x, g.world[pokemon].position_y);
+    g.world[pokemon].position_x = x;
+    g.world[pokemon].position_y = y;
+    if let Some(other) = other {
+        g.world[other].position_x = old_x;
+        g.world[other].position_y = old_y;
+        super::update::on_pokemon_change_position_from(g, player, other, x, y, old_x, old_y, false);
     }
-    move_unit(g, player, pokemon, x, y);
+    super::update::on_pokemon_change_position_from(g, player, pokemon, old_x, old_y, x, y, false);
 }
 
 // port of game-commands.ts:OnDragDropPokemonCommand.execute
@@ -226,6 +228,7 @@ pub fn on_drag_drop_pokemon(g: &mut Game, player: Seat, id: &str, x: i32, y: i32
         room::check_evolutions_after_pokemon_acquired(g, player);
     }
     if success {
+        room::give_pending_pokemons(g, player);
         player::update_synergies(g, player);
         g.state.players[player].board_size = room::get_team_size(g, player);
     }
@@ -252,12 +255,15 @@ pub fn on_switch_bench_and_board(g: &mut Game, player: Seat, id: &str) {
     } else if let Some(x) = utils::get_first_available_position_in_bench(g, player) {
         move_unit(g, player, pid, x, 0);
     }
+    room::give_pending_pokemons(g, player);
     player::update_synergies(g, player);
     g.state.players[player].board_size = room::get_team_size(g, player);
 }
 
-// port of game-commands.ts:Object.entries(ItemRecipe).find
+// port of game-commands.ts:Object.entries(ItemRecipe).find (fossil stones craft as FOSSIL_STONE)
 fn combine(a: Item, b: Item) -> Option<Item> {
+    let fossil = |i: Item| if FOSSIL_STONES.contains(&i) { Item::FOSSIL_STONE } else { i };
+    let (a, b) = (fossil(a), fossil(b));
     game_data().config["ItemRecipe"]
         .as_object()?
         .iter()
@@ -271,12 +277,9 @@ fn combine(a: Item, b: Item) -> Option<Item> {
         })
 }
 
-// port of game-commands.ts:track a crafted scarf from Normal synergy
+// port of game-commands.ts:track a crafted scarf
 fn register_scarf(g: &mut Game, player: Seat, a: Item, b: Item, result: Item) {
-    if (a == Item::SILK_SCARF || b == Item::SILK_SCARF)
-        && g.world.players[player].scarves_items.len()
-            < get_synergy_tier(g, player, Synergy::NORMAL)
-    {
+    if a == Item::SILK_SCARF || b == Item::SILK_SCARF {
         g.world.players[player].scarves_items.push(result);
     }
 }
@@ -295,7 +298,9 @@ pub fn on_drag_drop_combine(g: &mut Game, player: Seat, a: Item, b: Item) {
     }
     let result = if a == Item::EXCHANGE_TICKET || b == Item::EXCHANGE_TICKET {
         let old = if a == Item::EXCHANGE_TICKET { b } else { a };
-        let pool: &[Item] = if ITEM_COMPONENTS.contains(&old) && old != Item::SILK_SCARF {
+        let pool: &[Item] = if ITEM_COMPONENTS_NO_FOSSIL_OR_SCARF.contains(&old)
+            || FOSSIL_STONES.contains(&old)
+        {
             &ITEM_COMPONENTS_NO_FOSSIL_OR_SCARF
         } else if SYNERGY_STONES.contains(&old) {
             &SYNERGY_STONES
@@ -423,6 +428,9 @@ pub fn on_drag_drop_item(g: &mut Game, player: Seat, item: Item, zone: &str, ind
             pid
         }
     };
+    if g.world[pid].position_y != 0 && g.state.phase == GamePhaseState::FIGHT {
+        return;
+    }
     if pokemon::effects::on_item_dropped(g, player, pid, item) {
         return;
     }
@@ -463,7 +471,7 @@ pub fn on_drag_drop_item(g: &mut Game, player: Seat, item: Item, zone: &str, ind
         utils::remove_in_array(&mut g.world.players[player].items, &item);
         if g.world[pid].items.has(result)
             || ((SYNERGY_STONES.contains(&result) || result == Item::FRIEND_BOW)
-                && synergy_given_by_item(result).is_some_and(|t| g.world[pid].types.has(t)))
+                && synergy_given_by_item(result).is_some_and(|t| pokemon::has_synergy(g, pid, t)))
         {
             g.world.players[player].items.push(result);
         } else {
@@ -471,7 +479,7 @@ pub fn on_drag_drop_item(g: &mut Game, player: Seat, item: Item, zone: &str, ind
         }
     } else {
         if SYNERGY_STONES.contains(&item)
-            && synergy_given_by_item(item).is_some_and(|t| g.world[pid].types.has(t))
+            && synergy_given_by_item(item).is_some_and(|t| pokemon::has_synergy(g, pid, t))
         {
             return;
         }
@@ -517,9 +525,13 @@ pub fn on_sell_pokemon(g: &mut Game, player: Seat, id: &str) {
     player::add_money(g, player, price, false);
     let items = g.world[pid].items.values();
     g.world.players[player].items.extend(items);
+    if let Some(tm) = tm_per_ability(g.world[pid].tm) {
+        g.world.players[player].items.push(tm);
+    }
     player::update_synergies(g, player);
     g.state.players[player].board_size = room::get_team_size(g, player);
     pokemon::hooks::after_sell(g, pid, player);
+    room::give_pending_pokemons(g, player);
     let partner = &g.world.players[player].double_up_partner_id;
     if !partner.is_empty() && g.world[pid].position_x == 7 && g.world[pid].position_y == 0 {
         g.state.players[player].trade_status = 0.0;
@@ -565,14 +577,18 @@ pub fn on_shop_reroll(g: &mut Game, player: Seat) {
         g.world.players[player].shop_free_rolls -= 1.0;
     } else {
         let extra = g.world.players[player]
-            .board
-            .keys()
-            .into_iter()
-            .filter(|id| g.world[*id].items.has(Item::REPEAT_BALL))
+            .items
+            .iter()
+            .filter(|i| **i == Item::REPEAT_BALL)
             .count();
         g.world.players[player].shop_free_rolls += extra as f64;
     }
     shop::assign_shop(g, player, true);
+    if g.state.players[player].game_stats.reroll_count % crate::game::atlas::SPOINK_REROLLS_PER_EMERA == 0.0
+        && g.world.players[player].atlas.has("spoink")
+    {
+        g.world.players[player].atlas.emera += 1.0;
+    }
 }
 
 // port of game-commands.ts:OnLockCommand.execute

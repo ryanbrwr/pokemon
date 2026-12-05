@@ -22,7 +22,7 @@ impl AbilityStrategy for HyperDrillStrategy {
         if let Some(bp) = sim.blue_player {
             let index = (sim[target].position_y * crate::core::simulation::BOARD_WIDTH + sim[target].position_x) as usize;
             let holes = &mut sim.players[bp].ground_holes;
-            if holes.get(index).copied() == Some(5.0) {
+            if holes.get(index).copied() == Some(crate::data::data().config["synergies"]["SynergyConfigs"]["GROUND"]["maxDepth"].as_f64().unwrap_or(f64::NAN)) {
                 double_damage = true;
             } else {
                 if holes.len() <= index {

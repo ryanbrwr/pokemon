@@ -2,7 +2,7 @@
 use crate::core::simulation::Simulation;
 use crate::effects::dishes::DishRegistry;
 use crate::effects::{EffectDecl, OnDishConsumedEffect};
-use crate::enums::{Item, Pkm};
+use crate::enums::{EffectEnum, Item, Pkm};
 
 pub fn register(r: &mut DishRegistry) {
     r.add(Item::RICE, decls);
@@ -13,7 +13,8 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
         OnDishConsumedEffect::new(None, |sim, args| {
             let entity = args.entity;
             if let Some(e) = entity {
-                e.add_shield(sim, 80.0, e, 0.0, false);
+                e.add_max_hp(sim, 50.0, e, 0.0, false, false);
+                sim[e].effects.add(EffectEnum::RICE);
             }
             let Some(player) = args.player else { return };
             // getBaseAltForm(name) === TATSUGIRI_CURLY (PkmAltFormsByPkm[TATSUGIRI_CURLY] = [DROOPY, STRETCHY])

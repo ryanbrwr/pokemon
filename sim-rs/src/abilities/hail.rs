@@ -26,8 +26,11 @@ impl AbilityStrategy for HailStrategy {
             if let Some(enemy_hit) = sim.board.get_entity_on_cell(x, y) {
                 if sim[enemy_hit].team != sim[pokemon].team {
                     enemy_hit.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
-                    sim[enemy_hit].effects.add(EffectEnum::HAIL);
-                    status::trigger_freeze(sim, enemy_hit, 1000.0, Some(pokemon));
+                    if !sim[enemy_hit].effects.has(EffectEnum::IMMUNITY_BOARD_EFFECTS) {
+                        sim[enemy_hit].effects.add(EffectEnum::HAIL);
+                        let duration = crate::data::data().config["effects"]["EffectConfigs"]["HAIL"]["durationSeconds"].as_f64().unwrap_or(f64::NAN) * 1000.0;
+                        status::trigger_freeze(sim, enemy_hit, duration, Some(pokemon));
+                    }
                 }
             }
             board::add_board_effect(sim, x, y, EffectEnum::HAIL);

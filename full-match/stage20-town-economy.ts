@@ -1,6 +1,6 @@
 import { GamePhaseState } from "../.full-upstream/app/types/enum/Game"
 import { Item } from "../.full-upstream/app/types/enum/Item"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { type CountEvolutionRule, EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { Pkm } from "../.full-upstream/app/types/enum/Pokemon"
 import type Player from "../.full-upstream/app/models/colyseus-models/player"
 import { getLevelUpCost } from "../.full-upstream/app/models/colyseus-models/experience-manager"
@@ -38,10 +38,10 @@ export function marketFeatures(room: TrainingRoom, player: Player, actions: read
   }, 0)
   const upgrade = buys.some(action => {
     const name = player.shop[action.index!]
-    const matching = units.filter(unit => unit.name === name && !unit.items.has(Item.EVIOLITE))
+    const matching = units.filter(unit => unit.name === name)
     const evolution = matching[0]?.evolutionRule
     return !(name === Pkm.BERGMITE && units.some(unit => unit.name === Pkm.AVALUGG || unit.name === Pkm.HISUI_AVALUGG)) &&
-      matching[0]?.hasEvolution && evolution?.type === EvolutionRuleType.COUNT && matching.length + 1 === evolution.numberRequired
+      matching[0]?.hasEvolution && evolution?.type === EvolutionType.COUNT && matching.length + 1 === (evolution as CountEvolutionRule).numberRequired
   })
   const experience = player.experienceManager
   const xpCost = getLevelUpCost(rule)

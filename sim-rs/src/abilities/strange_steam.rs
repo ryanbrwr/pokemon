@@ -17,7 +17,7 @@ impl AbilityStrategy for StrangeSteamStrategy {
         let (px, py) = (sim[pokemon].position_x, sim[pokemon].position_y);
         let cells = sim.board.get_cells_in_radius(px, py, sim[pokemon].count.ult, true);
         for cell in cells {
-            board::add_board_effect(sim, cell.x, cell.y, EffectEnum::STRANGE_STEAM_BOARD_EFFECT);
+            board::add_board_effect(sim, cell.x, cell.y, EffectEnum::STRANGE_STEAM);
             if let Some(v) = cell.value {
                 if sim[v].team != sim[pokemon].team {
                     let p = by_stars(&[0.3, 0.3, 1.0, 1.0], sim[pokemon].stars, 1.0);

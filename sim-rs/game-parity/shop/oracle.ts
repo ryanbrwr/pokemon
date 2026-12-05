@@ -8,6 +8,7 @@ const { default: Shop, getSellPrice, getBuyPrice } = req("models/shop")
 const { Pkm } = req("types/enum/Pokemon")
 const { PokemonClasses } = req("models/colyseus-models/pokemon")
 const { Synergy } = req("types/enum/Synergy")
+const { assignUniquePropositions } = req("core/pools")
 const trace = "1911000000-ccciciii.trace.jsonl.gz"
 const initial = JSON.parse(gunzipSync(readFileSync(join(root,"sim-rs/game-parity/data/traces",trace))).toString().split("\n",2)[1]).state
 const prices = Object.fromEntries(Object.values<string>(Pkm).filter(p => PokemonClasses[p]).map(name => {
@@ -55,10 +56,10 @@ for (let i = 0; i < 18; i++) {
   record([...player.shop])
   for (const rarity of ["HATCH","UNIQUE","LEGENDARY"]) record(shop.pickSpecialPokemon(rarity))
   for (const rod of ["OLD_ROD","GOOD_ROD","SUPER_ROD"]) record(shop.pickFish(player,rod,game))
-  record(shop.magnetPull({ap: 70, luck: 10}, player))
+  record(shop.magnetPull({ap: 70, luck: 10}, player, game))
   for (const stage of [0,10,20]) {
     game.stageLevel = stage
-    shop.assignUniquePropositions(player,game,["FIRE","WATER","ELECTRIC","FLYING","GROUND","DARK","ICE"])
+    assignUniquePropositions(player,["FIRE","WATER","ELECTRIC","FLYING","GROUND","DARK","ICE"])
     const choice = player.choices.at(-1) as any
     record({id:choice.id, kind:choice.type, items:Array.from(choice.items), pokemons:Array.from(choice.pokemons)})
   }

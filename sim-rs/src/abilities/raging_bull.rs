@@ -15,7 +15,7 @@ impl AbilityStrategy for RagingBullStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        crate::models::status::trigger_armor_reduction_on(sim, target, pokemon, 3000.0);
+        crate::models::status::trigger_armor_reduction(sim, target, 3000.0);
         let s = &mut sim[target].status;
         s.reflect_cooldown = 0.0;
         s.reflect = false;

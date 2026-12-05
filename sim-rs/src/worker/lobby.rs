@@ -338,6 +338,7 @@ fn run_match(
             super::audit::checkpoint(&g, "prepare");
             last_prep = stage;
             fast = false;
+            crate::policy::atlas::spend_all(&mut g);
             super::craft_capture::prepare_start(&g,actors,&scripted);
             if let Some((n,craft))=super::craft_capture::prelude(&g) && !craft.is_empty(){let size=craft.len();let previous=actors.prep_actions;super::craft_capture::prelude_begin();actors.board(&mut g,craft,n)?;super::craft_capture::prelude_done(&g,actors,size,actors.prep_actions-previous);}
             prepare(&mut g, &scripted, &mut plans, &base,&mut policies,hooks,actors,false)?;

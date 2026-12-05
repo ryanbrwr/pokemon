@@ -11,6 +11,7 @@ const {Item}=req("types/enum/Item")
 const {ItemEffects}=req("core/effects/items")
 const {PassiveEffects}=req("core/effects/passives")
 const {SynergyEffects}=req("core/effects/synergies")
+const {ClockTimer}=require(join(root,".upstream/node_modules/@colyseus/timer"))
 const {OnItemDroppedEffect,OnStageStartEffect,OnChangePositionEffect,OnSpotlightChangeEffect,OnEvolutionEffect,OnGroundDiggingEffect}=req("core/effects/effect")
 let calls=0,uid=0,state=0
 globalThis.crypto.randomUUID=()=>("u"+String(++uid).padStart(5,"0")) as any
@@ -26,13 +27,11 @@ function environment(seed:number, name:string){
   player.life=95;player.tms=["TM_RAGE"]
   calls=0;uid=0;state=seed
   let now=0
-  const timers:{at:number, callback:()=>unknown}[]=[]
-  const clock={setTimeout(callback:()=>unknown,delay:number){timers.push({at:now+delay,callback})}}
+  const clock=new ClockTimer()
+  clock.now=()=>now
+  clock.currentTime=0
   const room={state:stateModel,clock,broadcast(){}}
-  const advance=(ms:number)=>{
-    now+=ms
-    for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now){const [t]=timers.splice(i,1);t.callback()}
-  }
+  const advance=(ms:number)=>{now+=ms;clock.tick()}
   return {p,player,room,advance}
 }
 const digest=(fields:unknown[])=>createHash("sha1").update(fields.join("|")).digest("hex")
@@ -65,7 +64,7 @@ for(const name of ["FURFROU","MILCERY","PACHIRISU","SKWOVET","SHUCKLE","SLURPUFF
   player.synergies=new Synergies(new Map([["GOURMET",5]]))
   for(const e of [...(PassiveEffects[p.passive]??[]),...Array.from(p.items as Iterable<string>).flatMap(i=>ItemEffects[i]??[])])if(e instanceof OnStageStartEffect)e.apply({pokemon:p,player,room})
   const snapshots=[view(player,p,false)]
-  for(const ms of [1000,2000,1000]){advance(ms);snapshots.push(view(player,p,false))}
+  for(const ms of [1000,2000,1000,4000,4000,2000]){advance(ms);snapshots.push(view(player,p,false))}
   stages.push([name,seed,snapshots])
  }
 }

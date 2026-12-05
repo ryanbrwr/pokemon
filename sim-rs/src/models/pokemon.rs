@@ -118,8 +118,9 @@ pub fn before_simulation_start(sim: &mut Simulation, pid: Pid, player: usize, te
         }
         Pkm::LYCANROC_DAY | Pkm::LYCANROC_DUSK | Pkm::LYCANROC_NIGHT => {
             let form = match sim.weather {
-                Weather::NIGHT => Some(Pkm::LYCANROC_NIGHT),
+                Weather::NIGHT | Weather::BLOODMOON => Some(Pkm::LYCANROC_NIGHT),
                 Weather::ZENITH => Some(Pkm::LYCANROC_DAY),
+                Weather::DROUGHT => Some(Pkm::LYCANROC_DUSK),
                 _ => None,
             };
             if let Some(f) = form {

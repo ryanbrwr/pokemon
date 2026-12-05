@@ -27,8 +27,7 @@ impl AbilityStrategy for BurningJealousyStrategy {
         for enemy in targets {
             enemy.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
             if sim[enemy].atk > sim[enemy].base_atk {
-                let v = -(sim[enemy].atk - sim[enemy].base_atk);
-                enemy.add_attack(sim, v, enemy, 0.0, false, false);
+                sim[enemy].atk = sim[enemy].base_atk;
                 status::trigger_burn(sim, enemy, burn_duration, Some(pokemon));
             }
         }

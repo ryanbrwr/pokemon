@@ -22,8 +22,8 @@ impl AbilityStrategy for DragonClawStrategy {
         let mut lowest_hp_target: Option<Eid> = None;
         for cell in cells {
             if let Some(v) = cell.value {
-                if sim[v].team != sim[pokemon].team && sim[v].max_hp < lowest_hp {
-                    lowest_hp = sim[v].max_hp;
+                if sim[v].team != sim[pokemon].team && sim[v].hp < lowest_hp {
+                    lowest_hp = sim[v].hp;
                     lowest_hp_target = Some(v);
                 }
             }

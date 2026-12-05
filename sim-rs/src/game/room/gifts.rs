@@ -25,6 +25,7 @@ fn items(g: &mut Game, player: Seat, count: usize, list: &[Item]) {
 fn give_unit(g: &mut Game, seat: Seat, name: Pkm, hatch: bool) {
     let pid = create_pokemon_from_name(g, name, Custom::Player(seat));
     let Some(x) = utils::get_first_available_position_in_bench(g, seat) else {
+        g.world.players[seat].pending_pokemons_to_give.push(pid);
         return;
     };
     let p = &mut g.world.pokemons[pid.0 as usize];
@@ -53,47 +54,76 @@ fn random_unit(g: &mut Game, seat: Seat, rarity: Rarity) {
     } else {
         1
     };
-    let mut types = models::synergies::get_top_synergies(g, seat, Some(count));
+    let mut types: Vec<_> = models::synergies::get_top_synergies(g, seat, Some(count))
+        .into_iter()
+        .filter(|t| g.world.players[seat].has_synergy_active(*t))
+        .collect();
     if types.contains(&Synergy::BABY) {
         types = models::synergies::get_top_synergies(g, seat, Some(count + 1));
         if let Some(i) = types.iter().position(|s| *s == Synergy::BABY) {
             types.remove(i);
         }
     }
-    let mut candidates = precomputed::pokemons_per_rarity(g, rarity);
+    use crate::game::enums::PkmProposition;
+    let pool: Vec<PkmProposition> = match rarity {
+        Rarity::LEGENDARY => crate::game::pools::proposition_pool("LegendaryPool"),
+        Rarity::UNIQUE => crate::game::pools::proposition_pool("UniquePool"),
+        _ => precomputed::pokemons_per_rarity(g, rarity).into_iter().map(PkmProposition::Pkm).collect(),
+    };
     let game_data = crate::game::data::game_data();
-    candidates.retain(|pkm| {
-        let pd = crate::data::get_pokemon_data(*pkm);
-        let Some(row) = game_data.pokemons.get(pkm.as_str()) else {
-            return false;
-        };
-        row.base_alt_form == pkm.as_str()
-            && pd.stars == stars
-            && special == (row.additional || row.regional)
-            && (!row.regional || g.world.players[seat].regional_pokemons.contains(pkm))
-            && types.iter().any(|s| pd.types.contains(s))
-    });
-    if candidates.is_empty() {
-        candidates.push(Pkm::UNOWN_A);
-    }
-    let p = pick_random_in(&mut g.world.rng, &candidates).unwrap_or(Pkm::DITTO);
-    give_unit(g, seat, crate::data::get_pokemon_data(p).name, false);
+    let wanted: Vec<_> = pool
+        .iter()
+        .filter(|proposition| {
+            let Some(pkm) = crate::game::pools::first_pkm(proposition) else {
+                return false;
+            };
+            let pd = crate::data::get_pokemon_data(pkm);
+            let Some(row) = game_data.pokemons.get(pkm.as_str()) else {
+                return false;
+            };
+            row.base_alt_form == pkm.as_str()
+                && pd.stars == stars
+                && special == (row.additional || row.regional)
+                && (!row.regional || g.world.players[seat].regional_pokemons.contains(&pkm))
+                && types.iter().any(|s| pd.types.contains(s))
+        })
+        .cloned()
+        .collect();
+    let candidates = if wanted.is_empty() { pool } else { wanted };
+    let selected = pick_random_in(&mut g.world.rng, &candidates)
+        .unwrap_or(PkmProposition::Pkm(Pkm::DITTO));
+    let names: Vec<Pkm> = match &selected {
+        PkmProposition::Pkm(p) => vec![*p],
+        PkmProposition::Duo(d) => game_data
+            .pkm_duos
+            .get(d)
+            .into_iter()
+            .flatten()
+            .filter_map(|s| Pkm::parse(s))
+            .collect(),
+    };
+    let obtained: Vec<_> = names
+        .into_iter()
+        .map(|p| create_pokemon_from_name(g, p, Custom::Player(seat)))
+        .collect();
+    crate::game::room::give_pokemons(g, &obtained, seat);
 }
 
 // port of gift-shop.ts:evolveRandomPokemonInBoard
 fn star_gift(g: &mut Game, seat: Seat) {
-    let (can, other): (Vec<_>, Vec<_>) =
-        g.world.players[seat]
-            .board
-            .keys()
-            .into_iter()
-            .partition(|pid| {
-                let p = &g.world.pokemons[pid.0 as usize];
-                p.evolution_rule == "count" && p.has_evolution() && !p.items.has(Item::EVIOLITE)
-            });
+    let mut can = vec![];
+    let mut other = vec![];
+    for pid in g.world.players[seat].board.keys() {
+        let p = &g.world.pokemons[pid.0 as usize];
+        if p.evolution_rule == "count" && p.has_evolution() {
+            can.push(pid);
+        } else if !utils::is_on_bench(g, pid) {
+            other.push(pid);
+        }
+    }
     if !can.is_empty() {
         if let Some(pid) = pick_random_in(&mut g.world.rng, &can) {
-            manager::evolve(g, pid, seat, EvolveArgs::default());
+            manager::evolve(g, pid, seat, EvolveArgs::of(manager::EvolutionType::ONE_TIME_EFFECT));
         }
     } else if !other.is_empty()
         && let Some(pid) = pick_random_in(&mut g.world.rng, &other)
@@ -151,17 +181,10 @@ fn banquet(g: &mut Game, seat: Seat) {
 
 // port of gift-shop.ts:openGift / GiftEffects
 pub fn open_gift(g: &mut Game, gift: Gift, to: Seat, from: Seat) {
-    let bench = g.world.players[to]
-        .board
-        .keys()
-        .into_iter()
-        .filter(|&pid| utils::is_on_bench(g, pid))
-        .count();
-    if bench == 8
+    if utils::get_free_space_on_bench(g, to) == 0.0
         && matches!(
             gift,
-            Item::DITTO_GIFT
-                | Item::COMMON_GIFT
+            Item::COMMON_GIFT
                 | Item::UNCOMMON_GIFT
                 | Item::RARE_GIFT
                 | Item::EPIC_GIFT
@@ -182,7 +205,7 @@ pub fn open_gift(g: &mut Game, gift: Gift, to: Seat, from: Seat) {
             Item::BRONZE_DOJO_TICKET,
         ]),
         Item::HATCH_BUNDLE => {
-            if chance(&mut g.world.rng, 0.05, None, 1.0) {
+            if chance(&mut g.world.rng, 0.1, None, 1.0) {
                 crate::game::side::eggs::give_random_egg(g, to, true);
             } else {
                 let list: Vec<_> = precomputed::pokemons_per_rarity(g, Rarity::HATCH)
@@ -221,7 +244,9 @@ pub fn open_gift(g: &mut Game, gift: Gift, to: Seat, from: Seat) {
             items(g, to, 2, &NON_SPECIAL_BERRIES);
         }
         Item::PRETTY_BOX => items(g, to, 2, &CRAFTABLE_ITEMS_NO_SCARVES),
-        Item::DELUXE_BOX => items(g, to, 1, &SHINY_ITEMS),
+        Item::DELUXE_BOX => items(g, to, 1, &ATLAS_ITEMS),
+        Item::EMERA => g.world.players[to].atlas.emera += 1.0,
+        Item::GOLDEN_EMERA => g.world.players[to].atlas.emera += 3.0,
         Item::TOOLBOX => items(g, to, 3, &TOOLS),
         Item::SMALL_EXP_GIFT | Item::LARGE_EXP_GIFT => {
             let amount = if gift == Item::SMALL_EXP_GIFT {

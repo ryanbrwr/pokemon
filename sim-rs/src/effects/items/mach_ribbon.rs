@@ -1,7 +1,7 @@
 //! port of core/effects/items.ts:ItemEffects[Item.MACH_RIBBON] (+ class MachRibbonEffect)
 use crate::core::simulation::Simulation;
 use crate::effects::items::ItemRegistry;
-use crate::effects::{downcast, Effect, EffectDecl, OnItemGainedEffect, OnItemRemovedEffect, Origin, PeriodicEffect};
+use crate::effects::{downcast, Effect, EffectDecl, OnItemGainedEffect, OnItemLostInCombatEffect, Origin, PeriodicEffect};
 use crate::enums::Item;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -38,11 +38,11 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             })
         })),
         EffectDecl::Instance(sim.singleton("item:MACH_RIBBON/1", || {
-            OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
+            OnItemLostInCombatEffect::new(None, |sim, pokemon, _item| {
                 for effect in sim[pokemon].effects_set.values() {
                     if effect.class_name() == "MachRibbonEffect" {
                         let count = downcast::<PeriodicEffect>(&effect).map(|e| e.count.get()).unwrap_or(0.0);
-                        pokemon.add_speed(sim, -15.0 * count, pokemon, 0.0, false, false);
+                        pokemon.add_speed(sim, -20.0 * count, pokemon, 0.0, false, false);
                         sim[pokemon].effects_set.delete(&effect);
                         sim[pokemon].count.mach_ribbon_count = 0.0;
                         break;

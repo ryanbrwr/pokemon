@@ -147,9 +147,6 @@ pub(super) fn refresh(
     let mut groups: Vec<(Pkm, Vec<Pid>)> = vec![];
     for &id in &owned {
         let u = &g.world[id];
-        if u.items.has(Item::EVIOLITE) {
-            continue;
-        }
         if let Some((_, list)) = groups.iter_mut().find(|(n, _)| *n == u.name) {
             list.push(id)
         } else {

@@ -2,7 +2,7 @@
 use crate::core::simulation::Simulation;
 use crate::effects::items::ItemRegistry;
 use crate::core::pokemon_entity::Eid;
-use crate::effects::{EffectDecl, OnDeathEffect, OnItemGainedEffect, OnItemRemovedEffect};
+use crate::effects::{EffectDecl, OnDeathEffect, OnItemGainedEffect, OnItemLostInCombatEffect};
 use crate::enums::Item;
 
 pub fn register(r: &mut ItemRegistry) {
@@ -18,7 +18,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             })
         })),
         EffectDecl::Instance(sim.singleton("item:RUSTED_SWORD/1", || {
-            OnItemRemovedEffect::new(None, |sim, pokemon, _item| {
+            OnItemLostInCombatEffect::new(None, |sim, pokemon, _item| {
                 let v = -sim[pokemon].base_atk * 0.5;
                 pokemon.add_attack(sim, v, pokemon, 0.0, false, false);
             })

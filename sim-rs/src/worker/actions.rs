@@ -92,14 +92,13 @@ fn special_drop(g: &mut Game, seat: Seat, pid: Pid, item: Item) -> Option<bool> 
         Item::EXCHANGE_TICKET | Item::RICH_MULCH => false,
         Item::SOOTHE_BELL | Item::LAPRAS_PASSPORT => true,
         Item::CHEF_HAT if !u.types.has(Synergy::GOURMET) => false,
-        Item::EVIOLITE if !u.has_evolution() => false,
         Item::PICNIC_SET => pokemon::can_eat(g, pid),
         Item::MALICIOUS_ARMOR | Item::AUSPICIOUS_ARMOR if u.passive != Passive::CHARCADET => false,
         Item::SCROLL_OF_DARKNESS | Item::SCROLL_OF_WATERS if u.passive != Passive::KUBFU => false,
         Item::RARE_CANDY => {
             let evolution = manager::get_evolution(g, pid, seat, Default::default());
             let u = &g.world[pid];
-            evolution != Pkm::DEFAULT && !u.items.has(Item::EVIOLITE) && u.items.size() < 3
+            evolution != Pkm::DEFAULT && u.items.size() < 3
         }
         Item::AMAZE_MULCH => listed("FlowerPotMons", u.name),
         Item::SHINY_STONE if matches!(u.passive, Passive::PRISM | Passive::BLOSSOM) => true,

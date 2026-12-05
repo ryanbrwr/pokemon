@@ -13,6 +13,7 @@
 //!   {"t":"choice","player":"seat-0","choiceId":"u00123","index":1}   room.pickChoice(...)
 //!   {"t":"vector","player":"seat-0","x":3,"y":-2}                    miniGame.applyVector(...)
 //!   {"t":"botScenario","player":"bot-id","steps":[{"roundsRequired":0,"board":[]}]}  host bot lookup completes
+//!   {"t":"atlas","player":"seat-0","node":"lapras"}   v7 Transfer.ATLAS_NODE / TrainingRoom.unlockAtlasNode
 //!   {"t":"rng","n":3}               Math.random() draws taken by harness code on the lobby stream
 //!   {"t":"snapshot","label":"..."}  emit a snapshot here (oracle and Rust snapshot at the same point)
 
@@ -27,6 +28,7 @@ pub enum Step {
     Tick { dt: f64 },
     FleetTick { dt: f64, fast_fight: bool, requested_advance: bool, town_ticks: f64 },
     Clock { dt: f64 },
+    Atlas { player: String, node: String },
     SetTime { value: f64 },
     Cmd { cmd: String, player: String, payload: Value },
     Choice { player: String, choice_id: String, index: usize },
@@ -56,6 +58,7 @@ pub fn parse_step(line: &str) -> Result<Step, String> {
         "cmd" => Step::Cmd { cmd: text(&v, "cmd"), player: text(&v, "player"), payload: v.get("payload").cloned().unwrap_or(Value::Null) },
         "choice" => Step::Choice { player: text(&v, "player"), choice_id: text(&v, "choiceId"), index: num(&v, "index") as usize },
         "vector" => Step::Vector { player: text(&v, "player"), x: num(&v, "x"), y: num(&v, "y") },
+        "atlas" => Step::Atlas { player: text(&v, "player"), node: text(&v, "node") },
         "rng" => Step::Rng { n: num(&v, "n") as u64 },
         "snapshot" => Step::Snapshot { label: text(&v, "label") },
         other => return Err(format!("unknown step type {other:?}")),
@@ -108,6 +111,7 @@ pub fn apply(g: &mut Game, step: &Step) -> Option<Value> {
             None => g.unsupported("game:decision:choice.player"),
         },
         Step::Vector { player, x, y } => mini_game::apply_vector(g, player, *x, *y),
+        Step::Atlas { player, node } => crate::game::atlas::unlock_atlas_node(g, player, node),
         Step::Rng { n } => {
             for _ in 0..*n {
                 g.random();
