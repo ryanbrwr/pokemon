@@ -22,7 +22,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
             let Some(opponent) = opponent else { return };
             let top = get_top_synergies(sim, opponent, Some(1));
             let Some(synergy_copied) = sim.pick_random_in(&top) else { return };
-            if sim[entity].types.has(synergy_copied) {
+            if entity.has_synergy(sim, synergy_copied) {
                 return; // does not copy if already has the synergy
             }
             sim[entity].types.add(synergy_copied);
@@ -51,19 +51,17 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                 } else {
                     vec![]
                 };
-                let dragon_level: f64 = opponent_team.iter().map(|p| if sim[*p].types.has(Synergy::DRAGON) { sim[*p].stars } else { 0.0 }).fold(0.0, |a, b| a + b);
+                let dragon_level: f64 = opponent_team.iter().map(|p| if p.has_synergy(sim, Synergy::DRAGON) { sim[*p].stars } else { 0.0 }).fold(0.0, |a, b| a + b);
                 if effect == EffectEnum::DRAGON_SCALES || effect == EffectEnum::DRAGON_DANCE {
-                    entity.add_shield(sim, dragon_level * 5.0, entity, 0.0, false);
+                    let shield = dragon_level * crate::effects::game_config("effects", "EffectConfigs", "DRAGON_SCALES", "shieldPerStar");
+                    entity.add_shield(sim, shield, entity, 0.0, false);
                 }
                 if effect == EffectEnum::DRAGON_DANCE {
-                    entity.add_ability_power(sim, dragon_level, entity, 0.0, false, false);
-                    entity.add_speed(sim, dragon_level, entity, 0.0, false, false);
+                    let ability_power_per_star = crate::effects::game_config("effects", "EffectConfigs", "DRAGON_DANCE", "abilityPowerPerStar");
+                    let speed_per_star = crate::effects::game_config("effects", "EffectConfigs", "DRAGON_DANCE", "speedPerStar");
+                    entity.add_ability_power(sim, dragon_level * ability_power_per_star, entity, 0.0, false, false);
+                    entity.add_speed(sim, dragon_level * speed_per_star, entity, 0.0, false, false);
                 }
-            }
-
-            // when converting to ghost, get Dodge chance
-            if synergy_copied == Synergy::GHOST {
-                entity.add_dodge_chance(sim, 0.15, entity, 0.0, false);
             }
 
             // when converting to gourmet, get a Chef hat. Useless but funny
@@ -73,14 +71,15 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
 
             // when converting to ground, fully dig a hole at their position
             if synergy_copied == Synergy::GROUND {
-                let idx = sim[entity].position_y * 8 + sim[entity].position_x;
+                let y = if sim[entity].team == crate::core::pokemon_entity::Team::RED_TEAM { crate::core::simulation::BOARD_HEIGHT - 1 - sim[entity].position_y } else { sim[entity].position_y };
+                let idx = y * 8 + sim[entity].position_x;
                 if idx >= 0 {
                     let holes = &mut sim.players[player].ground_holes;
                     let idx = idx as usize;
                     if idx >= holes.len() {
                         holes.resize(idx + 1, 0.0);
                     }
-                    holes[idx] = 5.0;
+                    holes[idx] = crate::effects::game_config("synergies", "SynergyConfigs", "GROUND", "maxDepth");
                 }
             }
 

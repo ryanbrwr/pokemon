@@ -19,7 +19,7 @@ fn decls(sim: &mut Simulation) -> Vec<EffectDecl> {
                 .get_adjacent_cells(sim[entity].position_x, sim[entity].position_y, false)
                 .into_iter()
                 .filter_map(|c| c.value)
-                .find(|v| sim[*v].name == Pkm::DONDOZO && sim[*v].team == sim[entity].team && sim[*v].items.size() < 3);
+                .find(|v| sim[*v].name == Pkm::DONDOZO && sim[*v].team == sim[entity].team && [Item::TATSUGIRI_CURLY, Item::TATSUGIRI_DROOPY, Item::TATSUGIRI_STRETCHY].iter().all(|c| !sim[*v].items.has(*c)));
             if let Some(dondozo) = dondozo {
                 // delete tatsugiri
                 if args.team == Team::BLUE_TEAM {
