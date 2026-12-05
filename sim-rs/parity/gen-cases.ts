@@ -78,7 +78,9 @@ const lineups: { units: { name: string; items: string[] }[] }[] = []
 for (const file of ["ranked-finish-lineups.json", "recorded-ranked-winners-256.json", "fresh-ranked-elite-finishes.json"]) {
   try { lineups.push(...JSON.parse(readFileSync(join(root, "full-match", "benchmark", file), "utf8"))) } catch { /* optional */ }
 }
-const usable = lineups.map(l => l.units.filter(u => profiles.has(u.name))).filter(u => u.length >= 3)
+// recorded lineups predate v7: drop items that no longer exist upstream (e.g. GOLD_BOTTLE_CAP)
+const knownItem = (i: string) => Object.prototype.hasOwnProperty.call(Item, i)
+const usable = lineups.map(l => l.units.filter(u => profiles.has(u.name)).map(u => ({ ...u, items: (u.items ?? []).filter(knownItem) }))).filter(u => u.length >= 3)
 const real = Math.min(Number(args.real ?? 400), usable.length * 4)
 for (let k = 0; k < real && usable.length > 1; k++) {
   const a = pick(usable), b = pick(usable)
@@ -94,7 +96,7 @@ try {
     .filter(b => b.units.length >= 2)
   for (let k = 0; k < Number(args.bots ?? 200) && boards.length > 1; k++) {
     const a = pick(boards), b = pick(boards)
-    const toUnits = (us: typeof a.units) => us.map((u, i) => ({ id: "b" + i, name: u.name, x: u.x, y: u.y, items: u.items ?? [] }))
+    const toUnits = (us: typeof a.units) => us.map((u, i) => ({ id: "b" + i, name: u.name, x: u.x, y: u.y, items: (u.items ?? []).filter(knownItem) }))
     add("bot", Math.max(a.stage, 2), side("blue", toUnits(a.units)), side("red", toUnits(b.units)))
   }
 } catch { /* optional */ }

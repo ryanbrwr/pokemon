@@ -284,8 +284,7 @@ pub fn on_stage_start(g: &mut Game, player: Seat, pokemon: Pid) {
             }
             if scarf {
                 g.world.players[player].items.push(Item::SILK_SCARF);
-                // player.extraScarves += 1 (player.ts scarves count; owned by the game port)
-                g.unsupported("game:passive:FUR_COAT:extraScarves");
+                g.world.players[player].extra_scarves += 1.0;
             }
             g.world[pokemon].stacks = 0.0;
         }
@@ -809,13 +808,26 @@ fn item_allows_equip(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bo
             remove(&mut g.world.players[player].items, item);
             player::update_synergies(g, player);
         }
-        Item::METEORITE | Item::ROTOM_CATALOG
-            if (item == Item::METEORITE && passive == Passive::ALIEN_DNA) || (item == Item::ROTOM_CATALOG && passive == Passive::ROTOM) =>
-        {
-            // v7: pushes a "form_change" PlayerChoice (player-choice.ts) instead of cycling forms
-            g.unsupported(&format!("game:item:{}:form_change", item.as_str()));
+        Item::METEORITE | Item::ROTOM_CATALOG => {
+            if g.state.players[player].choices.iter().any(|c| c.kind == PlayerChoiceType::FORM_CHANGE) {
+                return false;
+            }
+            let (forms, required): (Vec<Pkm>, Passive) = if item == Item::METEORITE {
+                (vec![Pkm::DEOXYS, Pkm::DEOXYS_ATTACK, Pkm::DEOXYS_DEFENSE, Pkm::DEOXYS_SPEED], Passive::ALIEN_DNA)
+            } else {
+                (
+                    vec![Pkm::ROTOM, Pkm::ROTOM_HEAT, Pkm::ROTOM_WASH, Pkm::ROTOM_FROST, Pkm::ROTOM_FAN, Pkm::ROTOM_MOW, Pkm::ROTOM_DRONE],
+                    Passive::ROTOM,
+                )
+            };
+            if passive == required {
+                let pokemons = forms.iter().map(|f| PkmProposition::Pkm(*f)).collect();
+                let mut choice = crate::game::models::schema::new_player_choice(g, PlayerChoiceType::FORM_CHANGE, vec![], pokemons, vec![]);
+                choice.on_choice = Some(crate::game::state::OnChoice::FormChange { pokemon, forms });
+                g.state.players[player].choices.push(choice);
+            }
+            return false; // prevent item from being equipped
         }
-        Item::METEORITE | Item::ROTOM_CATALOG => {}
         Item::ZYGARDE_CUBE => {
             let cycle: &[Pkm] = match (item, passive) {
                 (Item::ZYGARDE_CUBE, Passive::ZYGARDE) => &[Pkm::ZYGARDE_10, Pkm::ZYGARDE_50],
@@ -944,8 +956,15 @@ fn item_allows_equip(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bo
         }
         Item::Z_RING => {
             if p.can_hold_items && p.items.size() < 3 {
-                // v7: pushes a "zmoves" PlayerChoice of ZCrystalsBySynergy[type] (player-choice.ts)
-                g.unsupported("game:item:Z_RING:zmoves_choice");
+                let types = p.types.values();
+                if types.iter().any(|t| z_crystals_by_synergy(*t).is_none()) {
+                    // ZCrystalsBySynergy[type] is undefined: upstream pushes an undefined item
+                    g.unsupported("game:item:Z_RING:zmoves_choice:unknownSynergy");
+                    return true;
+                }
+                let items = types.iter().filter_map(|t| z_crystals_by_synergy(*t)).collect();
+                let choice = crate::game::models::schema::new_player_choice(g, PlayerChoiceType::ZMOVES, items, vec![], vec![]);
+                g.state.players[player].choices.push(choice);
             }
             return true;
         }

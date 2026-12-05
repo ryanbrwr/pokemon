@@ -25,7 +25,7 @@ fn node(id: &str) -> Option<&'static serde_json::Value> {
     tree()["nodes"].get(id)
 }
 
-fn node_type(id: &str) -> &'static str {
+pub(crate) fn node_type(id: &str) -> &'static str {
     node(id).and_then(|n| n["type"].as_str()).unwrap_or("")
 }
 

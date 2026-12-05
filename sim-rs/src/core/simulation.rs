@@ -767,8 +767,13 @@ impl Simulation {
                 if let Some((pokemon, _)) = self.team_map(team).slot(i) {
                     if let Some(pl) = player {
                         if self.players[pl].atlas_has_node("ampharos") {
-                            // needs AtlasTree.nodes[*].type === "encounter", not exported to data/
-                            self.unsupported("atlas:ampharos");
+                            let encounters_unlocked = self.players[pl]
+                                .atlas
+                                .unlocked_nodes
+                                .iter()
+                                .filter(|node_id| crate::game::atlas::node_type(node_id) == "encounter")
+                                .count() as f64;
+                            pokemon.add_shield(self, 10.0 * encounters_unlocked, pokemon, 0.0, false);
                         }
                         let rarity = self[pokemon].rarity;
                         if (self.players[pl].atlas_has_node("azurill") && rarity == Rarity::COMMON)
