@@ -45,7 +45,7 @@ def first_divergence(a, b):
         for i, (p, q) in enumerate(zip(ca, cb)):
             if p != q:
                 return p[0], f"cast #{i}: oracle {p} rust {q}"
-        return (ca or cb)[min(len(ca), len(cb))][0], f"cast count: oracle {len(ca)} rust {len(cb)}"
+        return (ca if len(ca) > len(cb) else cb)[min(len(ca), len(cb))][0], f"cast count: oracle {len(ca)} rust {len(cb)}"
     if a["winner"] != b["winner"]:
         return len(fa) - 1, f"winner: oracle {a['winner']} rust {b['winner']}"
     return None
