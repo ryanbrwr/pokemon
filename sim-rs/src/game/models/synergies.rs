@@ -25,16 +25,28 @@ pub fn get_active_synergy_tiers(g: &mut Game, player: Seat) -> Vec<EffectEnum> {
     }).collect()
 }
 
-// port of synergies.ts:Synergies.getTopSynergies(amount)
-pub fn get_top_synergies(g: &mut Game, player: Seat, amount: Option<usize>) -> Vec<Synergy> {
+// port of synergies.ts:sortSynergies(synergies) (level, then tier reached, then reverse enum order)
+pub fn sort_synergies(g: &Game, player: Seat) -> Vec<(Synergy, f64)> {
     let mut entries = g.world.players[player].synergies.entries();
+    let index = |s: Synergy| Synergy::ALL.iter().position(|x| *x == s).unwrap_or(0) as i64;
     entries.sort_by(|(a, x), (b, y)| {
         if x == y {
-            get_synergy_tier(g, player, *b).cmp(&get_synergy_tier(g, player, *a))
+            let (t1, t2) = (get_synergy_tier(g, player, *a), get_synergy_tier(g, player, *b));
+            if t1 == t2 {
+                (index(*b) - index(*a)).cmp(&0)
+            } else {
+                t2.cmp(&t1)
+            }
         } else {
             y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal)
         }
     });
+    entries
+}
+
+// port of synergies.ts:Synergies.getTopSynergies(amount)
+pub fn get_top_synergies(g: &mut Game, player: Seat, amount: Option<usize>) -> Vec<Synergy> {
+    let mut entries: Vec<_> = sort_synergies(g, player).into_iter().filter(|(s, _)| *s != Synergy::STELLAR).collect();
     if let Some(limit) = amount.filter(|n| *n > 0) {
         entries.truncate(limit);
     } else if let Some((_, max)) = entries.first().copied() {

@@ -16,6 +16,12 @@ use crate::enums::*;
 use crate::game::{Game, Seat};
 use crate::models::pokemon::Pid;
 
+// port of synergies.ts:hasSynergy(pokemon, synergy) (= pokemon.hasSynergy)
+pub fn has_synergy(g: &Game, pid: Pid, synergy: Synergy) -> bool {
+    let types = &p(g, pid).types;
+    types.has(synergy) || types.has(Synergy::STELLAR)
+}
+
 fn p(g: &Game, pid: Pid) -> &crate::models::pokemon::Pokemon {
     &g.world.pokemons[pid.0 as usize]
 }

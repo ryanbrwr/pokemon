@@ -94,7 +94,7 @@ pub fn on_evolution(g: &mut Game, player: Seat, pokemon_evolved: Pid) {
 // port of passives.ts:OnSpotlightChangeEffect
 pub fn on_spotlight_change(g: &mut Game, player: Seat, pokemon: Pid, in_spotlight: bool) {
     let p = &g.world[pokemon];
-    let spot = in_spotlight || p.items.has(Item::SHINY_STONE);
+    let spot = in_spotlight;
     if let Some(name) = match (p.passive, p.name, spot) {
         (Passive::PRISM, Pkm::NECROZMA, true) => Some(Pkm::ULTRA_NECROZMA),
         (Passive::PRISM, Pkm::ULTRA_NECROZMA, false) => Some(Pkm::NECROZMA),
@@ -500,13 +500,15 @@ fn send_to_dojo(g: &mut Game, player: Seat, pokemon: Pid, item: Item, ticket_lev
     s.position_y = y;
     g.world.players[player].board.delete(leaving);
     g.world.players[player].board.set(substitute, ());
+    let duration = if g.world.players[player].atlas.has("makuhita") { 2.0 } else { 3.0 };
     g.state.players[player]
         .pokemons_training_in_dojo
         .push(crate::game::state::DojoTraining {
             pokemon: leaving,
             ticket_level,
-            return_stage: g.state.stage_level + 3.0,
+            return_stage: g.state.stage_level + duration,
         });
+    g.world.players[player].dojo_pokemons.push(leaving);
     remove(&mut g.world.players[player].items, item);
     player::update_synergies(g, player);
 }
@@ -514,6 +516,7 @@ fn send_to_dojo(g: &mut Game, player: Seat, pokemon: Pid, item: Item, ticket_lev
 // port of items.ts:ItemEffects[LAPRAS_PASSPORT]
 fn travel(g: &mut Game, player: Seat, pokemon: Pid) {
     let previous = g.world.players[player].map.clone();
+    let chosen: Vec<Synergy> = g.world[pokemon].types.values();
     let mut best = 0;
     let mut maps = vec![];
     let details = &game_data().config["RegionDetails"];
@@ -553,10 +556,16 @@ fn travel(g: &mut Game, player: Seat, pokemon: Pid) {
                 shiny: None,
             },
         );
+        if g.state.stage_level >= crate::game::atlas::STAGE_ATLAS_UNLOCKED {
+            crate::game::atlas::reset_legendaries(g, player);
+        }
         g.clock.set_timeout(10000.0, move |g| {
             g.world.players[player].map = map.clone();
             g.state.players[player].regions.push(map);
             player::update_regional_pool_from(g, player, true, Some(&previous));
+            if g.state.stage_level >= crate::game::atlas::STAGE_ATLAS_UNLOCKED {
+                crate::game::atlas::assign_legendaries(g, player, &chosen);
+            }
         });
     }
     remove(&mut g.world.players[player].items, Item::LAPRAS_PASSPORT);
@@ -765,10 +774,8 @@ fn item_allows_equip(g: &mut Game, player: Seat, pokemon: Pid, item: Item) -> bo
                 remove(&mut g.world.players[player].items, item);
             }
         }
-        Item::SHINY_STONE | Item::SURFBOARD => {
+        Item::SURFBOARD => {
             let target = match (item, passive, name) {
-                (Item::SHINY_STONE, Passive::PRISM, _) => Some(Pkm::ULTRA_NECROZMA),
-                (Item::SHINY_STONE, Passive::BLOSSOM, _) => Some(Pkm::CHERRIM_SUNLIGHT),
                 (Item::SURFBOARD, _, Pkm::PIKACHU) => Some(Pkm::PIKACHU_SURFER),
                 _ => None,
             };

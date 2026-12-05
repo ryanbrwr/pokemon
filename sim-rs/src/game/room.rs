@@ -126,10 +126,12 @@ pub fn on_create(g: &mut Game, config: &GameConfig) {
 }
 
 // port of full-match/room.ts:TrainingRoom.startGame (gameLoaded, miniGame.initialize)
+// v7: upstream startGame dispatches OnUpdatePhaseCommand (phase null -> initializeTownPhase)
+// instead of calling miniGame.initialize; the training room mirrors it without updateBots.
 pub fn start_game(g: &mut Game) {
     if !g.state.game_loaded {
         g.state.game_loaded = true;
-        mini_game::initialize(g);
+        crate::game::commands::dispatch(g, crate::game::commands::Command::UpdatePhase);
     }
 }
 
@@ -211,7 +213,57 @@ pub fn check_evolutions_after_pokemon_acquired(g: &mut Game, player: Seat) -> bo
         i += 1;
     }
     g.state.players[player].board_size = get_team_size(g, player);
+    give_pending_pokemons(g, player);
     evolved
+}
+
+// port of game-room.ts:givePokemons(pokemonsObtained, player)
+pub fn give_pokemons(g: &mut Game, pokemons_obtained: &[Pid], player: Seat) {
+    for &pid in pokemons_obtained {
+        give_pending_pokemons(g, player);
+        let free = utils::get_first_available_position_in_bench(g, player);
+        let is_evolution = g.world[pid].evolution_rule == "count" && manager::can_evolve_if_getting_one(g, pid, player);
+        if is_evolution {
+            g.world[pid].position_x = free.unwrap_or(-1);
+            g.world[pid].position_y = 0;
+            g.world.players[player].board.set(pid, ());
+            pokemon::hooks::on_acquired(g, pid, player);
+            check_evolutions_after_pokemon_acquired(g, player);
+        } else if let Some(x) = free {
+            g.world[pid].position_x = x;
+            g.world[pid].position_y = 0;
+            g.world.players[player].board.set(pid, ());
+            pokemon::hooks::on_acquired(g, pid, player);
+        } else {
+            g.world.players[player].pending_pokemons_to_give.push(pid);
+        }
+    }
+}
+
+// port of game-room.ts:givePendingPokemons(player)
+pub fn give_pending_pokemons(g: &mut Game, player: Seat) {
+    if player >= g.seats() || g.world.players[player].pending_pokemons_to_give.is_empty() {
+        return;
+    }
+    if g.room.pending_giving_in_progress.contains(&player) {
+        return;
+    }
+    if utils::get_free_space_on_bench(g, player) == 0.0 {
+        return;
+    }
+    g.room.pending_giving_in_progress.push(player);
+    while !g.world.players[player].pending_pokemons_to_give.is_empty() {
+        let Some(x) = utils::get_first_available_position_in_bench(g, player) else { break };
+        let pid = g.world.players[player].pending_pokemons_to_give.remove(0);
+        g.world[pid].position_x = x;
+        g.world[pid].position_y = 0;
+        g.world.players[player].board.set(pid, ());
+        pokemon::hooks::on_acquired(g, pid, player);
+        check_evolutions_after_pokemon_acquired(g, player);
+    }
+    g.room.pending_giving_in_progress.retain(|p| *p != player);
+    models::player::update_synergies(g, player);
+    g.state.players[player].board_size = get_team_size(g, player);
 }
 
 // port of game-room.ts:checkEvolutionsAfterItemAcquired(playerId, pokemon)
@@ -289,7 +341,7 @@ pub(crate) fn pick_choice_base(
     player: Seat,
     choice_id: &str,
     choice_index: usize,
-    bypass_lack_of_space: bool,
+    _bypass_lack_of_space: bool,
 ) {
     let Some(gp) = g.state.players.get(player) else {
         return;
@@ -309,7 +361,18 @@ pub(crate) fn pick_choice_base(
     if cost != 0.0 && g.world.players[player].money < cost {
         return;
     }
-    if let Some(prop) = choice.pokemons.get(choice_index) {
+    if let Some(on_choice) = choice.on_choice.clone() {
+        match on_choice {
+            crate::game::state::OnChoice::FormChange { pokemon, forms } => {
+                if g.world.players[player].board.has(pokemon) {
+                    if let Some(&form) = forms.get(choice_index) {
+                        pokemon::factory::transform_pokemon(g, player, pokemon, form);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(prop) = choice.pokemons.get(choice_index).filter(|_| choice.kind != PlayerChoiceType::FORM_CHANGE) {
         let game_data = crate::game::data::game_data();
         let names = match prop {
             PkmProposition::Pkm(p) => vec![*p],
@@ -329,14 +392,6 @@ pub(crate) fn pick_choice_base(
             g.unsupported("game:pickChoice:unknownDuo");
             return;
         };
-        let evolution = g.world.pokemons[first.0 as usize].evolution_rule == "count"
-            && manager::can_evolve_if_getting_one(g, first, player);
-        if utils::get_free_space_on_bench(g, player) < units.len() as f64
-            && !bypass_lack_of_space
-            && !evolution
-        {
-            return;
-        }
         if choice.kind == PlayerChoiceType::ADD_PICK {
             let first_model = &g.world.pokemons[first.0 as usize];
             if first_model.regional {
@@ -378,30 +433,40 @@ pub(crate) fn pick_choice_base(
         }
         if choice.kind == PlayerChoiceType::STARTER {
             g.state.players[player].first_partner = Some(g.world.pokemons[first.0 as usize].name);
-        }
-        for pid in units {
-            let free = utils::get_first_available_position_in_bench(g, player);
-            if evolution || free.is_some() {
-                let pk = &mut g.world.pokemons[pid.0 as usize];
-                pk.position_x = free.unwrap_or(-1);
-                pk.position_y = 0;
-                g.world.players[player].board.set(pid, ());
-                pokemon::hooks::on_acquired(g, pid, player);
-                if evolution {
-                    check_evolutions_after_pokemon_acquired(g, player);
+            if g.state.town_encounter == Some(Pkm::AZURILL) {
+                let starter = units[0];
+                let evo = if g.world[starter].name == Pkm::EEVEE {
+                    pick_random_in(&mut g.world.rng, &EEVEELUTIONS).unwrap_or(Pkm::DEFAULT)
+                } else {
+                    manager::get_evolution(g, starter, player, EvolveArgs { has_state: true, ..Default::default() })
+                };
+                if evo != Pkm::DEFAULT {
+                    let evolution = create_pokemon_from_name(g, evo, Custom::Player(player));
+                    give_pokemons(g, &[evolution], player);
                 }
-            } else {
-                let price = shop::get_sell_price(g, pid, g.state.special_game_rule);
-                models::player::add_money(g, player, price, true);
             }
         }
+        give_pokemons(g, &units, player);
     }
     if let Some(&item) = choice.items.get(choice_index) {
         if is_gift(item) {
             pick_gift(g, item, player);
+        } else if Z_CRYSTALS.contains(&item) {
+            models::player::pick_z_move(g, player, item);
         } else if WANDS.contains(&item) {
             g.world.players[player].fairy_wands.push(item);
             models::player::update_fairy_wands(g, player);
+        } else if SYNERGY_GEMS.contains(&item) {
+            if let Some(t) = synergy_given_by_gem(item) {
+                let bonuses = &mut g.world.players[player].bonus_synergies;
+                if let Some((_, v)) = bonuses.iter_mut().find(|(s, _)| *s == t) {
+                    *v += 1.0;
+                } else {
+                    bonuses.push((t, 1.0));
+                }
+            }
+            g.world.players[player].items.push(item);
+            models::player::update_synergies(g, player);
         } else {
             g.world.players[player].items.push(item);
         }
@@ -426,24 +491,30 @@ pub(crate) fn pick_choice_base(
     }
 }
 
-// port of game-room.ts:computeRoundDamage(opponentTeam, stageLevel) — game-side callers pass the
-// fight index and team (the combat core inlines the classic formula in on_finish)
+// port of game-room.ts:computeRoundDamage(opponentTeam, stageLevel, opponentPlayer) — game-side
+// callers pass the fight index and team (the combat core inlines the classic formula in on_finish)
 pub fn compute_round_damage(
     g: &mut Game,
     fight: usize,
     opponent_team: crate::core::pokemon_entity::Team,
     stage_level: f64,
+    opponent_player: Option<Seat>,
 ) -> f64 {
     let base = (stage_level / 2.0).ceil();
-    if g.state.game_mode == GameMode::DOUBLE_UP {
-        return base;
+    let mut damage = if g.state.game_mode == GameMode::DOUBLE_UP {
+        base
+    } else {
+        let sim = &g.fights[fight].sim;
+        base + sim
+            .team_values(opponent_team)
+            .into_iter()
+            .filter(|id| !sim[*id].is_spawn && sim[*id].passive != Passive::INANIMATE)
+            .count() as f64
+    };
+    if opponent_player.is_some_and(|p| g.world.players[p].atlas.has("magnezone")) {
+        damage += 3.0;
     }
-    let sim = &g.fights[fight].sim;
-    base + sim
-        .team_values(opponent_team)
-        .into_iter()
-        .filter(|id| !sim[*id].is_spawn && sim[*id].passive != Passive::INANIMATE)
-        .count() as f64
+    damage
 }
 
 // port of game-room.ts:rankPlayers (+ sortPlayers)
@@ -547,31 +618,5 @@ pub fn pick_gift(g: &mut Game, gift: Gift, player: Seat) {
 
 // port of GiftShop.ts:Gifts
 pub fn is_gift(item: Item) -> bool {
-    matches!(
-        item,
-        Item::BERRIES_GIFT
-            | Item::SWEETS_GIFT
-            | Item::DITTO_GIFT
-            | Item::TICKET_BUNDLE
-            | Item::HATCH_BUNDLE
-            | Item::REGIONAL_TOUR
-            | Item::BANQUET
-            | Item::SMALL_EXP_GIFT
-            | Item::GEMS_BUNDLE
-            | Item::POTION
-            | Item::FORAGE_BAG
-            | Item::PRETTY_BOX
-            | Item::COLLECTION_BOX
-            | Item::LARGE_EXP_GIFT
-            | Item::UNCOMMON_GIFT
-            | Item::RARE_GIFT
-            | Item::COMMON_GIFT
-            | Item::EPIC_GIFT
-            | Item::ULTRA_GIFT
-            | Item::UNIQUE_GIFT
-            | Item::LEGENDARY_GIFT
-            | Item::STAR_GIFT
-            | Item::TOOLBOX
-            | Item::DELUXE_BOX
-    )
+    GIFTS.contains(&item)
 }

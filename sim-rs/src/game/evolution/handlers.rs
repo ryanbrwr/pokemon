@@ -96,8 +96,7 @@ pub(super) fn hatch_evolve_with_args(g: &mut Game, pokemon: Pid, player: Seat, a
     let evolved = transform(g, pokemon, player, args);
     let p = &g.world.pokemons[pokemon.0 as usize];
     if p.name == Pkm::EGG && p.shiny {
-        // player.atlasManager.emera += 1 (AtlasManager belongs to the game-loop port)
-        g.world.unsupported("game:atlasManager:emera:hatch");
+        g.world.players[player].atlas.emera += 1.0;
     }
     evolved
 }

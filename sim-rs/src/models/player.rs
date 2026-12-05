@@ -119,8 +119,6 @@ pub struct Player {
     pub regional_pokemons: Vec<Pkm>,
     pub pokemons_played: Vec<String>,
     pub titles: Vec<String>,
-    /// v7 `atlasManager.unlockedNodes` (node ids, insertion ordered)
-    pub atlas_unlocked_nodes: Vec<String>,
     pub bonus_synergies: Vec<(Synergy, f64)>,
     pub light_x: i32,
     pub light_y: i32,
@@ -157,8 +155,60 @@ pub struct Player {
     pub pending_wand_choice_ids: Vec<String>,
     /// ids of wand choices cancelled by updateFairyWands, in cancellation order
     pub cancelled_wand_choice_ids: Vec<String>,
-    /// `player.pendingPokemonsToGive` (given by game-room when bench space frees up)
+    /// `player.atlasManager` (atlas-manager.ts)
+    pub atlas: AtlasManager,
+    /// `player.experienceManager.maxLevel`
+    pub max_level: f64,
+    /// `player.extraScarves`
+    pub extra_scarves: f64,
+    /// `player.lifeByStage` (sparse JS array: `None` = hole)
+    pub life_by_stage: Vec<Option<f64>>,
+    /// `player.pendingPokemonsToGive`
     pub pending_pokemons_to_give: Vec<Pid>,
+    /// `player.gameStats.totalInterestsEarned`
+    pub total_interests_earned: f64,
+    /// the `pokemon` of every `player.pokemonsTrainingInDojo` entry, in order (kept in sync by the game)
+    pub dojo_pokemons: Vec<Pid>,
+}
+
+/// port of models/colyseus-models/atlas-manager.ts (schema fields + grovyleRewardStage)
+#[derive(Clone, Debug)]
+pub struct AtlasManager {
+    pub emera: f64,
+    /// `unlockedNodes` SetSchema<AtlasNodeId>, insertion order
+    pub unlocked_nodes: Vec<String>,
+    /// `legendaries` ArraySchema<PkmProposition | "">
+    pub legendaries: Vec<String>,
+    pub symbols: Vec<Synergy>,
+    pub grovyle_reward_stage: Option<f64>,
+}
+
+impl Default for AtlasManager {
+    fn default() -> Self {
+        AtlasManager {
+            emera: 0.0,
+            unlocked_nodes: vec!["root".to_string()],
+            legendaries: vec![String::new(); NB_LEGENDARY_PROPOSITIONS],
+            symbols: vec![],
+            grovyle_reward_stage: None,
+        }
+    }
+}
+
+/// config/game/pokemons.ts:NB_LEGENDARY_PROPOSITIONS
+pub const NB_LEGENDARY_PROPOSITIONS: usize = 6;
+
+impl AtlasManager {
+    /// `unlockedNodes.has(node)`
+    pub fn has(&self, node: &str) -> bool {
+        self.unlocked_nodes.iter().any(|n| n == node)
+    }
+    /// `unlockedNodes.add(node)`
+    pub fn add(&mut self, node: &str) {
+        if !self.has(node) {
+            self.unlocked_nodes.push(node.to_string());
+        }
+    }
 }
 
 /// models/colyseus-models/history-item.ts
@@ -250,7 +300,6 @@ impl Player {
             berry_trees_stages: vec![1.0, 1.0, 1.0],
             regional_pokemons: vec![],
             pokemons_played: vec![],
-            atlas_unlocked_nodes: vec![],
             titles: vec![],
             bonus_synergies: vec![],
             light_x: 3,
@@ -278,7 +327,13 @@ impl Player {
             double_up_partner_id: String::new(),
             pending_wand_choice_ids: vec![],
             cancelled_wand_choice_ids: vec![],
+            atlas: AtlasManager::default(),
+            max_level: 9.0,
+            extra_scarves: 0.0,
+            life_by_stage: vec![],
             pending_pokemons_to_give: vec![],
+            total_interests_earned: 0.0,
+            dojo_pokemons: vec![],
         }
     }
 
@@ -326,7 +381,7 @@ impl Player {
     // port of synergies.ts:hasSynergyActive
     /// `player.atlasManager.unlockedNodes.has(node)`
     pub fn atlas_has_node(&self, node: &str) -> bool {
-        self.atlas_unlocked_nodes.iter().any(|n| n == node)
+        self.atlas.has(node)
     }
 
     pub fn has_synergy_active(&self, t: Synergy) -> bool {
@@ -545,7 +600,7 @@ fn apply_player_state(sim: &mut Simulation, idx: usize, s: &PlayerState) {
         p.team = v;
     }
     if let Some(v) = &s.atlas_unlocked_nodes {
-        p.atlas_unlocked_nodes = v.clone();
+        p.atlas.unlocked_nodes = v.clone();
     }
     if let Some(v) = &s.ground_holes {
         p.ground_holes = v.clone();
@@ -704,7 +759,8 @@ fn update_artificial_items(sim: &mut Simulation, player: usize, prev: &[(Synergy
 }
 
 // port of player.ts:getScarvesItemsWithNbScarves
-fn scarves_with_nb(sim: &Simulation, player: usize, mut n: i64) -> Vec<Item> {
+fn scarves_with_nb(sim: &Simulation, player: usize, n: i64) -> Vec<Item> {
+    let mut n = n + sim.players[player].extra_scarves as i64;
     let mut i = 0;
     let mut out = vec![];
     while n > 0 {
@@ -762,13 +818,14 @@ fn update_tms(sim: &mut Simulation, player: usize, previous: &HashMap<Synergy, f
         for tm in tms.iter().skip(n).take(p - n) {
             remove_in_array(&mut sim.players[player].items, *tm);
             let ability = ability_per_tm(*tm);
-            let holder = sim.players[player].board.keys().into_iter().find(|q| Some(sim.pokemons[q.0 as usize].tm) == ability);
+            let mut candidates = sim.players[player].board.keys();
+            candidates.extend(sim.players[player].dojo_pokemons.iter().copied());
+            let holder = candidates.into_iter().find(|q| Some(sim.pokemons[q.0 as usize].tm) == ability);
             if let Some(h) = holder {
-                let base = crate::data::get_pokemon_data(sim.pokemons[h.0 as usize].name);
                 let q = &mut sim.pokemons[h.0 as usize];
                 q.tm = Ability::DEFAULT;
-                q.skill = base.skill;
-                q.max_pp = base.pp;
+                q.skill = q.base_skill;
+                q.max_pp = q.base_max_pp;
             }
         }
     }
@@ -1134,11 +1191,10 @@ pub(crate) fn on_light_change(sim: &mut Simulation, player: usize, has_light_act
         if let Some((pid, _)) = sim.players[player].board.slot(i) {
             let (lx, ly) = (sim.players[player].light_x, sim.players[player].light_y);
             let p = &sim.pokemons[pid.0 as usize];
-            let in_spotlight = has_light_active && ((p.position_x == lx && p.position_y == ly) || p.items.has(Item::SHINY_STONE));
+            let in_spotlight = has_light_active && p.position_x == lx && p.position_y == ly;
             match p.passive {
                 // PassiveEffects[PRISM] / [BLOSSOM] OnSpotlightChangeEffect
                 Passive::PRISM | Passive::BLOSSOM => {
-                    let in_spotlight = in_spotlight || p.items.has(Item::SHINY_STONE);
                     let (base, lit) = if p.passive == Passive::PRISM { (Pkm::NECROZMA, Pkm::ULTRA_NECROZMA) } else { (Pkm::CHERRIM, Pkm::CHERRIM_SUNLIGHT) };
                     if p.name == base && in_spotlight {
                         transform_pokemon(sim, player, pid, lit);
@@ -1228,7 +1284,7 @@ fn update_bug_nest(sim: &mut Simulation, player: usize) {
     let nest = sim.players[player].board.keys().into_iter().find(|p| sim.pokemons[p.0 as usize].name == Pkm::BUG_NEST);
     match (has_nest, nest) {
         (true, None) => {
-            if let Some((x, y)) = get_first_available_position_on_board(sim, player, 1.0) {
+            if let Some((x, y)) = get_first_available_position_on_board(sim, player, 3.0) {
                 let pid = create_pokemon_from_name(sim, Pkm::BUG_NEST);
                 sim.pokemons[pid.0 as usize].position_x = x;
                 sim.pokemons[pid.0 as usize].position_y = y;
@@ -1331,7 +1387,10 @@ pub fn create_random_egg(sim: &mut Simulation, player: usize, shiny: bool) -> Pi
 // port of eggs.ts:giveRandomEgg
 pub fn give_random_egg(sim: &mut Simulation, player: usize, shiny: bool) -> Option<Pid> {
     let egg = create_random_egg(sim, player, shiny);
-    let x = (0..8).find(|x| get_pokemon_at(sim, player, *x, 0).is_none())?;
+    let Some(x) = (0..8).find(|x| get_pokemon_at(sim, player, *x, 0).is_none()) else {
+        sim.players[player].pending_pokemons_to_give.push(egg);
+        return Some(egg);
+    };
     sim.pokemons[egg.0 as usize].position_x = x;
     sim.pokemons[egg.0 as usize].position_y = 0;
     sim.players[player].board.set(egg, ());
@@ -1344,16 +1403,21 @@ pub fn give_random_egg(sim: &mut Simulation, player: usize, shiny: bool) -> Opti
 // port of player.ts:addExperience + experience-manager.ts:addExperience; returns the xp actually gained
 pub fn add_experience(sim: &mut Simulation, player: usize, value: f64) -> f64 {
     let exp_table = |level: f64| data().config["experience"]["ExpTable"][crate::js::json_number(level)].as_f64().unwrap_or(f64::NAN);
-    let max_level = data().config["experience"]["MAX_LEVEL"].as_f64().unwrap_or(9.0);
+    let max_level = sim.players[player].max_level;
     let mut exp_to_add = value;
+    let can_level_up = sim.players[player].level < max_level;
     // canLevelUpWithXP
-    while sim.players[player].experience + exp_to_add >= exp_table(sim.players[player].level) && sim.players[player].level < max_level {
+    while can_level_up && sim.players[player].experience + exp_to_add >= exp_table(sim.players[player].level) && sim.players[player].level < max_level {
         exp_to_add -= exp_table(sim.players[player].level);
         sim.players[player].level += 1.0;
     }
-    if sim.players[player].level < max_level {
+    if !can_level_up {
+        exp_to_add = value;
+    } else if sim.players[player].level < max_level {
         sim.players[player].experience += exp_to_add;
         exp_to_add = 0.0;
+    } else {
+        sim.players[player].experience = 0.0;
     }
     if sim.players[player].level >= 9.0 && sim.players[player].items.contains(&Item::MISSION_ORDER_BLUE) {
         complete_mission_order(sim, player, Item::MISSION_ORDER_BLUE);

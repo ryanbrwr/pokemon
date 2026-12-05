@@ -8765,6 +8765,13 @@ pub const Z_MOVES: [Ability; 32] = [Ability::ACID_DOWNPOUR, Ability::ALL_OUT_PUM
 pub const SYNERGY_ITEMS: [Item; 56] = [Item::OLD_AMBER, Item::DAWN_STONE, Item::WATER_STONE, Item::THUNDER_STONE, Item::FIRE_STONE, Item::MOON_STONE, Item::DUSK_STONE, Item::LEAF_STONE, Item::ICE_STONE, Item::MACHO_BRACE, Item::LIGHT_BALL, Item::DRAGON_SCALE, Item::POKERUS_VIAL, Item::METRONOME, Item::METAL_COAT, Item::AIR_BALLOON, Item::PROTECTOR, Item::ELECTIRIZER, Item::MAGMARIZER, Item::EXPLORER_KIT, Item::SPELL_TAG, Item::SHED_SHELL, Item::COOKING_POT, Item::RUNNING_SHOES, Item::BERSERK_GENE, Item::SURFBOARD, Item::INCENSE, Item::FRIEND_BOW, Item::SHINY_STONE, Item::FIRE_MEMORY, Item::FOSSIL_MEMORY, Item::PSYCHIC_MEMORY, Item::WATER_MEMORY, Item::ELECTRIC_MEMORY, Item::FAIRY_MEMORY, Item::DARK_MEMORY, Item::GRASS_MEMORY, Item::ICE_MEMORY, Item::FIGHTING_MEMORY, Item::POISON_MEMORY, Item::SOUND_MEMORY, Item::STEEL_MEMORY, Item::FLYING_MEMORY, Item::ROCK_MEMORY, Item::GROUND_MEMORY, Item::FIELD_MEMORY, Item::GHOST_MEMORY, Item::LIGHT_MEMORY, Item::NORMAL_MEMORY, Item::BUG_MEMORY, Item::GOURMET_MEMORY, Item::MONSTER_MEMORY, Item::AQUATIC_MEMORY, Item::DRAGON_MEMORY, Item::FLORA_MEMORY, Item::TERA_ORB];
 pub const ITEM_COMPONENTS_SINGLE_FOSSIL: [Item; 10] = [Item::MIRACLE_SEED, Item::MYSTIC_WATER, Item::HEART_SCALE, Item::NEVER_MELT_ICE, Item::CHARCOAL, Item::MAGNET, Item::BLACK_GLASSES, Item::TWISTED_SPOON, Item::SILK_SCARF, Item::FOSSIL_STONE];
 pub const DUBIOUS_GADGETS: [Item; 7] = [Item::DIRE_HIT, Item::DUBIOUS_DISC, Item::EJECT_BUTTON, Item::GRIP_CLAW, Item::LUCKY_PUNCH, Item::PROGRESS_DEVICE, Item::UTILITY_UMBRELLA];
+pub const MUSHROOMS: [Item; 3] = [Item::TINY_MUSHROOM, Item::BIG_MUSHROOM, Item::BALM_MUSHROOM];
+pub const SYNERGY_ITEMS_NO_SPECIAL: [Item; 29] = [Item::OLD_AMBER, Item::DAWN_STONE, Item::WATER_STONE, Item::THUNDER_STONE, Item::FIRE_STONE, Item::MOON_STONE, Item::DUSK_STONE, Item::LEAF_STONE, Item::ICE_STONE, Item::MACHO_BRACE, Item::LIGHT_BALL, Item::DRAGON_SCALE, Item::POKERUS_VIAL, Item::METRONOME, Item::METAL_COAT, Item::AIR_BALLOON, Item::PROTECTOR, Item::ELECTIRIZER, Item::MAGMARIZER, Item::EXPLORER_KIT, Item::SPELL_TAG, Item::SHED_SHELL, Item::COOKING_POT, Item::RUNNING_SHOES, Item::BERSERK_GENE, Item::SURFBOARD, Item::INCENSE, Item::FRIEND_BOW, Item::SHINY_STONE];
+pub const MISSION_ORDERS: [Item; 6] = [Item::MISSION_ORDER_PINK, Item::MISSION_ORDER_RED, Item::MISSION_ORDER_BLUE, Item::MISSION_ORDER_GREEN, Item::MISSION_ORDER_GOLD, Item::MISSION_ORDER_BLACK];
+pub const ITEM_COMPONENTS_NO_SCARF: [Item; 9] = [Item::MIRACLE_SEED, Item::MYSTIC_WATER, Item::HEART_SCALE, Item::NEVER_MELT_ICE, Item::CHARCOAL, Item::MAGNET, Item::BLACK_GLASSES, Item::TWISTED_SPOON, Item::FOSSIL_STONE];
+pub const GIFTS: [Item; 26] = [Item::BERRIES_GIFT, Item::SWEETS_GIFT, Item::DITTO_GIFT, Item::TICKET_BUNDLE, Item::HATCH_BUNDLE, Item::REGIONAL_TOUR, Item::BANQUET, Item::SMALL_EXP_GIFT, Item::GEMS_BUNDLE, Item::POTION, Item::FORAGE_BAG, Item::PRETTY_BOX, Item::COLLECTION_BOX, Item::LARGE_EXP_GIFT, Item::EMERA, Item::GOLDEN_EMERA, Item::UNCOMMON_GIFT, Item::RARE_GIFT, Item::COMMON_GIFT, Item::EPIC_GIFT, Item::ULTRA_GIFT, Item::UNIQUE_GIFT, Item::LEGENDARY_GIFT, Item::STAR_GIFT, Item::TOOLBOX, Item::DELUXE_BOX];
+pub const DISHES_GOING_TO_INVENTORY: [Item; 7] = [Item::TART_APPLE, Item::SWEET_APPLE, Item::SIRUPY_APPLE, Item::TINY_MUSHROOM, Item::BIG_MUSHROOM, Item::BALM_MUSHROOM, Item::NANAB_BERRY];
+pub const EEVEELUTIONS: [Pkm; 8] = [Pkm::VAPOREON, Pkm::JOLTEON, Pkm::FLAREON, Pkm::ESPEON, Pkm::UMBREON, Pkm::LEAFEON, Pkm::SYLVEON, Pkm::GLACEON];
 /// upstream `PkmFamily` (`Pokemon`)
 pub fn pkm_family(k: Pkm) -> Option<Pkm> {
     match k {
@@ -11455,6 +11462,88 @@ pub fn weather_associated_to_synergy(k: Synergy) -> Option<Weather> {
 }
 
 pub const WEATHER_ASSOCIATED_TO_SYNERGY_KEYS: [Synergy; 13] = [Synergy::GRASS, Synergy::FIRE, Synergy::WATER, Synergy::GROUND, Synergy::FAIRY, Synergy::ICE, Synergy::ELECTRIC, Synergy::DARK, Synergy::FLYING, Synergy::WILD, Synergy::POISON, Synergy::GHOST, Synergy::NORMAL];
+
+/// upstream `ZMovesByCrystal` (`ZMoves`)
+pub fn z_moves_by_crystal(k: Item) -> Option<Ability> {
+    match k {
+        Item::ALUMINIUM_Z => Some(Ability::GIZMOS_AND_GADGETS),
+        Item::ANTHROPIUM_Z => Some(Ability::KNOWLEDGE_IS_POWER),
+        Item::AQUARIUM_Z => Some(Ability::STOKED_SPARKSURFER),
+        Item::BUGINIUM_Z => Some(Ability::SAVAGE_SPIN_OUT),
+        Item::COLOSSIUM_Z => Some(Ability::KAIJU_ATTACK),
+        Item::CONCERTIUM_Z => Some(Ability::OCEANIC_OPERETTA),
+        Item::DARKIUM_Z => Some(Ability::BLACK_HOLE_ECLIPSE),
+        Item::DELICIUM_Z => Some(Ability::FOOD_FIGHT),
+        Item::DIAPERIUM_Z => Some(Ability::BABY_BOOM),
+        Item::DRAGONIUM_Z => Some(Ability::DEVASTATING_DRAKE),
+        Item::ELECTRIUM_Z => Some(Ability::GIGAVOLT_HAVOC),
+        Item::FAIRIUM_Z => Some(Ability::TWINKLE_TACKLE),
+        Item::FERALIUM_Z => Some(Ability::CALL_OF_THE_WILD),
+        Item::FIELDIUM_Z => Some(Ability::FURIOUS_STAMPEDE),
+        Item::FIGHTIUM_Z => Some(Ability::ALL_OUT_PUMMELING),
+        Item::FIRIUM_Z => Some(Ability::INFERNO_OVERDRIVE),
+        Item::FLYNIUM_Z => Some(Ability::SUPERSONIC_SKYSTRIKE),
+        Item::GHOSTIUM_Z => Some(Ability::NEVER_ENDING_NIGHTMARE),
+        Item::GRASSIUM_Z => Some(Ability::BLOOM_DOOM),
+        Item::GROUNDIUM_Z => Some(Ability::TECTONIC_RAGE),
+        Item::ICIUM_Z => Some(Ability::SUBZERO_SLAMMER),
+        Item::NORMALIUM_Z => Some(Ability::BREAKNECK_BLITZ),
+        Item::PETALIUM_Z => Some(Ability::GIANT_RAFFLESIA),
+        Item::PETROLIUM_Z => Some(Ability::PALAEO_COLLAPSE),
+        Item::PHOTONIUM_Z => Some(Ability::LIGHT_THAT_BURNS_THE_SKY),
+        Item::POISONIUM_Z => Some(Ability::ACID_DOWNPOUR),
+        Item::PSYCHIUM_Z => Some(Ability::SHATTERED_PSYCHE),
+        Item::ROCKIUM_Z => Some(Ability::CONTINENTAL_CRUSH),
+        Item::SLIMIUM_Z => Some(Ability::PURPLE_RAIN),
+        Item::STELLARIUM_Z => Some(Ability::TERA_BLAST),
+        Item::STEELIUM_Z => Some(Ability::CORKSCREW_CRASH),
+        Item::WATERIUM_Z => Some(Ability::HYDRO_VORTEX),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const Z_MOVES_BY_CRYSTAL_KEYS: [Item; 32] = [Item::ALUMINIUM_Z, Item::ANTHROPIUM_Z, Item::AQUARIUM_Z, Item::BUGINIUM_Z, Item::COLOSSIUM_Z, Item::CONCERTIUM_Z, Item::DARKIUM_Z, Item::DELICIUM_Z, Item::DIAPERIUM_Z, Item::DRAGONIUM_Z, Item::ELECTRIUM_Z, Item::FAIRIUM_Z, Item::FERALIUM_Z, Item::FIELDIUM_Z, Item::FIGHTIUM_Z, Item::FIRIUM_Z, Item::FLYNIUM_Z, Item::GHOSTIUM_Z, Item::GRASSIUM_Z, Item::GROUNDIUM_Z, Item::ICIUM_Z, Item::NORMALIUM_Z, Item::PETALIUM_Z, Item::PETROLIUM_Z, Item::PHOTONIUM_Z, Item::POISONIUM_Z, Item::PSYCHIUM_Z, Item::ROCKIUM_Z, Item::SLIMIUM_Z, Item::STELLARIUM_Z, Item::STEELIUM_Z, Item::WATERIUM_Z];
+
+/// upstream `SynergyGivenByGem` (`Item`)
+pub fn synergy_given_by_gem(k: Item) -> Option<Synergy> {
+    match k {
+        Item::NORMAL_GEM => Some(Synergy::NORMAL),
+        Item::GRASS_GEM => Some(Synergy::GRASS),
+        Item::FIRE_GEM => Some(Synergy::FIRE),
+        Item::WATER_GEM => Some(Synergy::WATER),
+        Item::ELECTRIC_GEM => Some(Synergy::ELECTRIC),
+        Item::FIGHTING_GEM => Some(Synergy::FIGHTING),
+        Item::PSYCHIC_GEM => Some(Synergy::PSYCHIC),
+        Item::DARK_GEM => Some(Synergy::DARK),
+        Item::STEEL_GEM => Some(Synergy::STEEL),
+        Item::GROUND_GEM => Some(Synergy::GROUND),
+        Item::POISON_GEM => Some(Synergy::POISON),
+        Item::DRAGON_GEM => Some(Synergy::DRAGON),
+        Item::FIELD_GEM => Some(Synergy::FIELD),
+        Item::MONSTER_GEM => Some(Synergy::MONSTER),
+        Item::HUMAN_GEM => Some(Synergy::HUMAN),
+        Item::AQUATIC_GEM => Some(Synergy::AQUATIC),
+        Item::BUG_GEM => Some(Synergy::BUG),
+        Item::FLYING_GEM => Some(Synergy::FLYING),
+        Item::FLORA_GEM => Some(Synergy::FLORA),
+        Item::ROCK_GEM => Some(Synergy::ROCK),
+        Item::GHOST_GEM => Some(Synergy::GHOST),
+        Item::FAIRY_GEM => Some(Synergy::FAIRY),
+        Item::ICE_GEM => Some(Synergy::ICE),
+        Item::FOSSIL_GEM => Some(Synergy::FOSSIL),
+        Item::SOUND_GEM => Some(Synergy::SOUND),
+        Item::ARTIFICIAL_GEM => Some(Synergy::ARTIFICIAL),
+        Item::LIGHT_GEM => Some(Synergy::LIGHT),
+        Item::WILD_GEM => Some(Synergy::WILD),
+        Item::AMORPHOUS_GEM => Some(Synergy::AMORPHOUS),
+        Item::GOURMET_GEM => Some(Synergy::GOURMET),
+        #[allow(unreachable_patterns)]
+        _ => None,
+    }
+}
+
+pub const SYNERGY_GIVEN_BY_GEM_KEYS: [Item; 30] = [Item::NORMAL_GEM, Item::GRASS_GEM, Item::FIRE_GEM, Item::WATER_GEM, Item::ELECTRIC_GEM, Item::FIGHTING_GEM, Item::PSYCHIC_GEM, Item::DARK_GEM, Item::STEEL_GEM, Item::GROUND_GEM, Item::POISON_GEM, Item::DRAGON_GEM, Item::FIELD_GEM, Item::MONSTER_GEM, Item::HUMAN_GEM, Item::AQUATIC_GEM, Item::BUG_GEM, Item::FLYING_GEM, Item::FLORA_GEM, Item::ROCK_GEM, Item::GHOST_GEM, Item::FAIRY_GEM, Item::ICE_GEM, Item::FOSSIL_GEM, Item::SOUND_GEM, Item::ARTIFICIAL_GEM, Item::LIGHT_GEM, Item::WILD_GEM, Item::AMORPHOUS_GEM, Item::GOURMET_GEM];
 
 /// upstream `TMPerAbility` (`Item`)
 pub fn tm_per_ability(k: Ability) -> Option<Item> {
