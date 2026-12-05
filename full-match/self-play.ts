@@ -15,7 +15,7 @@ import { BattleResult, GamePhaseState, Rarity } from "../.full-upstream/app/type
 import { Ability } from "../.full-upstream/app/types/enum/Ability"
 import { ItemComponents, SynergyGivenByItem } from "../.full-upstream/app/types/enum/Item"
 import { getSellPrice } from "../.full-upstream/app/models/shop"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { Pkm } from "../.full-upstream/app/types/enum/Pokemon"
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
 import { getMaxTeamSize } from "../.full-upstream/app/utils/board"
@@ -133,7 +133,7 @@ const keys = Object.keys(policyBounds) as (keyof Policy)[]
 const positionSensitivePokemon = new Set([Pkm.DITTO, Pkm.MELTAN, Pkm.MANTYKE, Pkm.REMORAID])
 
 function ordinaryReversibleMove(unit: Pokemon) {
-  return !positionSensitivePokemon.has(unit.name) && unit.evolutionRule.type !== EvolutionRuleType.PLACEMENT &&
+  return !positionSensitivePokemon.has(unit.name) && unit.evolutionRule.type !== EvolutionType.PLACEMENT &&
     !PassiveEffects[unit.passive]?.some(effect => effect instanceof OnChangePositionEffect || effect instanceof OnSpotlightChangeEffect) &&
     (unit.positionY > 0 || !unit.items.size && (!unit.tm || unit.tm === Ability.DEFAULT))
 }

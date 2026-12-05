@@ -4,7 +4,7 @@ import { OnItemDroppedEffect } from "../.full-upstream/app/core/effects/effect"
 import { ItemEffects } from "../.full-upstream/app/core/effects/items"
 import { PassiveEffects } from "../.full-upstream/app/core/effects/passives"
 import { PVEStages } from "../.full-upstream/app/models/pve-stages"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { Item, ItemComponents, SynergyGivenByItem, UnholdableItems } from "../.full-upstream/app/types/enum/Item"
 import { fight } from "../engine"
 import { captureSide } from "../replays"
@@ -39,7 +39,7 @@ export function lateCombatEvaluator(room: TrainingRoom, player: Player) {
 export function testItemHolder(room: TrainingRoom, player: Player, item: Item, holders: Pokemon[]) {
   if (holders.length < 2 || ItemComponents.includes(item) || item in SynergyGivenByItem ||
     (UnholdableItems as readonly Item[]).includes(item) || ItemEffects[item]?.some(effect => effect instanceof OnItemDroppedEffect)) return
-  const eligible = holders.slice(0, 3).filter(unit => unit.canHoldItems && unit.evolutionRule.type !== EvolutionRuleType.ITEM &&
+  const eligible = holders.slice(0, 3).filter(unit => unit.canHoldItems && unit.evolutionRule.type !== EvolutionType.ITEM &&
     !PassiveEffects[unit.passive]?.some(effect => effect instanceof OnItemDroppedEffect))
   if (eligible[0] !== holders[0] || eligible.length < 2) return
   const evaluate = lateCombatEvaluator(room, player)

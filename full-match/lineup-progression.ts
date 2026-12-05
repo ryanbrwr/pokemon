@@ -1,5 +1,5 @@
 import type { Pokemon } from "../.full-upstream/app/models/colyseus-models/pokemon"
-import { EvolutionRuleType } from "../.full-upstream/app/types/EvolutionRules"
+import { EvolutionType } from "../.full-upstream/app/types/EvolutionRules"
 import { Rarity } from "../.full-upstream/app/types/enum/Game"
 import { Item } from "../.full-upstream/app/types/enum/Item"
 import { Pkm, PkmFamily } from "../.full-upstream/app/types/enum/Pokemon"
@@ -32,13 +32,12 @@ export function lineupProgression(options: Options) {
   const bench = owned.filter(unit => unit.positionY === 0 && !lineup.includes(unit) && usable(unit))
   const groups = new Map<Pkm, Pokemon[]>()
   for (const unit of owned) {
-    if (unit.items.has(Item.EVIOLITE)) continue
     const group = groups.get(unit.name)
     if (group) group.push(unit)
     else groups.set(unit.name, [unit])
   }
   function forecast(unit: Pokemon, stock: Pokemon[]) {
-    if (unit.evolutionRule.type !== EvolutionRuleType.COUNT || unit.evolution === Pkm.DEFAULT) return
+    if (unit.evolutionRule.type !== EvolutionType.COUNT || unit.evolution === Pkm.DEFAULT) return
     const evolution = options.copy(unit.evolution)
     if (!evolution) return
     const holder = stock.find(other => other.positionY > 0 && other.items.size)
