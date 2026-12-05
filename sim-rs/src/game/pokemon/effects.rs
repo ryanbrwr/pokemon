@@ -180,7 +180,17 @@ fn ground_dig(g: &mut Game, player: Seat) {
                     true,
                 ),
                 Item::TREASURE_BOX => {
-                    let items = pick_n_random_in(&mut g.world.rng, &ITEM_COMPONENTS, 2);
+                    let picked = pick_n_random_in(&mut g.world.rng, &crate::enums::ITEM_COMPONENTS_SINGLE_FOSSIL, 2);
+                    let items: Vec<Item> = picked
+                        .into_iter()
+                        .map(|item| {
+                            if item == Item::FOSSIL_STONE {
+                                pick_random_in(&mut g.world.rng, &crate::enums::FOSSIL_STONES).unwrap_or(item)
+                            } else {
+                                item
+                            }
+                        })
+                        .collect();
                     g.world.players[player].items.extend(items);
                 }
                 _ if SYNERGY_GEMS.contains(&item) => {
