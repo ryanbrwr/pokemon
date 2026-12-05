@@ -6,13 +6,14 @@ use crate::{
     enums::*,
     game::{Game, Seat, enums::GamePhaseState, pokemon, utils},
     models::pokemon::Pid,
-    training::rich::{GLOBAL, GROUP_LIMITS, GROUPS, UNIT},
+    training::rich::{GLOBAL, GROUP_LIMITS, GROUPS, TRAITS, UNIT},
 };
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-const STATIC: usize = 61;
+const STATIC: usize = 30 + TRAITS;
+const T: usize = 23 + TRAITS;
 const DYNAMIC: usize = 30;
 const _: () = assert!(STATIC + DYNAMIC == UNIT);
 
@@ -29,8 +30,34 @@ static ITEM_VALUE: LazyLock<Value> = LazyLock::new(|| {
     json(include_str!("../../../full-match/benchmark/item-effects-2.json"))["base"].take()
 });
 
-/// Static unit descriptor (61): base stats (10), rarity (9), stars and evolution (4),
-/// types (31), ability flags (3), power score, measured value, additional and regional (4).
+/// Measured unit value; a unit measured before it existed (v7 Megas, Terapagos Terastal...) takes
+/// the value of the form it evolves from, the nearest measured one up the chain.
+fn unit_value(name: Pkm) -> f64 {
+    static PREVIOUS: LazyLock<HashMap<Pkm, Pkm>> = LazyLock::new(|| {
+        let mut m = HashMap::new();
+        for (&n, u) in &data::data().units {
+            for &e in std::iter::once(&u.evolution).chain(u.evolutions.iter()) {
+                if e != Pkm::DEFAULT && e != n {
+                    m.entry(e).or_insert(n);
+                }
+            }
+        }
+        m
+    });
+    let mut cur = name;
+    for _ in 0..8 {
+        if let Some(v) = UNIT_VALUE[cur.as_str()].as_f64() {
+            return v;
+        }
+        match PREVIOUS.get(&cur) {
+            Some(&p) => cur = p,
+            None => break,
+        }
+    }
+    0.
+}
+/// Static unit descriptor (30 + TRAITS): base stats (10), rarity (9), stars and evolution (4),
+/// types (TRAITS), ability flags (3), power score, measured value, additional and regional (4).
 static UNITS: LazyLock<HashMap<Pkm, [f64; STATIC]>> = LazyLock::new(|| {
     let d = data::data();
     let game = crate::game::data::game_data();
@@ -65,14 +92,14 @@ static UNITS: LazyLock<HashMap<Pkm, [f64; STATIC]>> = LazyLock::new(|| {
                 f[23 + *t as usize] = 1.;
             }
             if let Some(a) = d.abilities.get(&u.skill) {
-                f[54] = f64::from(a.requires_target);
-                f[55] = f64::from(a.can_crit_by_default);
+                f[T] = f64::from(a.requires_target);
+                f[T + 1] = f64::from(a.can_crit_by_default);
             }
-            f[56] = f64::from(u.passive != Passive::NONE);
-            f[57] = game.pokemons.get(name.as_str()).map_or(0., |p| p.power_score / 10.);
-            f[58] = UNIT_VALUE[name.as_str()].as_f64().unwrap_or(0.) / 0.2;
-            f[59] = f64::from(u.additional);
-            f[60] = f64::from(u.regional);
+            f[T + 2] = f64::from(u.passive != Passive::NONE);
+            f[T + 3] = game.pokemons.get(name.as_str()).map_or(0., |p| p.power_score / 10.);
+            f[T + 4] = unit_value(name) / 0.2;
+            f[T + 5] = f64::from(u.additional);
+            f[T + 6] = f64::from(u.regional);
             (name, f.map(bounded))
         })
         .collect()
@@ -221,7 +248,7 @@ struct Context {
     /// Unit names the observing player owns, with copies.
     owned: HashMap<Pkm, usize>,
     families: Vec<Pkm>,
-    counts: [f64; 31],
+    counts: [f64; TRAITS],
 }
 fn unit_row(
     out: &mut Vec<f64>,
@@ -295,7 +322,7 @@ pub fn rich_observation(g: &Game, seat: Seat) -> Vec<f64> {
     for id in p.board.keys() {
         *owned.entry(g.world[id].name).or_insert(0usize) += 1;
     }
-    let mut counts = [0.; 31];
+    let mut counts = [0.; TRAITS];
     for (t, n) in p.synergies.entries() {
         counts[t as usize] = n;
     }

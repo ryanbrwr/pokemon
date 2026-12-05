@@ -9,11 +9,27 @@
 //! mean per opponent). The encoder reads `[state | global | pooled]`.
 use super::Matrix;
 
+/// Traits in the observation: every synergy (32 in v7, STELLAR last; 31 in 6.11.2).
+pub const TRAITS: usize = crate::enums::Synergy::ALL.len();
 /// Global numbers: economy and tempo (18), round history (10), held items (22),
-/// own traits (31 x 6), next opponent traits (31 x 2), opponents (7 x 8).
-pub const GLOBAL: usize = 18 + 10 + 22 + 31 * 6 + 31 * 2 + 7 * 8;
-/// Numbers per unit: static descriptor (61) and current state (30).
-pub const UNIT: usize = 61 + 30;
+/// own traits (TRAITS x 6), next opponent traits (TRAITS x 2), opponents (7 x 8).
+pub const GLOBAL: usize = 18 + 10 + 22 + TRAITS * 6 + TRAITS * 2 + 7 * 8;
+/// Numbers per unit: static descriptor (30 + TRAITS) and current state (30).
+pub const UNIT: usize = 30 + TRAITS + 30;
+/// The 6.11.2 layout (31 traits), which checkpoints trained before v7 expect.
+pub const V6_TRAITS: usize = 31;
+pub const V6_GLOBAL: usize = 18 + 10 + 22 + V6_TRAITS * 6 + V6_TRAITS * 2 + 7 * 8;
+pub const V6_UNIT: usize = 30 + V6_TRAITS + 30;
+/// Where a 6.11.2 vector needs zero columns inserted to read as the current layout, as
+/// `(index in the 6.11.2 vector, count)`, ascending. Global: after the own-trait block and after
+/// the next-opponent block. Unit: after the type one-hot (starts at 23).
+pub fn v6_global_inserts() -> [(usize, usize); 2] {
+    let own_end = 18 + 10 + 22 + V6_TRAITS * 6;
+    [(own_end, (TRAITS - V6_TRAITS) * 6), (own_end + V6_TRAITS * 2, (TRAITS - V6_TRAITS) * 2)]
+}
+pub fn v6_unit_inserts() -> [(usize, usize); 1] {
+    [(23 + V6_TRAITS, TRAITS - V6_TRAITS)]
+}
 /// Unit groups: board, bench, shop and seven opponent boards.
 pub const GROUPS: usize = 10;
 /// Units each group may hold.

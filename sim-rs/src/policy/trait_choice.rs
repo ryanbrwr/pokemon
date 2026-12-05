@@ -16,8 +16,8 @@ static MODEL: LazyLock<Vec<(usize, Vec<f64>)>> = LazyLock::new(|| {
 /// The same early-game features the fitter reads from the stage-10 capture.
 pub fn features(g: &Game, s: Seat) -> Vec<f64> {
     let p = &g.world.players[s];
-    let mut owned = [0.; 31];
-    let mut shop = [0.; 31];
+    let mut owned = [0.; Synergy::ALL.len()];
+    let mut shop = [0.; Synergy::ALL.len()];
     let mut names = HashSet::new();
     for id in p.board.keys() {
         let u = &g.world[id];
