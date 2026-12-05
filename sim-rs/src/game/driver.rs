@@ -464,7 +464,7 @@ pub fn replay_with_trace(
                 let before = (g.state.phase, g.state.stage_level, g.state.game_finished);
                 fresh = false;
                 execute(&mut g, ev, &mut literal).map_err(|e| format!("event {events}: {e}"))?;
-                let command = matches!(tag, "D" | "P" | "V" | "G");
+                let command = matches!(tag, "D" | "P" | "V" | "G" | "A");
                 let transition =
                     before != (g.state.phase, g.state.stage_level, g.state.game_finished);
                 if capture_trace && (transition || command) {
