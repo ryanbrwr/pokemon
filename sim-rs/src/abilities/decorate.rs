@@ -25,20 +25,23 @@ impl AbilityStrategy for DecorateStrategy {
         ally.add_ability_power(sim, ap_boost, pokemon, 1.0, crit, false);
         match sim[pokemon].name {
             Pkm::ALCREMIE_VANILLA => ally.add_shield(sim, 80.0, pokemon, 1.0, crit),
-            Pkm::ALCREMIE_RUBY => ally.add_speed(sim, 30.0, pokemon, 1.0, crit, false),
+            Pkm::ALCREMIE_RUBY => ally.add_speed(sim, 40.0, pokemon, 1.0, crit, false),
             Pkm::ALCREMIE_MATCHA => ally.add_max_hp(sim, 60.0, pokemon, 1.0, crit, false),
             Pkm::ALCREMIE_MINT => {
                 ally.handle_heal(sim, 40.0, pokemon, 1.0, crit);
                 ally.add_special_defense(sim, 15.0, pokemon, 1.0, crit, false);
             }
-            Pkm::ALCREMIE_LEMON => ally.add_crit_chance(sim, 40.0, pokemon, 1.0, crit),
+            Pkm::ALCREMIE_LEMON => {
+                ally.add_crit_chance(sim, 30.0, pokemon, 1.0, crit);
+                ally.add_crit_power(sim, 30.0, pokemon, 1.0, crit);
+            }
             Pkm::ALCREMIE_SALTED => {
                 ally.handle_heal(sim, 40.0, pokemon, 1.0, crit);
                 ally.add_defense(sim, 15.0, pokemon, 1.0, crit, false);
             }
             Pkm::ALCREMIE_RUBY_SWIRL => ally.add_attack(sim, 10.0, pokemon, 1.0, crit, false),
-            Pkm::ALCREMIE_CARAMEL_SWIRL => ally.add_crit_power(sim, 80.0, pokemon, 1.0, crit),
-            Pkm::ALCREMIE_RAINBOW_SWIRL => ally.add_pp(sim, 50.0, pokemon, 1.0, crit),
+            Pkm::ALCREMIE_CARAMEL_SWIRL => ally.add_ability_power(sim, 80.0, pokemon, 1.0, crit, false),
+            Pkm::ALCREMIE_RAINBOW_SWIRL => ally.add_pp(sim, 30.0, pokemon, 1.0, crit),
             _ => {}
         }
     }

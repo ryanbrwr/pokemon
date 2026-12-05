@@ -18,7 +18,7 @@ impl AbilityStrategy for IronTailStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        let damage = js::round(by_stars(&[1.0, 1.0, 1.0, 2.0], sim[pokemon].stars, 2.0) * sim[pokemon].def);
+        let damage = js::round(by_stars(&[1.0, 1.0, 2.0, 4.0], sim[pokemon].stars, 4.0) * sim[pokemon].def);
         let cells_hit = board::get_cells_in_front(sim, pokemon, target, 1);
         for cell in cells_hit {
             if let Some(v) = cell.value {

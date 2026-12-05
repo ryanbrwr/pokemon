@@ -27,11 +27,11 @@ impl AbilityStrategy for DarkestLariatStrategy {
                         let damage = by_stars(&[1.0, 1.0, 1.0, 2.0], sim[pokemon].stars, 2.0) * sim[pokemon].atk;
                         target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
                         if sim[pokemon].effects.has(EffectEnum::WILDFIRE) {
-                            pokemon.add_attack(sim, 1.0, pokemon, 0.0, false, false);
+                            pokemon.add_attack(sim, crate::data::config_at("synergies", "FIRE_ATK_BUFF_PER_SYNERGY_TIER", 2.0), pokemon, 0.0, false, false);
                         } else if sim[pokemon].effects.has(EffectEnum::BLAZE) {
-                            pokemon.add_attack(sim, 2.0, pokemon, 0.0, false, false);
+                            pokemon.add_attack(sim, crate::data::config_at("synergies", "FIRE_ATK_BUFF_PER_SYNERGY_TIER", 3.0), pokemon, 0.0, false, false);
                         } else if sim[pokemon].effects.has(EffectEnum::DESOLATE_LAND) {
-                            pokemon.add_attack(sim, 3.0, pokemon, 0.0, false, false);
+                            pokemon.add_attack(sim, crate::data::config_at("synergies", "FIRE_ATK_BUFF_PER_SYNERGY_TIER", 4.0), pokemon, 0.0, false, false);
                         }
                     }
                 },

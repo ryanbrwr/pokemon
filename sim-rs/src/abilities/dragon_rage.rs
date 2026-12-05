@@ -28,17 +28,24 @@ pub struct DragonRageEffect {
 
 impl DragonRageEffect {
     // port of dragon-rage.ts:DragonRageEffect.constructor
-    fn new(sim: &mut Simulation, pokemon: Eid, crit: bool, initial_shield: f64) -> Rc<dyn Effect> {
+    fn new(sim: &mut Simulation, pokemon: Eid, crit: bool) -> Rc<DragonRageEffect> {
         let e = DragonRageEffect {
             interval_ms: 1000.0,
             timer: Cell::new(1000.0),
             count: Cell::new(0.0),
             crit,
             ticks_remaining: Cell::new(6.0),
-            shield_given: Cell::new(initial_shield),
+            shield_given: Cell::new(0.0),
         };
         sim[pokemon].effects.add(EffectEnum::DRAGON_RAGE);
         Rc::new(e)
+    }
+
+    // port of dragon-rage.ts:DragonRageEffect.grantShield
+    pub fn grant_shield(&self, sim: &mut Simulation, pokemon: Eid, amount: f64, crit: bool) {
+        let shield_before = sim[pokemon].shield;
+        pokemon.add_shield(sim, amount, pokemon, 1.0, crit);
+        self.shield_given.set(self.shield_given.get() + (sim[pokemon].shield - shield_before));
     }
 
     // port of dragon-rage.ts:DragonRageEffect.consumeShield
@@ -64,8 +71,7 @@ impl DragonRageEffect {
         let crit = self.crit;
         let shield = by_stars(&[5.0, 10.0, 15.0, 20.0], sim[pokemon].stars, 20.0);
         let damage = by_stars(&[5.0, 10.0, 15.0, 20.0], sim[pokemon].stars, 20.0);
-        pokemon.add_shield(sim, shield, pokemon, 1.0, crit);
-        self.shield_given.set(self.shield_given.get() + shield);
+        self.grant_shield(sim, pokemon, shield, crit);
         // 8 DelayedCommands (one per Orientation, 125 ms apart) that only broadcast: they still
         // occupy pokemon.commands, so keep them as no-ops with the same delays.
         for index in 0..8 {
@@ -122,11 +128,13 @@ impl AbilityStrategy for DragonRageStrategy {
                 let d = crate::effects::downcast::<DragonRageEffect>(&e).unwrap();
                 d.consume_shield(sim, pokemon);
                 d.ticks_remaining.set(6.0);
+                d.grant_shield(sim, pokemon, initial_shield, crit);
             }
         } else {
-            pokemon.add_shield(sim, initial_shield, pokemon, 1.0, crit);
-            let e = DragonRageEffect::new(sim, pokemon, crit, initial_shield);
-            sim[pokemon].effects_set.add(e);
+            let e = DragonRageEffect::new(sim, pokemon, crit);
+            let dyn_e: Rc<dyn Effect> = e.clone();
+            sim[pokemon].effects_set.add(dyn_e);
+            e.grant_shield(sim, pokemon, initial_shield, crit);
         }
     }
 }

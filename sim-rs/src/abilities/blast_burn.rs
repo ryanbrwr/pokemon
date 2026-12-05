@@ -17,7 +17,7 @@ impl AbilityStrategy for BlastBurnStrategy {
     // port of blast-burn.ts:BlastBurnStrategy.process
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, _prevent: bool) {
         default_process(sim, pokemon, target, crit, false);
-        let damage = by_stars(&[30.0, 60.0, 120.0, 240.0], sim[pokemon].stars, 240.0);
+        let damage = by_stars(&[30.0, 60.0, 120.0, 240.0, 480.0], sim[pokemon].stars, 480.0);
         let cells = sim.board.get_adjacent_cells(sim[pokemon].position_x, sim[pokemon].position_y, false);
         for cell in cells {
             if let Some(v) = cell.value {

@@ -18,7 +18,6 @@ impl AbilityStrategy for FairyLockStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, _prevent: bool) {
         default_process(sim, pokemon, target, crit, false);
         let Some(target) = target else { return };
-        status::trigger_locked(sim, target, 5000.0);
         let team = sim[pokemon].team;
         let cells: Vec<crate::core::board::Cell> = sim
             .board
@@ -26,6 +25,7 @@ impl AbilityStrategy for FairyLockStrategy {
             .into_iter()
             .filter(|c| c.value.map(|v| sim[v].team != team).unwrap_or(false))
             .collect();
+        status::trigger_locked(sim, target, 5000.0);
         let damage = by_stars(&[50.0, 70.0, 90.0, 180.0], sim[pokemon].stars, 180.0);
         let n = cells.len() as f64;
         for cell in cells {

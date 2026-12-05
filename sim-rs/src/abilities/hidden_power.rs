@@ -1,6 +1,5 @@
 //! port of core/abilities/hidden-power.ts (HiddenPowerStrategy and its 28 letter subclasses)
 use crate::abilities::ability_strategy::{default_process, AbilityStrategy};
-use crate::abilities::cast::cast_ability;
 use crate::abilities::registry::AbilityRegistry;
 use crate::core::pokemon_entity::Eid;
 use crate::core::pokemon_state;
@@ -44,13 +43,19 @@ impl AbilityStrategy for HiddenPowerStrategy {
             }
             Ability::HIDDEN_POWER_D => {
                 // port of hidden-power.ts:HiddenPowerDStrategy.process
-                if let Some(player) = unown.player(sim) {
-                    if !unown.is_ghost_opponent(sim) {
-                        if let Some(x) = get_first_available_position_in_bench(sim, player) {
-                            let ditto = create_pokemon_from_name(sim, Pkm::DITTO);
-                            place_on_bench(sim, player, ditto, x);
-                        }
-                    }
+                let strongest_ally: Option<Pkm> = if let Some(player) = unown.player(sim) {
+                    let board: Vec<Pid> = sim.players[player].board.keys().into_iter().collect();
+                    get_strongest_pokemon(sim, &board).map(|p| sim[p].name)
+                } else {
+                    let team = sim[unown].team;
+                    let allies: Vec<Eid> = sim.board.cells.iter().flatten().copied().filter(|c| sim[*c].team == team).collect();
+                    crate::core::unit_score::get_strongest_unit(sim, &allies).map(|e| sim[e].name)
+                };
+                let coord = sim.get_closest_free_cell_to_pokemon_entity(unown, None);
+                if let (Some((x, y)), Some(name)) = (coord, strongest_ally) {
+                    let pid = create_pokemon_from_name(sim, name);
+                    let team = sim[unown].team;
+                    sim.add_pokemon(pid, x, y, team, true, false);
                 }
             }
             Ability::HIDDEN_POWER_E => hidden_power_e(sim, unown),
@@ -85,8 +90,11 @@ impl AbilityStrategy for HiddenPowerStrategy {
             Ability::HIDDEN_POWER_I => {
                 if let Some(player) = unown.player(sim) {
                     if !unown.is_ghost_opponent(sim) {
-                        let item = sim.pick_random_in(&ITEM_COMPONENTS).expect("non-empty");
-                        sim.players[player].items.push(item);
+                        let mut component = sim.pick_random_in(&ITEM_COMPONENTS_SINGLE_FOSSIL).expect("non-empty");
+                        if component == Item::FOSSIL_STONE {
+                            component = sim.pick_random_in(&FOSSIL_STONES).expect("non-empty");
+                        }
+                        sim.players[player].items.push(component);
                     }
                 }
             }
@@ -95,8 +103,7 @@ impl AbilityStrategy for HiddenPowerStrategy {
                     if let Some((x, y)) = sim.get_closest_free_cell_to_pokemon_entity(unown, None) {
                         let pid = create_pokemon_from_name(sim, Pkm::SHARPEDO);
                         let team = sim[unown].team;
-                        let sharpedo = sim.add_pokemon(pid, x, y, team, true, false);
-                        sharpedo.add_item(sim, Item::RAZOR_CLAW, false);
+                        sim.add_pokemon(pid, x, y, team, true, false);
                     }
                 }
             }
@@ -117,12 +124,21 @@ impl AbilityStrategy for HiddenPowerStrategy {
                 });
             }
             Ability::HIDDEN_POWER_N => {
-                board_for_each(sim, |sim, p| {
-                    if sim[unown].team == sim[p].team {
-                        let t = sim.board.get_entity_on_cell(sim[p].target_x, sim[p].target_y);
-                        if let Some(t) = t {
-                            p.add_shield(sim, 50.0, unown, 1.0, false);
-                            cast_ability(sim, Ability::EXPLOSION, p, Some(t), false, false);
+                let damage = 50.0;
+                let shield = 50.0;
+                board_for_each(sim, |sim, pokemon| {
+                    if sim[unown].team == sim[pokemon].team {
+                        pokemon.add_shield(sim, shield, unown, 1.0, crit);
+                        let cells = sim.board.get_adjacent_cells(sim[pokemon].position_x, sim[pokemon].position_y, false);
+                        for cell in cells {
+                            if let Some(v) = cell.value {
+                                if sim[pokemon].team != sim[v].team {
+                                    v.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
+                                }
+                            }
+                        }
+                        if !sim[pokemon].items.has(Item::PROTECTIVE_PADS) {
+                            pokemon.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true);
                         }
                     }
                 });
@@ -147,7 +163,8 @@ impl AbilityStrategy for HiddenPowerStrategy {
             }
             Ability::HIDDEN_POWER_S => {
                 let team = sim[unown].team;
-                sim.trigger_tidal_wave(team, 2.0, true);
+                let tidal_wave_level = data().config["abilities"]["AbilityConfigs"]["HIDDEN_POWER_S"]["tidalWaveLevel"].as_f64().unwrap_or(f64::NAN);
+                sim.trigger_tidal_wave(team, tidal_wave_level, true);
             }
             Ability::HIDDEN_POWER_T => {
                 if let Some(player) = unown.player(sim) {
@@ -159,9 +176,10 @@ impl AbilityStrategy for HiddenPowerStrategy {
                 }
             }
             Ability::HIDDEN_POWER_V => {
+                let damage = 30.0;
                 board_for_each(sim, |sim, enemy| {
                     if sim[unown].team != sim[enemy].team {
-                        cast_ability(sim, Ability::THUNDER_SHOCK, unown, Some(enemy), false, false);
+                        enemy.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(unown), crit, true);
                     }
                 });
             }
@@ -174,9 +192,11 @@ impl AbilityStrategy for HiddenPowerStrategy {
                 });
             }
             Ability::HIDDEN_POWER_Y => {
+                let atk_buff_factor = 1.0;
                 board_for_each(sim, |sim, ally| {
                     if sim[unown].team == sim[ally].team {
-                        cast_ability(sim, Ability::MEDITATE, ally, Some(ally), false, false);
+                        let v = atk_buff_factor * sim[ally].base_atk;
+                        ally.add_attack(sim, v, unown, 1.0, crit, false);
                     }
                 });
             }
@@ -466,4 +486,13 @@ fn precomputed_pokemons_per_rarity(rarity: Rarity) -> Vec<Pkm> {
 // PRECOMPUTED_POKEMONS_PER_TYPE_AND_CATEGORY[t] -> (pokemons, additionalPokemons) (exported table)
 fn precomputed_per_type_and_category(t: Synergy) -> (Vec<Pkm>, Vec<Pkm>) {
     data().pokemons_per_type_and_category.get(&t).map(|c| (c.pokemons.clone(), c.additional_pokemons.clone())).unwrap_or_default()
+}
+
+// port of unit-score.ts:getStrongestUnit for board Pokemon (IPokemon)
+fn get_strongest_pokemon(sim: &mut Simulation, pokemons: &[Pid]) -> Option<Pid> {
+    let cost = &data().rarity_cost;
+    let scores: Vec<f64> = pokemons.iter().map(|p| 100.0 * sim[*p].items.size() as f64 + 10.0 * sim[*p].stars + cost.get(&sim[*p].rarity).copied().unwrap_or(f64::NAN)).collect();
+    let best = scores.iter().copied().fold(f64::NEG_INFINITY, js::max);
+    let list: Vec<Pid> = pokemons.iter().zip(scores.iter()).filter(|(_, s)| **s == best).map(|(p, _)| *p).collect();
+    sim.pick_random_in(&list)
 }

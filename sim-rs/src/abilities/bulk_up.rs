@@ -26,7 +26,7 @@ impl AbilityStrategy for BulkUpStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         // Increase base Attack and base Defense by [50,50,50,100]%
-        let boost_percent = by_stars(&[0.5, 0.5, 0.5, 1.0], sim[pokemon].stars, 1.0);
+        let boost_percent = by_stars(&[0.5, 0.5, 0.5, 1.0, 2.0], sim[pokemon].stars, 2.0);
         let atk_boost = js::ceil(boost_percent * sim[pokemon].base_atk);
         let def_boost = js::ceil(boost_percent * sim[pokemon].base_def);
         pokemon.add_attack(sim, atk_boost, pokemon, 1.0, crit, false);

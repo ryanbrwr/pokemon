@@ -41,7 +41,7 @@ impl AbilityStrategy for MagnetBombStrategy {
         ];
         for ((dest_x, dest_y), from) in mapping {
             let target_team = sim[target].team;
-            let attracted: Vec<Eid> = from.iter().filter_map(|(x, y)| sim.board.get_entity_on_cell(*x, *y)).filter(|e| sim[*e].team == target_team).collect();
+            let attracted: Vec<Eid> = from.iter().filter_map(|(x, y)| sim.board.get_entity_on_cell(*x, *y)).filter(|e| sim[*e].team == target_team && e.can_be_moved(sim)).collect();
             if !attracted.is_empty() && sim.board.get_entity_on_cell(dest_x, dest_y).is_none() {
                 let attracted_enemy = sim.pick_random_in(&attracted).unwrap();
                 attracted_enemy.move_to(sim, dest_x, dest_y, true);

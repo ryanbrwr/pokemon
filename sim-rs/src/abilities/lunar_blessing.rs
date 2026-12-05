@@ -23,9 +23,11 @@ impl AbilityStrategy for LunarBlessingStrategy {
         for y in 0..sim.board.rows {
             for x in 0..sim.board.columns {
                 if let Some(ally) = sim.board.get_entity_on_cell(x, y) {
-                    if sim[pokemon].team == sim[ally].team && sim[ally].hp < sim[ally].max_hp {
-                        let heal = by_stars(&[25.0, 25.0, 25.0, 50.0], sim[pokemon].stars, 50.0) / 100.0 * sim[ally].max_hp;
-                        ally.handle_heal(sim, heal, pokemon, 1.0, crit);
+                    if sim[pokemon].team == sim[ally].team {
+                        if sim[ally].hp < sim[ally].max_hp {
+                            let heal = (by_stars(&[25.0, 25.0, 25.0, 50.0], sim[pokemon].stars, 50.0) / 100.0) * sim[ally].max_hp;
+                            ally.handle_heal(sim, heal, pokemon, 1.0, crit);
+                        }
                         status::clear_negative_status(sim, ally, Some(pokemon));
                     }
                 }

@@ -25,8 +25,9 @@ impl AbilityStrategy for CottonGuardStrategy {
         for cell in cells {
             board::add_board_effect(sim, cell.x, cell.y, EffectEnum::COTTON_BALL);
             if let Some(v) = cell.value {
-                if sim[v].team != sim[pokemon].team {
-                    status::trigger_sleep(sim, v, 1000.0);
+                if sim[v].team != sim[pokemon].team && !sim[v].effects.has(EffectEnum::IMMUNITY_BOARD_EFFECTS) {
+                    let duration = crate::data::data().config["effects"]["EffectConfigs"]["COTTON_BALL"]["durationSeconds"].as_f64().unwrap_or(f64::NAN) * 1000.0;
+                    status::trigger_sleep(sim, v, duration);
                 }
             }
         }

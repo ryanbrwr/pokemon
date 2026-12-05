@@ -23,9 +23,11 @@ impl AbilityStrategy for BiteStrategy {
     fn process(&self, sim: &mut Simulation, pokemon: Eid, target: Option<Eid>, crit: bool, prevent: bool) {
         default_process(sim, pokemon, target, crit, prevent);
         let Some(target) = target else { return };
-        let damage = by_stars(&[40.0, 80.0, 120.0, 200.0], sim[pokemon].stars, 200.0);
-        let taken_damage = target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, true).taken_damage;
-        pokemon.handle_heal(sim, js::ceil(0.3 * taken_damage), pokemon, 0.0, false);
+        let damage_multiplier = by_stars(&[3.0, 4.0, 5.0, 6.0, 10.0], sim[pokemon].stars, 10.0);
+        let damage = js::ceil(damage_multiplier * sim[pokemon].atk);
+        let heal_factor = 0.5;
+        let taken_damage = target.handle_special_damage(sim, damage, AttackType::SPECIAL, Some(pokemon), crit, false).taken_damage;
+        pokemon.handle_heal(sim, js::ceil(heal_factor * taken_damage), pokemon, 1.0, crit);
         if taken_damage > 0.0 {
             status::trigger_flinch(sim, target, 5000.0, Some(pokemon));
         }

@@ -40,7 +40,7 @@ impl AbilityStrategy for IvyCudgelStrategy {
                 if let Some(v) = cell.value {
                     if sim[v].team != sim[pokemon].team {
                         v.handle_special_damage(sim, 30.0, AttackType::SPECIAL, Some(pokemon), crit, true);
-                        crate::models::status::trigger_burn_on(sim, v, pokemon, 5000.0, Some(v));
+                        crate::models::status::trigger_burn(sim, v, 5000.0, Some(pokemon));
                     }
                 }
             }
@@ -48,7 +48,7 @@ impl AbilityStrategy for IvyCudgelStrategy {
             for cell in sim.board.get_adjacent_cells(px, py, false) {
                 if let Some(v) = cell.value {
                     if sim[v].team != sim[pokemon].team {
-                        crate::models::status::trigger_flinch_on(sim, v, pokemon, 5000.0, None);
+                        crate::models::status::trigger_flinch(sim, v, 5000.0, Some(pokemon));
                     }
                 }
             }

@@ -5,6 +5,7 @@ use crate::core::pokemon_entity::Eid;
 use crate::core::simulation::Simulation;
 use crate::enums::{Ability, EffectEnum};
 use crate::js::by_stars;
+use crate::core::simulation_command::SimulationCommand;
 use crate::utils::distance::distance_m;
 
 pub struct HelpingHandStrategy;
@@ -33,6 +34,12 @@ impl AbilityStrategy for HelpingHandStrategy {
         for i in 0..nb_allies_buffed {
             if let Some(&(ally, _)) = allies.get(i) {
                 sim[ally].effects.add(EffectEnum::DOUBLE_DAMAGE);
+                sim[ally].commands.push(SimulationCommand::delayed(
+                    move |sim| {
+                        sim[ally].effects.delete(EffectEnum::DOUBLE_DAMAGE);
+                    },
+                    2000.0,
+                ));
                 ally.add_shield(sim, shield, pokemon, 1.0, crit);
             }
         }
