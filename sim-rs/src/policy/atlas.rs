@@ -29,7 +29,11 @@ pub fn spend_all(g: &mut Game) {
     }
     for seat in 0..g.seats() {
         if g.state.players[seat].alive {
-            spend(g, seat);
+            if g.state.players[seat].v7fix & super::v7fix::ATLAS != 0 {
+                super::v7fix::spend_atlas(g, seat);
+            } else {
+                spend(g, seat);
+            }
         }
     }
 }

@@ -95,6 +95,39 @@ pub fn is_connected_and_unlockable(g: &mut Game, player: Seat, node_id: &str) ->
     })
 }
 
+/// Nodes connected to `node_id` in AtlasTree.connections.
+pub fn neighbors(node_id: &str) -> Vec<&'static str> {
+    tree()["connections"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| {
+            let (from, to) = (c["from"].as_str()?, c["to"].as_str()?);
+            if from == node_id {
+                Some(to)
+            } else if to == node_id {
+                Some(from)
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+/// `isConnectedAndUnlockable` without the connection test: the node's own condition and legendary checks.
+pub fn passable(g: &Game, player: Seat, node_id: &str) -> bool {
+    let Some(n) = node(node_id) else { return false };
+    let atlas = &g.world.players[player].atlas;
+    if atlas.has(node_id) {
+        return false;
+    }
+    if n["type"] == "condition" && !test_atlas_node_condition(g, player, n["condition"].as_str().unwrap_or("")) {
+        return false;
+    }
+    n["type"] != "legendary"
+        || atlas.legendaries.get(legendary_index(node_id)).is_some_and(|p| !p.is_empty())
+}
+
 // port of atlas-manager.ts:resetLegendaries()
 pub fn reset_legendaries(g: &mut Game, player: Seat) {
     let atlas = &mut g.world.players[player].atlas;

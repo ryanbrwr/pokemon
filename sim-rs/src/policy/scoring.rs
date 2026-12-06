@@ -715,5 +715,5 @@ pub fn assemble_meta_items(g: &mut Game, seat: Seat, pol: &Policy) {
 pub fn trait_weight(pol: &Policy, t: Synergy) -> f64 {
     let weights = [pol.trait_weight_normal, pol.trait_weight_flying, pol.trait_weight_field, pol.trait_weight_dark, pol.trait_weight_ground, pol.trait_weight_psychic, pol.trait_weight_grass, pol.trait_weight_bug, pol.trait_weight_water, pol.trait_weight_aquatic, pol.trait_weight_poison, pol.trait_weight_fairy, pol.trait_weight_fighting, pol.trait_weight_fire, pol.trait_weight_ghost, pol.trait_weight_rock, pol.trait_weight_monster, pol.trait_weight_amorphous, pol.trait_weight_wild, pol.trait_weight_sound, pol.trait_weight_flora, pol.trait_weight_steel, pol.trait_weight_electric, pol.trait_weight_ice, pol.trait_weight_baby, pol.trait_weight_human, pol.trait_weight_dragon, pol.trait_weight_light, pol.trait_weight_gourmet, pol.trait_weight_fossil, pol.trait_weight_artificial];
     let index = Synergy::ALL.iter().position(|s| *s == t).unwrap_or(0);
-    pol.trait_table * (weights[index] / 100.) + f64::from(pol.favor_trait as usize == index + 1)
+    pol.trait_table * (weights.get(index).copied().unwrap_or(0.) / 100.) + f64::from(pol.favor_trait as usize == index + 1)
 }
