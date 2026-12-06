@@ -65,6 +65,7 @@ include!(concat!(env!("OUT_DIR"), "/policy_registry.rs"));
 mod scoring;
 pub mod l9roll;
 pub mod atlas;
+pub mod v7fix;
 pub mod trait_choice;
 pub use scoring::{assemble_meta_items, deploy_craft_lineup, deploy_lineup, item_pick_value, item_picker_enabled, item_planner_enabled};
 mod craft;

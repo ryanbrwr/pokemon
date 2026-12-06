@@ -296,6 +296,12 @@ impl EnvSlot {
             sc.is_bot = ghosts.as_ref().is_some_and(|(_, d)| d.iter().any(|&(s, _)| s == i));
         }
         self.g = new_game(&mut self.config);
+        let fix = crate::policy::v7fix::mask();
+        for s in 0..self.g.seats() {
+            if s == seat || self.all_seats {
+                self.g.state.players[s].v7fix = fix;
+            }
+        }
         if let Some((cfg, d)) = &ghosts {
             for &(s, b) in d {
                 let steps = crate::worker::ghost::steps(&cfg.boards[b], &cfg.schedule);
@@ -419,6 +425,8 @@ impl EnvSlot {
                         }
                         crate::policy::route::field(&mut self.g, self.seat, &pol_copy);
                         crate::policy::l9roll::field(&mut self.g, self.seat);
+                        crate::policy::v7fix::recycle(&mut self.g, self.seat);
+                        crate::policy::v7fix::exchange(&mut self.g, self.seat);
                         crate::policy::assemble_meta_items(&mut self.g, self.seat, &pol_copy);
                     }
                     let stage = self.g.state.stage_level;

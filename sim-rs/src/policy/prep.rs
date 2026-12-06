@@ -778,6 +778,7 @@ fn finish_items(g: &mut Game, s: Seat, plan: &Plan, p: &Policy, picks: &[Pid]) {
                 0.
             }
     };
+    super::v7fix::exchange(g, s);
     if p.craft_planner > 0. {
         craft::run(g, s, plan, p)
     } else {
@@ -924,6 +925,7 @@ fn finish_items(g: &mut Game, s: Seat, plan: &Plan, p: &Policy, picks: &[Pid]) {
             equip(g, s, item, id)
         }
     }
+    super::v7fix::recycle(g, s);
 }
 fn reserve(g: &Game, s: Seat, plan: &Plan, p: &Policy) -> (f64, bool, bool, bool) {
     let stage = g.state.stage_level;
