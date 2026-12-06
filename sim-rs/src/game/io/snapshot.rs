@@ -174,7 +174,7 @@ fn player(g: &Game, seat: Seat, policy: bool) -> Value {
         "bonusSynergies"=>object(p.bonus_synergies.iter().map(|(s,v)|(s.as_str(),number(*v)))),"pokemonsPlayed"=>p.pokemons_played,
         "pokemonsTrainingInDojo"=>gp.pokemons_training_in_dojo.iter().map(|t| json!({"pokemon":pokemon(g,t.pokemon),"ticketLevel":number(t.ticket_level),"returnStage":number(t.return_stage)})).collect::<Vec<_>>(),
         "specialGameRule"=>p.special_game_rule.map(|x|x.as_str()),"shopsSinceLastUnownShop"=>number(gp.shops_since_last_unown_shop),
-        "regions"=>gp.regions,"extraScarves"=>number(p.extra_scarves),"unownReminiscences"=>number(gp.unown_reminiscences),"doubleUpEliminationRound"=>number(gp.double_up_elimination_round),
+        "regions"=>gp.regions,"unownReminiscences"=>number(gp.unown_reminiscences),"doubleUpEliminationRound"=>number(gp.double_up_elimination_round),
         "lifeByStage"=>p.life_by_stage.iter().map(|x| x.map(number)).collect::<Vec<_>>(),"lightX"=>p.light_x,"lightY"=>p.light_y
     );
     if let Some(pkm) = gp.first_partner {

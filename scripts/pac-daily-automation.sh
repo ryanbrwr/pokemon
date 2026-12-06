@@ -39,12 +39,12 @@ def put(name, data):
     with gzip.open(state / name, "wt") as f:
         f.write(data)
 put("scraped-latest.json.gz", json.dumps(rows))
-put("v7-ranked-boards.json.gz", json.dumps([r for r in rows if r.get("version") == "v7"]))
+put("v7-ranked-boards.json.gz", json.dumps([r for r in rows if str(r.get("version")).startswith("v7")]))
 (state / "v7-boards.json.gz").unlink(missing_ok=True)
 for name in ("train-leaderboard.json", "train-leaderboard-top4.json"):
     put(name + ".gz", (work / "data" / name).read_text())
 (state / "counts.json").write_text(json.dumps(counts, indent=1) + "\n")
 (state / "last-run.json").write_text(json.dumps({"day": day, "ok": True, "new": counts["new"]}) + "\n")
 v = counts["byVersion"]
-print(f"PAC daily {day}: +{counts['new']} ranked boards, total {counts['boards']} (v6.11.2 {v.get('v6.11.2', 0)}, v7 ranked {v.get('v7', 0)}), training {counts['train']}")
+print(f"PAC daily {day}: +{counts['new']} ranked boards, total {counts['boards']} (v6.11.2 {v.get('v6.11.2', 0)}, v7.0.1 ranked {v.get('v7.0.1', 0)}, v7 beta {v.get('v7', 0)}), training {counts['train']}")
 EOF

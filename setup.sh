@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 upstream=https://github.com/keldaanCommunity/pokemonAutoChess.git
-revision=040c04ce63a08fa2cca35d9cfb77c2088c5b90d5
+revision=1afd189054baddfd66af3cb32626305d796f2dca
 if [ ! -d .upstream/.git ]; then
   git init -q .upstream
   git -C .upstream remote add origin "$upstream"

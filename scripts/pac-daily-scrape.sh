@@ -8,7 +8,7 @@
 #   raw/                    cached API pages (leaderboards per day, player search per ISO week, history per run)
 #   auth/session.json       optional Firebase session read from a logged-in browser (mode 0600, never committed);
 #                           without it the run uses only the public leaderboards
-#   scraped-latest.json     merged RANKED boards so far (`version` v6.11.2 or v7); each run writes
+#   scraped-latest.json     merged RANKED boards so far (`version` v6.11.2, v7 for the 11-29 beta, or v7.0.1 from 2026-12-06T09:00Z); each run writes
 #                           scraped-YYYYMMDD.json and repoints this link
 #
 # Public mode (no login): set PAC_ACCOUNTS to a JSON list of [{"id": uid}] to crawl alongside the public leaderboards;

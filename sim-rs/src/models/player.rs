@@ -159,8 +159,6 @@ pub struct Player {
     pub atlas: AtlasManager,
     /// `player.experienceManager.maxLevel`
     pub max_level: f64,
-    /// `player.extraScarves`
-    pub extra_scarves: f64,
     /// `player.lifeByStage` (sparse JS array: `None` = hole)
     pub life_by_stage: Vec<Option<f64>>,
     /// `player.pendingPokemonsToGive`
@@ -340,7 +338,6 @@ impl Player {
             cancelled_wand_choice_ids: vec![],
             atlas: AtlasManager::default(),
             max_level: 9.0,
-            extra_scarves: 0.0,
             life_by_stage: vec![],
             pending_pokemons_to_give: vec![],
             total_interests_earned: 0.0,
@@ -773,7 +770,7 @@ fn update_artificial_items(sim: &mut Simulation, player: usize, prev: &[(Synergy
 
 // port of player.ts:getScarvesItemsWithNbScarves
 fn scarves_with_nb(sim: &Simulation, player: usize, n: i64) -> Vec<Item> {
-    let mut n = n + sim.players[player].extra_scarves as i64;
+    let mut n = n;
     let mut i = 0;
     let mut out = vec![];
     while n > 0 {

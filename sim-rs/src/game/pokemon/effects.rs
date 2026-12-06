@@ -283,7 +283,6 @@ pub fn on_stage_start(g: &mut Game, player: Seat, pokemon: Pid) {
             }
             if scarf {
                 g.world.players[player].items.push(Item::SILK_SCARF);
-                g.world.players[player].extra_scarves += 1.0;
             }
             g.world[pokemon].stacks = 0.0;
         }

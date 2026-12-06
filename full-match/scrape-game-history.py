@@ -30,10 +30,11 @@ from urllib.request import Request, urlopen
 SITE = "https://www.pokemon-auto-chess.com"
 AGENT = "pac-research-client (polite scraper; contact via github ryanbrwr/pokemon)"
 V7_LAUNCH_MS = 1795977000000  # 2026-11-29T18:30Z: last v6.11.2 ranked game 17:57, first v7-beta game 18:44
+V701_MS = 1796547600000  # 2026-12-06T09:00Z: v7.0.1 (upstream 1afd1890, ranked re-enabled) after its 08:59 version bump; first ranked game 10:56
 
 
 def version(time_ms):
-    return "v6.11.2" if time_ms < V7_LAUNCH_MS else "v7"
+    return "v6.11.2" if time_ms < V7_LAUNCH_MS else ("v7" if time_ms < V701_MS else "v7.0.1")
 
 
 class Pacer:
@@ -157,7 +158,7 @@ def main():
 
     records, seen, scanned = list(previous), {r["recordId"]: r for r in previous}, 0
     for r in previous:
-        r.setdefault("version", version(datetime.fromisoformat(r["timeUtc"]).timestamp() * 1000))
+        r["version"] = version(datetime.fromisoformat(r["timeUtc"]).timestamp() * 1000)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         for n, (uid, rows) in enumerate(pool.map(history, list(sources)), 1):
             if n % 20 == 0:
@@ -185,7 +186,7 @@ def main():
                "historyRecordsScanned": scanned, "boards": len(records),
                "byPlace": {p: sum(r["place"] == p for r in records) for p in range(1, 9)},
                "elo1300plus": sum(r["elo"] >= 1300 for r in records),
-               "byVersion": {v: sum(r["version"] == v for r in records) for v in ("v6.11.2", "v7")},
+               "byVersion": {v: sum(r["version"] == v for r in records) for v in ("v6.11.2", "v7", "v7.0.1")},
                "byMode": {m: sum(r.get("gameMode") == m for r in records) for m in sorted({str(r.get("gameMode")) for r in records})},
                "sha256": sha256(args.output.read_bytes()).hexdigest()}
     args.output.with_suffix(".summary.json").write_text(json.dumps(summary, indent=1) + "\n")

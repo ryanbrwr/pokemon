@@ -8,7 +8,7 @@ import * as GameCommands from "../../.full-upstream/app/rooms/commands/game-comm
 
 export const LOG_FORMAT = "pac-game-log/1"
 export const TRACE_FORMAT = "pac-game-trace/1"
-export const UPSTREAM_REV = "040c04ce"
+export const UPSTREAM_REV = "1afd1890"
 export const BASE_NOW = 1_800_000_000_000
 
 // ---------------------------------------------------------------------------------------------
