@@ -745,9 +745,6 @@ pub fn stop(g: &mut Game) {
                 models::player::update_synergies(g, seat);
             } else {
                 g.world.players[seat].items.push(item);
-                if item == Item::SILK_SCARF {
-                    g.world.players[seat].extra_scarves += 1.0;
-                }
             }
         }
         if game_data()

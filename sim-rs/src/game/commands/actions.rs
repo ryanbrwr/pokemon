@@ -277,9 +277,12 @@ fn combine(a: Item, b: Item) -> Option<Item> {
         })
 }
 
-// port of game-commands.ts:track a crafted scarf
+// port of game-commands.ts:track a crafted scarf (7.0.1: only up to the NORMAL synergy tier)
 fn register_scarf(g: &mut Game, player: Seat, a: Item, b: Item, result: Item) {
-    if a == Item::SILK_SCARF || b == Item::SILK_SCARF {
+    if (a == Item::SILK_SCARF || b == Item::SILK_SCARF)
+        && g.world.players[player].scarves_items.len()
+            < crate::game::models::synergies::get_synergy_tier(g, player, Synergy::NORMAL)
+    {
         g.world.players[player].scarves_items.push(result);
     }
 }
